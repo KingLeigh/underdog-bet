@@ -73,7 +73,7 @@ async function saveSkillsetsAndStart(host, gameId, players, pairs, watcher) {
   await ready;
   const saved = waitState(host, gs => Array.isArray(gs.schedule) && gs.schedule.length === pairs.length);
   host.emit('gameAction', { gameId, action: 'saveSchedule', payload: { schedule: pairs.map(([highId, lowId, category]) =>
-    ({ category, highId, lowId, highSkill: 1, lowSkill: 2, gap: 1 })) } });
+    ({ category, highId, lowId, highSkill: 1, lowSkill: 2, gap: 1 })), scheduleFor: players.map(([, id]) => id) } });
   await saved;
   const playing = waitState(watcher, gs => gs.status === 'playing');
   host.emit('gameAction', { gameId, action: 'startGame', payload: {} });
@@ -148,7 +148,7 @@ test('full game flow over the socket protocol', { timeout: 30000 }, async () => 
   host.emit('gameAction', { gameId, action: 'saveSchedule', payload: { schedule: [
     { category: 'Trivia', highId: hostId, lowId: aliceId, highSkill: 1, lowSkill: 2, gap: 1 },
     { category: 'Cardio', highId: hostId, lowId: aliceId, highSkill: 1, lowSkill: 2, gap: 1 }
-  ] } });
+  ], scheduleFor: [hostId, aliceId] } });
   const playing = waitState(alice, gs => gs.status === 'playing');
   host.emit('gameAction', { gameId, action: 'startGame', payload: {} });
   await playing;

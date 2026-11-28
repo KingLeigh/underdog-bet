@@ -92,6 +92,38 @@ function calculateBountyAmount(game, challenge) {
   }
 }
 
+// Why a schedule can't be saved into the game, in the host's words, or null.
+// payload.scheduleFor is the ready roster the Matchmaker built the schedule
+// for: if someone saved a Skillset (or was removed) after the page loaded,
+// the schedule would leave a ready player out, so it is refused rather than
+// recorded as covering everyone.
+function scheduleProblem(game, payload) {
+  if (game.status !== 'waiting') {
+    return 'The game has already started, so its schedule can no longer change';
+  }
+  const list = payload && Array.isArray(payload.schedule) ? payload.schedule : null;
+  if (!list || list.length === 0) {
+    return 'The schedule is empty';
+  }
+  const ready = game.players.filter(pid => game.playerSkillsets[pid]).sort();
+  const builtFor = Array.isArray(payload.scheduleFor) ? [...payload.scheduleFor].sort() : [];
+  if (builtFor.length !== ready.length || builtFor.some((pid, i) => pid !== ready[i])) {
+    return 'The ready Players changed since this page loaded. Reload to make a schedule for everyone who is ready';
+  }
+  const readySet = new Set(ready);
+  const valid = list.every(m => m &&
+    readySet.has(m.highId) && readySet.has(m.lowId) && m.highId !== m.lowId &&
+    (game.categories || []).includes(m.category));
+  if (!valid) {
+    return 'Every Challenge must pair two ready Players in a game Category';
+  }
+  const inPlay = new Set(list.flatMap(m => [m.highId, m.lowId]));
+  if (ready.some(pid => !inPlay.has(pid))) {
+    return 'Every ready Player must be in at least one Challenge';
+  }
+  return null;
+}
+
 // Process a gameAction and return the (possibly new) game state
 function processGameAction(io, game, action, payload, playerID) {
   switch (action) {
@@ -110,9 +142,10 @@ function processGameAction(io, game, action, payload, playerID) {
         return game;
       }
       const savedFor = [...(game.scheduleFor || [])].sort();
+      const inSchedule = new Set((game.schedule || []).flatMap(m => [m.highId, m.lowId]));
       const fresh = Array.isArray(game.schedule) && game.schedule.length > 0 &&
         ready.length === savedFor.length &&
-        ready.every((pid, i) => pid === savedFor[i]);
+        ready.every((pid, i) => pid === savedFor[i] && inSchedule.has(pid));
       if (!fresh) {
         console.log(`Game ${game.id}: start blocked - challenges missing or stale`);
         return game;
@@ -216,22 +249,16 @@ function processGameAction(io, game, action, payload, playerID) {
       // Persist a matchmaker schedule into the game (host, lobby only).
       // scheduleFor records which ready players the schedule covers, so a
       // later roster change makes it stale and re-blocks the start.
-      if (game.host !== playerID || game.status !== 'waiting') {
+      if (game.host !== playerID) {
         return game;
       }
-      const list = Array.isArray(payload.schedule) ? payload.schedule : null;
-      if (!list || list.length === 0) {
+      const problem = scheduleProblem(game, payload);
+      if (problem) {
+        console.error(`Game ${game.id}: saveSchedule rejected - ${problem}`);
         return game;
       }
+      const list = payload.schedule;
       const ready = game.players.filter(pid => game.playerSkillsets[pid]);
-      const readySet = new Set(ready);
-      const valid = list.every(m => m &&
-        readySet.has(m.highId) && readySet.has(m.lowId) && m.highId !== m.lowId &&
-        (game.categories || []).includes(m.category));
-      if (!valid) {
-        console.error(`Game ${game.id}: saveSchedule rejected - invalid challenge entries`);
-        return game;
-      }
       game.schedule = list.map((m, i) => ({
         number: i + 1,
         category: m.category,
@@ -450,13 +477,16 @@ function processGameAction(io, game, action, payload, playerID) {
 
     case 'saveSkillset':
       // Player submits their Skillsets
-      if (payload && payload.skillset) {
+      // Lobby only: once the game starts, the schedule's Skills are fixed
+      if (game.status === 'waiting' && game.players.includes(playerID) &&
+          payload && payload.skillset && typeof payload.skillset === 'object') {
         // Validate skillset
         const skillCount = game.categories.length;
         const submittedSkills = Object.values(payload.skillset);
 
-        // Check every category has a place
-        if (submittedSkills.length !== skillCount) {
+        // Check every category has a place, keyed by the game's own names
+        if (submittedSkills.length !== skillCount ||
+            !game.categories.every(c => Object.prototype.hasOwnProperty.call(payload.skillset, c))) {
           return game;
         }
 
@@ -469,8 +499,19 @@ function processGameAction(io, game, action, payload, playerID) {
           return game;
         }
 
-        // Store the skillset
-        game.playerSkillsets[playerID] = payload.skillset;
+        // A changed Skillset changes the Skill gaps the saved schedule was
+        // built on, so that schedule can no longer run the game
+        const before = game.playerSkillsets[playerID];
+        const changed = before && game.categories.some(c => before[c] !== payload.skillset[c]);
+        if (changed && game.schedule) {
+          game.schedule = null;
+          game.scheduleFor = [];
+          console.log(`Game ${game.id}: ${game.playerNames[playerID]} changed their Skillset - saved schedule cleared`);
+        }
+
+        // Store the skillset (only the game's own Categories)
+        game.playerSkillsets[playerID] = Object.fromEntries(
+          game.categories.map(c => [c, payload.skillset[c]]));
 
         // Check if all players have saved a Skillset
         const allPlayersReady = game.players.every(pid => game.playerSkillsets[pid]);
@@ -486,4 +527,4 @@ function processGameAction(io, game, action, payload, playerID) {
   }
 }
 
-module.exports = { processGameAction };
+module.exports = { processGameAction, scheduleProblem };

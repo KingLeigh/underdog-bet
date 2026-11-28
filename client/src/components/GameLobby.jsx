@@ -117,9 +117,10 @@ function GameLobby({ spectator = false }) {
   const notReadyCount = players.length - readyCount
   const savedFor = [...(gameState?.scheduleFor || [])].sort()
   const hasSchedule = Array.isArray(gameState?.schedule) && gameState.schedule.length > 0
+  const inSchedule = new Set((gameState?.schedule || []).flatMap(m => [m.highId, m.lowId]))
   const scheduleFresh = hasSchedule &&
     readyIds.length === savedFor.length &&
-    readyIds.every((pid, i) => pid === savedFor[i])
+    readyIds.every((pid, i) => pid === savedFor[i] && inSchedule.has(pid))
   const scheduleStale = hasSchedule && !scheduleFresh
 
   return (
@@ -290,7 +291,7 @@ function GameLobby({ spectator = false }) {
             )}
             {readyCount >= 2 && scheduleStale && (
               <p className="start-note warn">
-                The roster changed since the last schedule was saved
+                The ready Players changed since the schedule was saved — open the Matchmaker to make a new one
               </p>
             )}
             {scheduleFresh && (

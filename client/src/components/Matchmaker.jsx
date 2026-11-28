@@ -74,17 +74,27 @@ function Matchmaker() {
           count: (game.challengesPerCategory && game.challengesPerCategory[i]) || 1
         }))
 
+        // In the lobby, a saved schedule made for a different ready roster
+        // can't run the game: don't show it as saved, make a new one instead
+        const hasSaved = Array.isArray(game.schedule) && game.schedule.length > 0
+        const readyIds = players.map(p => p.pid).sort().join(',')
+        const savedFor = [...(game.scheduleFor || [])].sort().join(',')
+        const inSchedule = new Set((game.schedule || []).flatMap(m => [m.highId, m.lowId]))
+        const savedIsStale = hasSaved && game.status === 'waiting' &&
+          (readyIds !== savedFor || players.some(p => !inSchedule.has(p.pid)))
+
         setGameInfo({
           gameId: game.id,
           players,
           categories: game.categories,
           cats,
           status: game.status,
+          savedIsStale,
           playerCharacters: game.playerCharacters || {}
         })
 
         // A schedule already saved into the game is the starting display
-        if (Array.isArray(game.schedule) && game.schedule.length > 0) {
+        if (hasSaved && !savedIsStale) {
           setChallenges(game.schedule.map(m => ({
             number: m.number,
             category: m.category,
@@ -156,7 +166,9 @@ function Matchmaker() {
       const res = await fetch(`/api/games/${gameInfo.gameId}/schedule`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ schedule: payload })
+        // The ready roster this page was built for: the server refuses the
+        // save if anyone became ready (or was removed) since it loaded
+        body: JSON.stringify({ schedule: payload, scheduleFor: gameInfo.players.map(p => p.pid) })
       })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
@@ -164,10 +176,11 @@ function Matchmaker() {
       }
       setSaved(true)
       setShareStatus('Saved — this schedule will run the game ✓')
+      setTimeout(() => setShareStatus(''), 4000)
     } catch (err) {
+      // Stays up: the host has to act on it (usually by reloading)
       setShareStatus(`Could not save: ${err.message}`)
     }
-    setTimeout(() => setShareStatus(''), 4000)
   }
 
   // Schedule report card: challenges used per category, gap spread as a
@@ -364,6 +377,9 @@ function Matchmaker() {
               </div>
             )}
 
+            {!playing && gameInfo.savedIsStale && savedPos === null && (
+              <div className="mm-share-status">The saved schedule is out of date: the ready Players changed since it was saved. Save a new one to start.</div>
+            )}
             {solveError && <div className="mm-error">{solveError}</div>}
 
             {reportCard}

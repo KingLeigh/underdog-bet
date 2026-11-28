@@ -1,7 +1,7 @@
 // REST API endpoints.
 
 const { gameSessions, getPlayerPoints, deleteGame } = require('./store');
-const { processGameAction } = require('./gameActions');
+const { processGameAction, scheduleProblem } = require('./gameActions');
 const persistence = require('./persistence');
 
 function registerRoutes(app, io) {
@@ -26,11 +26,12 @@ function registerRoutes(app, io) {
     if (!game) {
       return res.status(404).json({ error: 'Game not found' });
     }
-    const before = game.schedule;
-    processGameAction(io, game, 'saveSchedule', { schedule: req.body && req.body.schedule }, game.host);
-    if (game.schedule === before) {
-      return res.status(400).json({ error: 'Schedule rejected: the game must be in the lobby, and every Challenge must pair two ready Players in a game Category' });
+    const payload = { schedule: req.body && req.body.schedule, scheduleFor: req.body && req.body.scheduleFor };
+    const problem = scheduleProblem(game, payload);
+    if (problem) {
+      return res.status(400).json({ error: problem });
     }
+    processGameAction(io, game, 'saveSchedule', payload, game.host);
     if (io) io.to(game.id).emit('gameStateUpdate', game);
     persistence.saveGame(game.id);
     persistence.logEvent(game.id, 'saveSchedule', { count: game.schedule.length });
