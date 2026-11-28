@@ -44,8 +44,8 @@ function makeGame(overrides = {}) {
     bountyAmount: null,
     playerPoints: { p1: 100, p2: 100, p3: 100 },
     playerNames: { p1: 'Bob', p2: 'Alice', p3: 'Carol' },
-    categories: [],
-    challengesPerCategory: [],
+    categories: ['A', 'B'],
+    challengesPerCategory: [2, 2],
     playerRankings: {},
     rankingsComplete: false,
     contest: null,
@@ -53,15 +53,31 @@ function makeGame(overrides = {}) {
   };
 }
 
-// Propose a p1-vs-p2 contest as the host
+// Start a p1-vs-p2 Challenge as the host: appends a scheduled matchup
+// and runs it, with the underdog at odds2 (default even)
 function propose(io, game, opts = {}) {
-  return processGameAction(io, game, 'proposeWager', {
-    player1: 'p1',
-    player2: 'p2',
-    odds1: 1,
-    odds2: 1,
-    ...opts
-  }, 'p1');
+  const { player1 = 'p1', player2 = 'p2', odds2 = 1, category = 'A', host = game.host } = opts;
+  game.matchups = game.matchups || [];
+  const number = game.matchups.length + 1;
+  game.matchups.push({
+    number, category, challenge: '', highId: player1, lowId: player2,
+    highRank: 1, lowRank: 2, gap: 1, played: false, skipped: false
+  });
+  return processGameAction(io, game, 'nextMatchup', { number, dogOdds: odds2 }, host);
+}
+
+// A waiting game where every player has a Skillset and the first two are
+// on a saved one-Challenge schedule: ready for the host to start
+function readyLobby(overrides = {}) {
+  const game = makeGame({ status: 'waiting', ...overrides });
+  for (const pid of game.players) game.playerRankings[pid] = { A: 1, B: 2 };
+  const [a, b] = game.players;
+  if (a && b) {
+    processGameAction(io, game, 'saveMatchups', { matchups: [
+      { category: 'A', highId: a, lowId: b, highRank: 1, lowRank: 2, gap: 1 }
+    ] }, game.host);
+  }
+  return game;
 }
 
 let events;
@@ -76,20 +92,20 @@ beforeEach(() => {
 // ---- startGame --------------------------------------------------------------
 
 test('startGame requires at least two players', () => {
-  const game = makeGame({ status: 'waiting', players: ['p1'], playerPoints: { p1: 100 } });
+  const game = readyLobby({ players: ['p1'], playerPoints: { p1: 100 } });
   const result = processGameAction(io, game, 'startGame', {}, 'p1');
   assert.equal(result.status, 'waiting');
 });
 
-test('startGame with two or more players starts the game', () => {
-  const game = makeGame({ status: 'waiting' });
+test('startGame with two or more ready players and a schedule starts the game', () => {
+  const game = readyLobby();
   const result = processGameAction(io, game, 'startGame', {}, 'p1');
   assert.equal(result.status, 'playing');
   assert.ok(result.gameStartedAt);
 });
 
 test('startGame is host-only', () => {
-  const game = makeGame({ status: 'waiting' });
+  const game = readyLobby();
   const result = processGameAction(io, game, 'startGame', {}, 'p2');
   assert.equal(result.status, 'waiting');
 });
@@ -127,8 +143,7 @@ test('startGame refuses when fewer than 2 players have rankings', () => {
 // ---- emcee (non-player) host ------------------------------------------------
 
 test('an emcee host can start a game of two real players', () => {
-  const game = makeGame({
-    status: 'waiting',
+  const game = readyLobby({
     host: 'h1', // not in players
     players: ['p2', 'p3'],
     playerPoints: { p2: 100, p3: 100 },
@@ -145,7 +160,7 @@ test('an emcee host cannot place a bet', () => {
     playerPoints: { p2: 100, p3: 100 },
     playerNames: { h1: 'Emma', p2: 'Alice', p3: 'Carol' }
   });
-  processGameAction(io, game, 'proposeWager', { player1: 'p2', player2: 'p3', odds1: 1, odds2: 1 }, 'h1');
+  propose(io, game, { player1: 'p2', player2: 'p3' });
 
   processGameAction(io, game, 'makeChoice', { choice: 0, points: 10 }, 'h1');
   assert.equal(betOf(game, 'h1'), undefined, 'host has no balance to bet');
@@ -192,45 +207,6 @@ test('removePlayer is host-only, waiting-only, and cannot remove the host', () =
 
   processGameAction(io, game, 'removePlayer', { playerId: 'p1' }, 'p1'); // host removing self
   assert.deepEqual(game.players, ['p1', 'p2', 'p3']);
-});
-
-// ---- proposeWager -----------------------------------------------------------
-
-test('proposeWager stores contestants by ID and derives display names', () => {
-  const game = makeGame();
-  propose(io, game, { odds1: 1, odds2: 2, category: 'Trivia' });
-
-  const contest = game.contest;
-  assert.deepEqual(contest.contestants, ['p1', 'p2']);
-  assert.deepEqual(contest.options, ['Bob', 'Alice']);
-  assert.deepEqual(contest.odds, [1, 2]);
-  assert.equal(contest.category, 'Trivia');
-  assert.deepEqual(contest.bets, {});
-  assert.equal(contest.result, null, 'open for betting');
-  assert.ok(contest.id, 'each contest has an id');
-});
-
-test('proposeWager is refused while a contest is live', () => {
-  const game = makeGame();
-  propose(io, game);
-  const first = game.contest;
-  processGameAction(io, game, 'proposeWager', { player1: 'p2', player2: 'p3' }, 'p1');
-  assert.equal(game.contest, first);
-});
-
-test('proposeWager is host-only', () => {
-  const game = makeGame();
-  processGameAction(io, game, 'proposeWager', { player1: 'p1', player2: 'p2' }, 'p2');
-  assert.equal(game.contest, null);
-});
-
-test('proposeWager rejects contestants who are not in the game, or identical', () => {
-  const game = makeGame();
-  processGameAction(io, game, 'proposeWager', { player1: 'p1', player2: 'ghost' }, 'p1');
-  assert.equal(game.contest, null);
-
-  processGameAction(io, game, 'proposeWager', { player1: 'p2', player2: 'p2' }, 'p1');
-  assert.equal(game.contest, null);
 });
 
 // ---- makeChoice -------------------------------------------------------------
@@ -318,7 +294,7 @@ test('makeChoice is ignored when no contest is live', () => {
 
 test('resolution pays winners points × odds (floored) and losers lose their stake', () => {
   const game = makeGame();
-  propose(io, game, { odds1: 1, odds2: 2.5 });
+  propose(io, game, { odds2: 2.5 });
 
   processGameAction(io, game, 'makeChoice', { choice: 0, points: 30 }, 'p1'); // on self, loses
   processGameAction(io, game, 'makeChoice', { choice: 1, points: 20 }, 'p2'); // on self, wins at 2.5x
@@ -656,7 +632,7 @@ test('resolution accumulates night stats; finishGame ends an exhausted schedule'
   ] }, 'p1');
   Object.assign(game, processGameAction(io, game, 'startGame', {}, 'p1'));
 
-  // Finishing early is refused: mid-schedule, and again mid-wager
+  // Finishing early is refused mid-schedule
   assert.equal(processGameAction(io, game, 'finishGame', {}, 'p1').status, 'playing');
 
   // Contest 1: p3 bets 10 on p1 (choice 0) and wins; p1 wins as contestant
@@ -678,6 +654,17 @@ test('resolution accumulates night stats; finishGame ends an exhausted schedule'
   const done = processGameAction(io, game, 'finishGame', {}, 'p1');
   assert.equal(done.status, 'finished');
   assert.ok(done.finishedAt);
+});
+
+test('finishGame is refused when the game has no schedule', () => {
+  const game = makeGame(); // playing, matchups never saved
+  assert.equal(processGameAction(io, game, 'finishGame', {}, 'p1').status, 'playing');
+});
+
+test('proposeWager (unscheduled Challenges) no longer exists', () => {
+  const game = makeGame();
+  processGameAction(io, game, 'proposeWager', { player1: 'p1', player2: 'p2' }, 'p1');
+  assert.equal(game.contest, null);
 });
 
 test('skipMatchup marks a matchup skipped without touching points', () => {
@@ -784,7 +771,7 @@ test('rankings must be a complete permutation of 1..N', () => {
 });
 
 test('rankingsComplete flips only when every player has submitted', () => {
-  const game = makeGame({ categories: ['A', 'B'] });
+  const game = makeGame();
 
   processGameAction(io, game, 'submitRankings', { rankings: { A: 1, B: 2 } }, 'p1');
   processGameAction(io, game, 'submitRankings', { rankings: { A: 2, B: 1 } }, 'p2');

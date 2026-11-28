@@ -84,6 +84,19 @@ function registerSocketHandlers(io) {
 
     // Create a new game session
     socket.on('createGame', (gameConfig) => {
+      // Every game runs from a Matchmaker schedule, which needs 2+ distinct
+      // Categories, each with at least one Challenge
+      const categories = Array.isArray(gameConfig.categories)
+        ? gameConfig.categories.map(c => String(c).trim()).filter(Boolean)
+        : [];
+      const counts = Array.isArray(gameConfig.challengesPerCategory) ? gameConfig.challengesPerCategory : [];
+      if (categories.length < 2 || new Set(categories).size !== categories.length ||
+          counts.length !== categories.length ||
+          !counts.every(n => Number.isInteger(n) && n >= 1)) {
+        socket.emit('error', { message: 'A game needs at least 2 Categories, each with at least 1 Challenge' });
+        return;
+      }
+
       const gameId = generateGameId();
       const playerID = getOrCreatePlayerID(socket, gameConfig.playerName);
 
@@ -119,8 +132,8 @@ function registerSocketHandlers(io) {
           // The host always has a display name, player or not
           [playerID]: displayName(gameConfig.playerName) || `Player${playerID.slice(1)}`
         },
-        categories: gameConfig.categories || [],
-        challengesPerCategory: gameConfig.challengesPerCategory || [],
+        categories,
+        challengesPerCategory: counts,
         playerRankings: {},
         rankingsComplete: false,
         playerAvatars: {},

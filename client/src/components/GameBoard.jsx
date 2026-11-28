@@ -24,7 +24,6 @@ function GameBoard({ spectator = false }) {
     playerWagerCount,
     playerId,
     isHost,
-    proposeWager,
     makeChoice,
     resolveWager,
     cancelWager,
@@ -37,8 +36,7 @@ function GameBoard({ spectator = false }) {
     socket,
     categories,
     challengesPerCategory,
-    playerRankings,
-    rankingsComplete
+    playerRankings
   } = useGame()
 
   // The current contest, straight from game state: none between contests;
@@ -175,15 +173,12 @@ function GameBoard({ spectator = false }) {
     )
   }
 
-  const contestLabel = schedule.length > 0
-    ? `Challenge ${live && contest.number
-        ? contest.number
-        : viewed
-          ? viewed.number
-          : schedule.length} of ${schedule.length}`
-    : `Challenge ${Math.floor(
-        Object.values(playerWagerCount || {}).reduce((s, c) => s + c, 0) / 2
-      ) + 1}`
+  // Every game runs from its saved schedule
+  const contestLabel = `Challenge ${live && contest.number
+    ? contest.number
+    : viewed
+      ? viewed.number
+      : schedule.length} of ${schedule.length}`
 
   const finished = gameState?.status === 'finished'
   const myBet = bets[playerId]
@@ -246,7 +241,7 @@ function GameBoard({ spectator = false }) {
         {/* ---- Between contests: the host advances the show ---- */}
         {!finished && !contest && (
           <div className="contest-area">
-            <div className="round-strip">{schedule.length > 0 && !viewed ? 'Bonus Challenge' : contestLabel}</div>
+            <div className="round-strip">{contestLabel}</div>
             {isHost ? (
               viewed ? (
                 <>
@@ -311,18 +306,13 @@ function GameBoard({ spectator = false }) {
                     </button>
                   </div>
                 </>
-              ) : schedule.length > 0 ? (
+              ) : (
                 <>
                   <div className="category-title">That's the Show!</div>
                   <p className="waiting-line">Every scheduled Challenge is played 🎉</p>
                   <button className="mega-btn" onClick={finishGame}>
                     FINISH GAME ★
                   </button>
-                </>
-              ) : (
-                <>
-                  <div className="category-title">Set Up the Challenge</div>
-                  <WagerProposalForm onSubmit={proposeWager} />
                 </>
               )
             ) : (
@@ -539,7 +529,7 @@ function GameBoard({ spectator = false }) {
             {/* Next scheduled matchup goes via the pre-contest odds screen;
                 an exhausted schedule ends the night with the Winner screen */}
             {isHost && (
-              openMatchups.length > 0 || schedule.length === 0 ? (
+              openMatchups.length > 0 ? (
                 <button onClick={dismissResult} className="btn btn-primary next-contest-btn">
                   NEXT CHALLENGE ★
                 </button>
@@ -570,7 +560,7 @@ function GameBoard({ spectator = false }) {
             playerWagerCount={playerWagerCount}
             categories={categories}
           />
-          {categories && categories.length > 0 && rankingsComplete && (
+          {categories && categories.length > 0 && (
             <div className="rankings-grid">
               {players.map(pid => (
                 <div key={pid} className="player-ranking-card">
@@ -594,16 +584,14 @@ function GameBoard({ spectator = false }) {
 
         {isHost && (
           <div className="host-links">
-            {schedule.length > 0 && (
-              <a
-                className="show-matchups-link"
-                href={`/matchmaker?game=${gameId}`}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                🎲 Saved Schedule
-              </a>
-            )}
+            <a
+              className="show-matchups-link"
+              href={`/matchmaker?game=${gameId}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              🎲 Saved Schedule
+            </a>
             <a
               className="show-matchups-link"
               href={`/tv/${gameId}`}
@@ -759,176 +747,6 @@ function ChipBetForm({ selectedName, currentPoints, minBalance, maxBetSize, onSu
               : `At risk: ${bet} of your ${currentPoints} Points`}
         </div>
       )}
-    </div>
-  )
-}
-
-// Host sets up the contest: tap a category pill, tap two player cards,
-// dial the odds, go.
-function WagerProposalForm({ onSubmit }) {
-  const { players, playerNames, playerWagerCount, categories, playerRankings, rankingsComplete } = useGame()
-  const [picked, setPicked] = useState([]) // up to two playerIDs
-  const [dogOdds, setDogOdds] = useState(1) // the underdog's multiplier (favorite is pegged at 1x)
-  const [swapped, setSwapped] = useState(false) // manual side swap when ranks don't decide
-  const [selectedCategory, setSelectedCategory] = useState('')
-
-  const hasCategories = categories && categories.length > 0 && rankingsComplete
-
-  const togglePick = (pid) => {
-    setSwapped(false)
-    setPicked(prev => {
-      if (prev.includes(pid)) return prev.filter(p => p !== pid)
-      if (prev.length < 2) return [...prev, pid]
-      return [prev[1], pid] // already two: swap out the older pick
-    })
-  }
-
-  const rankOf = (pid) =>
-    (selectedCategory && playerRankings[pid] && playerRankings[pid][selectedCategory]) || null
-
-  // Preview order: favorite on the left, pegged at 1x. With differing
-  // category ranks the better rank IS the favorite; otherwise pick order
-  // decides and the host can swap the sides manually.
-  const orderedPick = (() => {
-    if (picked.length < 2) return picked
-    const [a, b] = picked
-    const ra = rankOf(a), rb = rankOf(b)
-    if (ra && rb && ra !== rb) return ra < rb ? [a, b] : [b, a]
-    return swapped ? [b, a] : [a, b]
-  })()
-
-  const [favId, dogId] = orderedPick
-  const rankBasedRoles = picked.length === 2 &&
-    rankOf(favId) && rankOf(dogId) && rankOf(favId) !== rankOf(dogId)
-
-  const stepDogOdds = (delta) =>
-    setDogOdds(current => Math.min(10, Math.max(1, Math.round((current + delta) * 2) / 2)))
-
-  // Grid sorted by rank in the selected category, else by games played
-  const grid = players
-    .map(pid => {
-      const name = playerNames[pid]
-      const wagerCount = playerWagerCount[pid] || 0
-      const categoryRank = selectedCategory && playerRankings[pid] ? playerRankings[pid][selectedCategory] : null
-      return { pid, name, wagerCount, categoryRank }
-    })
-    .filter(player => player.name && player.name.trim())
-    .sort((a, b) => {
-      if (selectedCategory && a.categoryRank && b.categoryRank) {
-        if (a.categoryRank !== b.categoryRank) {
-          return a.categoryRank - b.categoryRank
-        }
-      }
-      if (!selectedCategory) {
-        if (a.wagerCount !== b.wagerCount) {
-          return a.wagerCount - b.wagerCount
-        }
-      }
-      return a.name.localeCompare(b.name)
-    })
-
-  const ready = picked.length === 2
-
-  const handleStart = () => {
-    if (!ready) return
-    // Submit favorite-first (pegged at 1x) so the live cards match the preview
-    onSubmit(favId, dogId, 1, dogOdds, selectedCategory)
-    setPicked([])
-    setDogOdds(1)
-    setSwapped(false)
-    setSelectedCategory('')
-  }
-
-  return (
-    <div className="contest-setup">
-      {hasCategories && (
-        <div className="cat-pills">
-          <button
-            type="button"
-            className={`cat-pill ${selectedCategory === '' ? 'on' : ''}`}
-            onClick={() => setSelectedCategory('')}
-          >
-            None
-          </button>
-          {categories.map((category) => (
-            <button
-              type="button"
-              key={category}
-              className={`cat-pill ${selectedCategory === category ? 'on' : ''}`}
-              onClick={() => setSelectedCategory(category)}
-            >
-              {category}
-            </button>
-          ))}
-        </div>
-      )}
-
-      <div className="mini-grid">
-        {grid.map((player) => (
-          <button
-            type="button"
-            key={player.pid}
-            className={`mini-card ${picked.includes(player.pid) ? 'picked' : ''}`}
-            onClick={() => togglePick(player.pid)}
-          >
-            <span className="mini-avatar"><Avatar pid={player.pid} /></span>
-            <span className="mini-name">{player.name}</span>
-            <span className="mini-meta">
-              {selectedCategory && player.categoryRank ? `Skill #${player.categoryRank} · ` : ''}
-              Played {player.wagerCount}
-            </span>
-          </button>
-        ))}
-      </div>
-
-      {ready && (() => {
-        const even = !rankBasedRoles && dogOdds === 1
-
-        const nameOf = (pid) => (
-          <div className="preview-name">
-            <Avatar pid={pid} /> {playerNames[pid]}
-            {rankOf(pid) && <span className="preview-rank">Skill #{rankOf(pid)}</span>}
-          </div>
-        )
-
-        return (
-          <div className="setup-preview">
-            <div className="preview-side">
-              <div className="preview-tag">{even ? 'Even' : 'Favorite'}</div>
-              {nameOf(favId)}
-              <div className="odds-fixed">1×</div>
-            </div>
-
-            <div className="vs-stack">
-              <div className="vs-mini">VS</div>
-              {!rankBasedRoles && (
-                <button
-                  type="button"
-                  className="swap-btn"
-                  title="Swap the sides"
-                  onClick={() => setSwapped(s => !s)}
-                >
-                  ⇄
-                </button>
-              )}
-            </div>
-
-            <div className="preview-side">
-              <div className="preview-tag">{even ? 'Even' : 'Underdog'}</div>
-              {nameOf(dogId)}
-              <div className="odds-stepper">
-                <button type="button" onClick={() => stepDogOdds(-0.5)} disabled={dogOdds <= 1}>−</button>
-                <span>{dogOdds}×</span>
-                <button type="button" onClick={() => stepDogOdds(0.5)} disabled={dogOdds >= 10}>+</button>
-              </div>
-            </div>
-          </div>
-        )
-      })()}
-
-      <button className="place-bet propose" disabled={!ready} onClick={handleStart}>
-        {ready ? 'START THE CHALLENGE ★' : 'PICK TWO PLAYERS'}
-      </button>
     </div>
   )
 }

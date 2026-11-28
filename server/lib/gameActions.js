@@ -57,10 +57,8 @@ function removePlayerFromGame(io, game, playerId, reason) {
 
 // Recompute whether every (remaining) player has submitted rankings
 function recomputeRankingsComplete(game) {
-  if (game.categories && game.categories.length > 0) {
-    game.rankingsComplete = game.players.length > 0 &&
-      game.players.every(pid => game.playerRankings[pid]);
-  }
+  game.rankingsComplete = game.players.length > 0 &&
+    game.players.every(pid => game.playerRankings[pid]);
 }
 
 // Bounty calculation
@@ -98,43 +96,33 @@ function calculateBountyAmount(game, contest) {
 function processGameAction(io, game, action, payload, playerID) {
   switch (action) {
     case 'startGame': {
-      // Host-only. In a game with categories, starting drops any player who
-      // hasn't submitted rankings — a half-signed-up player can never block
-      // the start. At least 2 ready players are required.
+      // Host-only. Every game runs from a saved Matchmaker schedule, which
+      // must cover exactly the ready (ranked) players. A stale schedule
+      // (player removed, or newly ranked since the save) blocks the start
+      // until the host saves a fresh one. Starting drops any player who
+      // hasn't saved a Skillset, so a half-signed-up player never blocks it.
       if (game.host !== playerID || game.status !== 'waiting') {
         return game;
       }
 
-      if (game.categories && game.categories.length > 0) {
-        const unranked = game.players.filter(pid => !game.playerRankings[pid]);
-        if (game.players.length - unranked.length < 2) {
-          return game;
-        }
-
-        // Matchmaking is mandatory (with 2+ categories): the saved schedule
-        // must cover exactly the ranked players who will start the game.
-        // A stale schedule (player removed, or newly ranked since the save)
-        // blocks the start until the host saves fresh matchups.
-        if (game.categories.length >= 2) {
-          const ranked = game.players.filter(pid => game.playerRankings[pid]).sort();
-          const savedFor = [...(game.matchupsFor || [])].sort();
-          const fresh = Array.isArray(game.matchups) && game.matchups.length > 0 &&
-            ranked.length === savedFor.length &&
-            ranked.every((pid, i) => pid === savedFor[i]);
-          if (!fresh) {
-            console.log(`Game ${game.id}: start blocked - matchups missing or stale`);
-            return game;
-          }
-        }
-
-        for (const pid of unranked) {
-          console.log(`Game ${game.id}: dropping ${game.playerNames[pid]} (${pid}) at start - no rankings submitted`);
-          removePlayerFromGame(io, game, pid, 'The game started without you because your Skillset wasn\'t saved');
-        }
-        recomputeRankingsComplete(game);
-      } else if (game.players.length < 2) {
+      const ranked = game.players.filter(pid => game.playerRankings[pid]).sort();
+      if (ranked.length < 2) {
         return game;
       }
+      const savedFor = [...(game.matchupsFor || [])].sort();
+      const fresh = Array.isArray(game.matchups) && game.matchups.length > 0 &&
+        ranked.length === savedFor.length &&
+        ranked.every((pid, i) => pid === savedFor[i]);
+      if (!fresh) {
+        console.log(`Game ${game.id}: start blocked - matchups missing or stale`);
+        return game;
+      }
+
+      for (const pid of game.players.filter(p => !game.playerRankings[p])) {
+        console.log(`Game ${game.id}: dropping ${game.playerNames[pid]} (${pid}) at start - no rankings submitted`);
+        removePlayerFromGame(io, game, pid, 'The game started without you because your Skillset wasn\'t saved');
+      }
+      recomputeRankingsComplete(game);
 
       return {
         ...game,
@@ -157,26 +145,6 @@ function processGameAction(io, game, action, payload, playerID) {
       console.log(`Game ${game.id}: host removed ${game.playerNames[targetId]} (${targetId})`);
       removePlayerFromGame(io, game, targetId, 'You were removed from the game by the Host');
       recomputeRankingsComplete(game);
-      return game;
-    }
-
-    case 'proposeWager': {
-      // Host sets up an unscheduled contest between two players (by
-      // playerID) with odds — games without a saved schedule
-      const { player1, player2 } = payload;
-      if (game.host !== playerID || liveContest(game) || !player1 || !player2 ||
-          player1 === player2 || !game.players.includes(player1) || !game.players.includes(player2)) {
-        return game;
-      }
-      game.contest = newContest(game, {
-        number: null,
-        category: payload.category || '',
-        challenge: '',
-        options: [game.playerNames[player1], game.playerNames[player2]],
-        contestants: [player1, player2],
-        odds: [payload.odds1 || 1, payload.odds2 || 1]
-      });
-      console.log(`Game ${game.id}: contest proposed "${game.contest.options[0]}" vs "${game.contest.options[1]}" (${game.contest.odds.join('/')})`);
       return game;
     }
 
@@ -217,8 +185,10 @@ function processGameAction(io, game, action, payload, playerID) {
       if (liveContest(game)) {
         return game;
       }
-      if (Array.isArray(game.matchups) && game.matchups.some(x => !x.played && !x.skipped)) {
-        return game; // the show isn't over yet
+      // Only once the whole schedule is played or skipped
+      if (!Array.isArray(game.matchups) || game.matchups.length === 0 ||
+          game.matchups.some(x => !x.played && !x.skipped)) {
+        return game;
       }
       // Leaderboard order, as the client ranks it (client/src/lib/standings.js):
       // points, then contests won, bets won, total wagered
@@ -480,7 +450,7 @@ function processGameAction(io, game, action, payload, playerID) {
 
     case 'submitRankings':
       // Player submits their category rankings
-      if (payload.rankings && game.categories && game.categories.length > 0) {
+      if (payload && payload.rankings) {
         // Validate rankings
         const expectedRanks = game.categories.length;
         const submittedRanks = Object.values(payload.rankings);

@@ -60,6 +60,26 @@ function waitState(socket, pred, timeoutMs = 5000) {
 const isLive = (gs) => !!gs.contest && !gs.contest.result;
 const isResolved = (gs) => !!gs.contest && !!gs.contest.result;
 
+// Every game needs 2+ Categories (it runs from a Matchmaker schedule)
+const CATEGORIES = { categories: ['Trivia', 'Cardio'], challengesPerCategory: [2, 2] };
+
+// Each player saves a Skillset, the host saves a schedule of
+// [highId, lowId, category] Challenges, then starts the game. Resolves
+// with the first 'playing' state `watcher` sees.
+async function rankAndStart(host, gameId, players, pairs, watcher) {
+  const ranked = waitState(host, gs => players.every(([, id]) => gs.playerRankings[id]));
+  players.forEach(([socket], i) => socket.emit('gameAction', { gameId, action: 'submitRankings',
+    payload: { rankings: i % 2 ? { Trivia: 2, Cardio: 1 } : { Trivia: 1, Cardio: 2 } } }));
+  await ranked;
+  const saved = waitState(host, gs => Array.isArray(gs.matchups) && gs.matchups.length === pairs.length);
+  host.emit('gameAction', { gameId, action: 'saveMatchups', payload: { matchups: pairs.map(([highId, lowId, category]) =>
+    ({ category, highId, lowId, highRank: 1, lowRank: 2, gap: 1 })) } });
+  await saved;
+  const playing = waitState(watcher, gs => gs.status === 'playing');
+  host.emit('gameAction', { gameId, action: 'startGame', payload: {} });
+  return playing;
+}
+
 function sleep(ms) {
   return new Promise(r => setTimeout(r, ms));
 }
@@ -124,18 +144,18 @@ test('full game flow over the socket protocol', { timeout: 30000 }, async () => 
   alice.emit('gameAction', { gameId, action: 'submitRankings', payload: { rankings: { Trivia: 2, Cardio: 1 } } });
   await rankingsDone;
 
-  // 4. Host saves matchups (mandatory with 2+ categories) and starts the game
+  // 4. Host saves the schedule (mandatory) and starts the game
   host.emit('gameAction', { gameId, action: 'saveMatchups', payload: { matchups: [
     { category: 'Trivia', highId: hostId, lowId: aliceId, highRank: 1, lowRank: 2, gap: 1 },
-    { category: 'Cardio', highId: aliceId, lowId: hostId, highRank: 1, lowRank: 2, gap: 1 }
+    { category: 'Cardio', highId: hostId, lowId: aliceId, highRank: 1, lowRank: 2, gap: 1 }
   ] } });
   const playing = waitState(alice, gs => gs.status === 'playing');
   host.emit('gameAction', { gameId, action: 'startGame', payload: {} });
   await playing;
 
-  // 5. Host proposes a contest by player ID: Bob vs Alice at 1x / 2x
+  // 5. Host starts scheduled Challenge 1: Bob vs Alice at 1x / 2x
   const proposed = waitState(alice, isLive);
-  host.emit('gameAction', { gameId, action: 'proposeWager', payload: { player1: hostId, player2: aliceId, odds1: 1, odds2: 2, category: 'Trivia' } });
+  host.emit('gameAction', { gameId, action: 'nextMatchup', payload: { number: 1, dogOdds: 2 } });
   const contest = (await proposed).contest;
   assert.deepEqual(contest.options, ['Bob', 'Alice'], 'display names derived from IDs');
   assert.deepEqual(contest.contestants, [hostId, aliceId], 'contest carries contestant IDs');
@@ -177,7 +197,7 @@ test('full game flow over the socket protocol', { timeout: 30000 }, async () => 
   host.emit('gameAction', { gameId, action: 'dismissResult', payload: {} });
   await between;
   const proposed2 = waitState(alice, isLive);
-  host.emit('gameAction', { gameId, action: 'proposeWager', payload: { player1: hostId, player2: aliceId, odds1: 1, odds2: 1 } });
+  host.emit('gameAction', { gameId, action: 'nextMatchup', payload: { number: 2, dogOdds: 1 } });
   await proposed2;
   const aliceBet = waitState(host, gs => !!gs.contest.bets[aliceId]);
   alice.emit('gameAction', { gameId, action: 'makeChoice', payload: { choice: 1, points: 10 } });
@@ -200,7 +220,7 @@ test('full game flow over the socket protocol', { timeout: 30000 }, async () => 
   // 10. Identity isolation: creating a different game with the name "alice"
   //     must NOT hijack game 1's Alice (and display names are capitalized).
   const mallory = connect();
-  mallory.emit('createGame', { playerName: 'alice' });
+  mallory.emit('createGame', { playerName: 'alice', ...CATEGORIES });
   const g2 = await once(mallory, 'gameCreated');
   assert.notEqual(g2.playerID, aliceId, 'same name in another game gets a new identity');
   assert.equal(g2.playerNames[g2.playerID], 'Alice', 'display names get a capital first letter');
@@ -217,6 +237,12 @@ test('full game flow over the socket protocol', { timeout: 30000 }, async () => 
   assert.equal(rejoinByName.gameState.playerNames[aliceId], 'Alice', 'display name keeps first-join form');
 
   // 12. Error paths
+  // A game without 2 Categories is refused
+  const noCats = connect();
+  const err0 = once(noCats, 'error');
+  noCats.emit('createGame', { playerName: 'Nina', categories: ['Trivia'], challengesPerCategory: [3] });
+  assert.match((await err0).message, /at least 2 Categories/);
+
   const err = once(alice3, 'error');
   alice3.emit('joinGame', { gameId: 'ZZZZZZ', playerName: 'Ghost' });
   const e = await err;
@@ -234,7 +260,7 @@ test('spectator (TV screen) watches a game without a seat', { timeout: 30000 }, 
   const host = connect();
   const pat = connect();
 
-  host.emit('createGame', { playerName: 'Host', startingPoints: 100 });
+  host.emit('createGame', { playerName: 'Host', startingPoints: 100, ...CATEGORIES });
   const created = await once(host, 'gameCreated');
   const gameId = created.id;
   const hostId = created.playerID;
@@ -257,13 +283,11 @@ test('spectator (TV screen) watches a game without a seat', { timeout: 30000 }, 
   assert.deepEqual(watched.gameState.players.sort(), [hostId, patId].sort());
 
   // It receives the game's broadcasts like everyone else
-  const playing = waitState(tv, gs => gs.status === 'playing');
-  host.emit('gameAction', { gameId, action: 'startGame', payload: {} });
-  const started = await playing;
+  const started = await rankAndStart(host, gameId, [[host, hostId], [pat, patId]], [[hostId, patId, 'Trivia']], tv);
   assert.equal(started.players.length, 2, 'the TV never joins the roster');
 
   const proposed = waitState(tv, isLive);
-  host.emit('gameAction', { gameId, action: 'proposeWager', payload: { player1: hostId, player2: patId, odds1: 1, odds2: 2 } });
+  host.emit('gameAction', { gameId, action: 'nextMatchup', payload: { number: 1, dogOdds: 2 } });
   assert.deepEqual((await proposed).contest.contestants, [hostId, patId]);
 
   // The TV cannot act: its bet attempt is ignored, Pat's lands
@@ -290,19 +314,18 @@ test('a player who slept through a resolution wakes to the result', { timeout: 3
   const kim = connect();
   const lee = connect();
 
-  host.emit('createGame', { playerName: 'Host', hostPlays: false, startingPoints: 100 });
+  host.emit('createGame', { playerName: 'Host', hostPlays: false, startingPoints: 100, ...CATEGORIES });
   const gameId = (await once(host, 'gameCreated')).id;
   kim.emit('joinGame', { gameId, playerName: 'Kim' });
   const kimId = (await once(kim, 'gameJoined')).playerID;
   lee.emit('joinGame', { gameId, playerName: 'Lee' });
   const leeId = (await once(lee, 'gameJoined')).playerID;
-  const playing = waitState(kim, gs => gs.status === 'playing');
-  host.emit('gameAction', { gameId, action: 'startGame', payload: {} });
-  await playing;
+  await rankAndStart(host, gameId, [[kim, kimId], [lee, leeId]],
+    [[kimId, leeId, 'Trivia'], [kimId, leeId, 'Cardio']], kim);
 
   // A contest goes live; Kim bets
   const proposed = waitState(kim, isLive);
-  host.emit('gameAction', { gameId, action: 'proposeWager', payload: { player1: kimId, player2: leeId, odds1: 1, odds2: 3 } });
+  host.emit('gameAction', { gameId, action: 'nextMatchup', payload: { number: 1, dogOdds: 3 } });
   await proposed;
   const kimBet = waitState(kim, gs => !!gs.contest.bets[kimId]);
   kim.emit('gameAction', { gameId, action: 'makeChoice', payload: { choice: 0, points: 20 } });
@@ -332,7 +355,7 @@ test('a player who slept through a resolution wakes to the result', { timeout: 3
   // Once the host moves on, a rejoin gets the next contest, not the old result
   const next = waitState(lee, gs => isLive(gs) && gs.contest.id !== live.id);
   host.emit('gameAction', { gameId, action: 'dismissResult', payload: {} });
-  host.emit('gameAction', { gameId, action: 'proposeWager', payload: { player1: kimId, player2: leeId, odds1: 1, odds2: 2 } });
+  host.emit('gameAction', { gameId, action: 'nextMatchup', payload: { number: 2, dogOdds: 2 } });
   await next;
   const kim3 = connect();
   kim3.emit('rejoinGame', { gameId, playerID: kimId });
@@ -355,7 +378,7 @@ test('emcee mode: a non-player host runs the game',{ timeout: 30000 }, async () 
   const fran = connect();
 
   // 1. Emma hosts without playing
-  emma.emit('createGame', { playerName: 'emma', hostPlays: false });
+  emma.emit('createGame', { playerName: 'emma', hostPlays: false, ...CATEGORIES });
   const created = await once(emma, 'gameCreated');
   const gameId = created.id;
   const emmaId = created.playerID;
@@ -372,14 +395,12 @@ test('emcee mode: a non-player host runs the game',{ timeout: 30000 }, async () 
   const franId = fj.playerID;
 
   // 3. The emcee host can start the game (authorized without being a player)
-  const playing = waitState(dave, gs => gs.status === 'playing');
-  emma.emit('gameAction', { gameId, action: 'startGame', payload: {} });
-  const started = await playing;
+  const started = await rankAndStart(emma, gameId, [[dave, daveId], [fran, franId]], [[daveId, franId, 'Trivia']], dave);
   assert.deepEqual(started.players.sort(), [daveId, franId].sort(), 'only the real players are in the game');
 
   // 4. The emcee proposes and resolves a contest; her bet attempts are rejected
   const proposed = waitState(dave, isLive);
-  emma.emit('gameAction', { gameId, action: 'proposeWager', payload: { player1: daveId, player2: franId, odds1: 1, odds2: 2 } });
+  emma.emit('gameAction', { gameId, action: 'nextMatchup', payload: { number: 1, dogOdds: 2 } });
   await proposed;
 
   emma.emit('gameAction', { gameId, action: 'makeChoice', payload: { choice: 0, points: 10 } });

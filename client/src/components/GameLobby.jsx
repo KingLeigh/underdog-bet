@@ -20,7 +20,6 @@ function GameLobby({ spectator = false }) {
     error,
     categories,
     playerRankings,
-    rankingsComplete,
     submitRankings,
     removePlayer
   } = useGame()
@@ -33,16 +32,13 @@ function GameLobby({ spectator = false }) {
 
   // Initialize categories with random order
   useEffect(() => {
-    if (categories && categories.length > 0) {
-      const shuffledCategories = [...categories].sort(() => Math.random() - 0.5)
-
-      setRankedCategories(shuffledCategories.map((category) => ({
-        id: category,
-        name: category,
-        rank: null
-      })))
-      setNextRank(1)
-    }
+    const shuffledCategories = [...(categories || [])].sort(() => Math.random() - 0.5)
+    setRankedCategories(shuffledCategories.map((category) => ({
+      id: category,
+      name: category,
+      rank: null
+    })))
+    setNextRank(1)
   }, [categories])
 
   const startGame = () => {
@@ -106,19 +102,15 @@ function GameLobby({ spectator = false }) {
     )
   }
 
-  const hasCategories = categories && categories.length > 0
-  const rankedCount = hasCategories
-    ? players.filter(pid => playerRankings[pid]).length
-    : players.length
-  const unrankedCount = players.length - rankedCount
   const amPlayer = players.includes(playerId)
 
-  // Matchmaking is mandatory: Start unlocks only once saved matchups cover
-  // exactly the current set of ranked players. A roster change (player
-  // removed, or someone newly ranked) makes a saved schedule stale.
-  const rankedIds = hasCategories
-    ? players.filter(pid => playerRankings[pid]).sort()
-    : []
+  // Every game runs from a Matchmaker schedule: Start unlocks only once
+  // saved matchups cover exactly the current set of ready (ranked) players.
+  // A roster change (player removed, or someone newly ready) makes a saved
+  // schedule stale.
+  const rankedIds = players.filter(pid => playerRankings[pid]).sort()
+  const rankedCount = rankedIds.length
+  const unrankedCount = players.length - rankedCount
   const savedFor = [...(gameState?.matchupsFor || [])].sort()
   const hasMatchups = Array.isArray(gameState?.matchups) && gameState.matchups.length > 0
   const matchupsFresh = hasMatchups &&
@@ -152,7 +144,7 @@ function GameLobby({ spectator = false }) {
           {players.map((pid) => (
             <div
               key={pid}
-              className={`player-chip ${hasCategories ? (playerRankings[pid] ? 'ready' : 'waiting') : ''}`}
+              className={`player-chip ${playerRankings[pid] ? 'ready' : 'waiting'}`}
             >
               {pid === playerId && !spectator ? (
                 <button
@@ -169,11 +161,9 @@ function GameLobby({ spectator = false }) {
               <span className="chip-name">
                 {playerNames[pid] || 'Unknown Player'}
               </span>
-              {hasCategories && (
-                <span className="chip-state">
-                  {playerRankings[pid] ? '✓ ready' : 'not ready'}
-                </span>
-              )}
+              <span className="chip-state">
+                {playerRankings[pid] ? '✓ ready' : 'not ready'}
+              </span>
               {isHost && pid !== gameState.host && (
                 <button
                   className="kick-btn"
@@ -209,7 +199,7 @@ function GameLobby({ spectator = false }) {
         )}
 
         {/* Category ranking (players only — an emcee host doesn't rank) */}
-        {hasCategories && amPlayer && !playerRankings[playerId] && (
+        {amPlayer && !playerRankings[playerId] && (
           <div className="ranking-stage">
             <div className="ranking-title">Your Skillset</div>
             <p className="ranking-hint">
@@ -248,7 +238,7 @@ function GameLobby({ spectator = false }) {
           </div>
         )}
 
-        {hasCategories && playerRankings[playerId] && (
+        {playerRankings[playerId] && (
           <div className="ranked-done">
             ✓ Skillset saved:&nbsp;
             {categories
@@ -263,13 +253,11 @@ function GameLobby({ spectator = false }) {
           </div>
         )}
 
-        {hasCategories && (
-          <div className="ranking-progress">
-            {rankedCount} of {players.length} Players ready
-          </div>
-        )}
+        <div className="ranking-progress">
+          {rankedCount} of {players.length} Players ready
+        </div>
 
-        {isHost && hasCategories && rankedCount >= 2 && (
+        {isHost && rankedCount >= 2 && (
           <a
             className="mega-btn violet matchmaker-btn"
             href={`/matchmaker?game=${gameId}`}
@@ -286,27 +274,27 @@ function GameLobby({ spectator = false }) {
             <button
               onClick={startGame}
               className="mega-btn start-btn"
-              disabled={rankedCount < 2 || (hasCategories && !matchupsFresh)}
+              disabled={rankedCount < 2 || !matchupsFresh}
             >
               START THE GAME ★
             </button>
-            {hasCategories && rankedCount < 2 && (
+            {rankedCount < 2 && (
               <p className="start-note">Waiting for at least 2 Players to save their Skillsets…</p>
             )}
-            {hasCategories && rankedCount >= 2 && !hasMatchups && (
+            {rankedCount >= 2 && !hasMatchups && (
               <p className="start-note">Generate a schedule via the Matchmaker to begin</p>
             )}
-            {hasCategories && rankedCount >= 2 && matchupsStale && (
+            {rankedCount >= 2 && matchupsStale && (
               <p className="start-note warn">
                 The roster changed since the last schedule was saved
               </p>
             )}
-            {hasCategories && matchupsFresh && (
+            {matchupsFresh && (
               <p className="start-note ready">
                 Challenge schedule is ready
               </p>
             )}
-            {hasCategories && rankedCount >= 2 && unrankedCount > 0 && (
+            {rankedCount >= 2 && unrankedCount > 0 && (
               <p className="start-note warn">
                 Starting now will drop {unrankedCount} not ready Player{unrankedCount === 1 ? '' : 's'}
               </p>

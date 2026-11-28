@@ -70,15 +70,10 @@ function CreateGame() {
 
   // Validation: category names must be unique
   const validateUniqueCategories = () => {
-    if (!categories.trim()) {
-      return { isValid: true, duplicates: [] }
-    }
-
-    const categoryList = categories.split(',').map(cat => cat.trim()).filter(cat => cat.length > 0)
     const duplicates = []
     const seen = new Set()
 
-    categoryList.forEach(category => {
+    catList.forEach(category => {
       if (seen.has(category.toLowerCase())) {
         duplicates.push(category)
       } else {
@@ -92,7 +87,8 @@ function CreateGame() {
   const handleCreateGame = (e) => {
     e.preventDefault()
 
-    if (!validateUniqueCategories().isValid) {
+    // Every game runs from a Matchmaker schedule: 2+ unique Categories
+    if (catList.length < 2 || !validateUniqueCategories().isValid) {
       return
     }
 
@@ -218,7 +214,7 @@ function CreateGame() {
         </section>
 
         <section className="cg-section">
-          <div className="cg-label">Categories (optional)</div>
+          <div className="cg-label">Categories</div>
           <input
             type="text"
             value={categories}
@@ -267,7 +263,7 @@ function CreateGame() {
         <button
           type="submit"
           className="mega-btn create-btn"
-          disabled={!dupes.isValid}
+          disabled={!dupes.isValid || catList.length < 2}
         >
           CREATE GAME ★
         </button>

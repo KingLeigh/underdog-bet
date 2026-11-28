@@ -205,10 +205,6 @@ export function GameProvider({ children, socket }) {
   }
 
   // Wager system functions
-  const proposeWager = (player1, player2, odds1 = 1, odds2 = 1, category = '') => {
-    sendGameAction('proposeWager', { player1, player2, odds1, odds2, category })
-  }
-
   const makeChoice = (choice, points) => {
     sendGameAction('makeChoice', { choice, points })
   }
@@ -275,7 +271,6 @@ export function GameProvider({ children, socket }) {
     joinGame,
     rejoinGame,
     sendGameAction,
-    proposeWager,
     makeChoice,
     resolveWager,
     cancelWager,
