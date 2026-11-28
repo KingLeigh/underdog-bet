@@ -146,6 +146,7 @@ function CreateGame() {
                 onChange={(e) => setCreatePlayerName(e.target.value)}
                 placeholder="Your name"
                 className="stage-input"
+                maxLength={20}
                 required
               />
               <CharacterPicker value={character} onChange={setCharacter} />

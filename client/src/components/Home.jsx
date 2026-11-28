@@ -18,7 +18,11 @@ function Home() {
 
   const handleJoinGame = (e) => {
     e.preventDefault()
-    if (gameId.trim() && playerName.trim()) {
+    if (!playerName.trim()) {
+      setJoinError('Type your name to join')
+      return
+    }
+    if (gameId.trim()) {
       joinGame(gameId.trim().toUpperCase(), playerName.trim(), character)
     }
   }
@@ -103,6 +107,7 @@ function Home() {
               value={playerName}
               onChange={(e) => { setPlayerName(e.target.value); setJoinError('') }}
               className="stage-input"
+              maxLength={20}
               required
               autoFocus
             />

@@ -20,14 +20,22 @@ function generateGameId() {
   return Math.random().toString(36).substring(2, 8).toUpperCase();
 }
 
-// Case-insensitive key used for matching player names on reconnection
-function nameKey(name) {
-  return (name || '').trim().toLowerCase();
+// Names are cut to 20 characters (emoji count as one): longer ones wrap
+// across the standings and the TV. The name inputs stop there too.
+const MAX_NAME = 20;
+function cleanName(name) {
+  return Array.from(String(name || '').trim()).slice(0, MAX_NAME).join('').trim();
 }
 
-// Display form of a player name: trimmed, first letter upper-cased
+// Case-insensitive key used for matching player names on reconnection
+function nameKey(name) {
+  return cleanName(name).toLowerCase();
+}
+
+// Display form of a player name: trimmed, cut to MAX_NAME, first letter
+// upper-cased
 function displayName(name) {
-  const trimmed = (name || '').trim();
+  const trimmed = cleanName(name);
   return trimmed ? trimmed.charAt(0).toUpperCase() + trimmed.slice(1) : trimmed;
 }
 

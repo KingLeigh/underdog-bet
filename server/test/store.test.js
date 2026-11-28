@@ -53,6 +53,15 @@ test('whitespace around a name does not create a new identity', () => {
   assert.equal(id2, id1);
 });
 
+test('names are cut to 20 characters, and the long name still rejoins', () => {
+  const long = 'Bartholomew the Magnificent 🎉🎉🎉';
+  assert.equal(displayName(long), 'Bartholomew the Magn');
+  assert.equal(Array.from(displayName('🎉'.repeat(30))).length, 20, 'an emoji counts as one');
+  const id1 = getOrCreatePlayerID({ id: 'long1' }, long, 'G9');
+  playerRegistry.get(id1).gameId = 'G9';
+  assert.equal(getOrCreatePlayerID({ id: 'long2' }, long, 'G9'), id1);
+});
+
 // ---- socket <-> player ------------------------------------------------------
 
 test('a new player is resolved from their socket', () => {
