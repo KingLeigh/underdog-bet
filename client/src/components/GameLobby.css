@@ -249,6 +249,22 @@ a.copy-link.tv-link {
   color: #fde047;
 }
 
+.skillset-hint.warn {
+  color: #fdba74;
+  margin-top: -0.6rem;
+}
+
+.skillset-change,
+.skillset-keep {
+  margin-top: 0.8rem;
+}
+
+.skillset-keep {
+  display: block;
+  margin-left: auto;
+  margin-right: auto;
+}
+
 .ready-progress {
   margin-top: 1rem;
   font-family: 'Space Mono', monospace;

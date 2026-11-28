@@ -117,6 +117,15 @@ function scheduleProblem(game, payload) {
   if (!valid) {
     return 'Every Challenge must pair two ready Players in a game Category';
   }
+  // The Skills on each Challenge must be today's: a Player who changed their
+  // Skillset after the page loaded may no longer be the Favorite
+  const current = list.every(m =>
+    game.playerSkillsets[m.highId][m.category] === m.highSkill &&
+    game.playerSkillsets[m.lowId][m.category] === m.lowSkill &&
+    m.highSkill < m.lowSkill);
+  if (!current) {
+    return 'A Skillset changed since this page loaded. Reload to make a schedule from the latest Skillsets';
+  }
   const inPlay = new Set(list.flatMap(m => [m.highId, m.lowId]));
   if (ready.some(pid => !inPlay.has(pid))) {
     return 'Every ready Player must be in at least one Challenge';

@@ -70,10 +70,13 @@ async function saveSkillsetsAndStart(host, gameId, players, pairs, watcher) {
   const ready = waitState(host, gs => players.every(([, id]) => gs.playerSkillsets[id]));
   players.forEach(([socket], i) => socket.emit('gameAction', { gameId, action: 'saveSkillset',
     payload: { skillset: i % 2 ? { Trivia: 2, Cardio: 1 } : { Trivia: 1, Cardio: 2 } } }));
-  await ready;
+  const { playerSkillsets: skills } = await ready;
   const saved = waitState(host, gs => Array.isArray(gs.schedule) && gs.schedule.length === pairs.length);
-  host.emit('gameAction', { gameId, action: 'saveSchedule', payload: { schedule: pairs.map(([highId, lowId, category]) =>
-    ({ category, highId, lowId, highSkill: 1, lowSkill: 2, gap: 1 })), scheduleFor: players.map(([, id]) => id) } });
+  host.emit('gameAction', { gameId, action: 'saveSchedule', payload: { schedule: pairs.map(([highId, lowId, category]) => {
+    const highSkill = skills[highId][category];
+    const lowSkill = skills[lowId][category];
+    return { category, highId, lowId, highSkill, lowSkill, gap: lowSkill - highSkill };
+  }), scheduleFor: players.map(([, id]) => id) } });
   await saved;
   const playing = waitState(watcher, gs => gs.status === 'playing');
   host.emit('gameAction', { gameId, action: 'startGame', payload: {} });
@@ -147,7 +150,7 @@ test('full game flow over the socket protocol', { timeout: 30000 }, async () => 
   // 4. Host saves the schedule (mandatory) and starts the game
   host.emit('gameAction', { gameId, action: 'saveSchedule', payload: { schedule: [
     { category: 'Trivia', highId: hostId, lowId: aliceId, highSkill: 1, lowSkill: 2, gap: 1 },
-    { category: 'Cardio', highId: hostId, lowId: aliceId, highSkill: 1, lowSkill: 2, gap: 1 }
+    { category: 'Trivia', highId: hostId, lowId: aliceId, highSkill: 1, lowSkill: 2, gap: 1 }
   ], scheduleFor: [hostId, aliceId] } });
   const playing = waitState(alice, gs => gs.status === 'playing');
   host.emit('gameAction', { gameId, action: 'startGame', payload: {} });
@@ -352,7 +355,7 @@ test('a player who slept through a resolution wakes to the result', { timeout: 3
   lee.emit('joinGame', { gameId, playerName: 'Lee' });
   const leeId = (await once(lee, 'gameJoined')).playerID;
   await saveSkillsetsAndStart(host, gameId, [[kim, kimId], [lee, leeId]],
-    [[kimId, leeId, 'Trivia'], [kimId, leeId, 'Cardio']], kim);
+    [[kimId, leeId, 'Trivia'], [kimId, leeId, 'Trivia']], kim);
 
   // A challenge goes live; Kim bets
   const proposed = waitState(kim, isLive);

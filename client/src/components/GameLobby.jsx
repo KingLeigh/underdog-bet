@@ -29,12 +29,11 @@ function GameLobby({ spectator = false }) {
   const [nextSkill, setNextSkill] = useState(1)
   const [copied, setCopied] = useState(false)
   const [pickingCharacter, setPickingCharacter] = useState(false)
+  // Re-ranking a saved Skillset (lobby only: the server refuses it later)
+  const [changingSkillset, setChangingSkillset] = useState(false)
 
-  // Shuffle the Category cards once per Category list. Every state update
-  // brings a fresh categories array, so key on its contents: otherwise anyone
-  // else joining or saving wipes a Skillset that is half placed.
-  const categoriesKey = (categories || []).join('\n')
-  useEffect(() => {
+  // Deal the Category cards face up, shuffled, with nothing placed
+  const dealCards = () => {
     const shuffledCategories = [...(categories || [])].sort(() => Math.random() - 0.5)
     setOrderedCategories(shuffledCategories.map((category) => ({
       id: category,
@@ -42,8 +41,19 @@ function GameLobby({ spectator = false }) {
       skill: null
     })))
     setNextSkill(1)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [categoriesKey])
+  }
+
+  // Shuffle the Category cards once per Category list. Every state update
+  // brings a fresh categories array, so key on its contents: otherwise anyone
+  // else joining or saving wipes a Skillset that is half placed.
+  const categoriesKey = (categories || []).join('\n')
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(dealCards, [categoriesKey])
+
+  const startChangingSkillset = () => {
+    dealCards()
+    setChangingSkillset(true)
+  }
 
   const startGame = () => {
     if (isHost) {
@@ -83,6 +93,7 @@ function GameLobby({ spectator = false }) {
       skillset[item.name] = item.skill
     })
     saveSkillset(skillset)
+    setChangingSkillset(false)
   }
 
   const copyGameId = () => {
@@ -204,12 +215,17 @@ function GameLobby({ spectator = false }) {
         )}
 
         {/* Skillset (players only — an emcee host has no Skillset) */}
-        {amPlayer && !playerSkillsets[playerId] && (
+        {amPlayer && (!playerSkillsets[playerId] || changingSkillset) && (
           <div className="skillset-stage">
             <div className="skillset-title">Your Skillset</div>
             <p className="skillset-hint">
               Rank your own ability in these Categories, from strongest (1) to weakest.
             </p>
+            {changingSkillset && hasSchedule && (
+              <p className="skillset-hint warn">
+                Saving a different Skillset clears the saved schedule: the Host will need to make a new one.
+              </p>
+            )}
 
             <form onSubmit={handleSubmit}>
               <div className="skill-cards">
@@ -239,11 +255,16 @@ function GameLobby({ spectator = false }) {
               >
                 SAVE MY SKILLSET ★
               </button>
+              {changingSkillset && (
+                <button type="button" className="copy-link skillset-keep" onClick={() => setChangingSkillset(false)}>
+                  Keep my Skillset
+                </button>
+              )}
             </form>
           </div>
         )}
 
-        {playerSkillsets[playerId] && (
+        {playerSkillsets[playerId] && !changingSkillset && (
           <div className="skillset-saved">
             ✓ Skillset saved:&nbsp;
             {categories
@@ -256,6 +277,11 @@ function GameLobby({ spectator = false }) {
                 </span>
               ))}
           </div>
+        )}
+        {playerSkillsets[playerId] && !changingSkillset && !spectator && (
+          <button type="button" className="copy-link skillset-change" onClick={startChangingSkillset}>
+            Change my Skillset
+          </button>
         )}
 
         <div className="ready-progress">

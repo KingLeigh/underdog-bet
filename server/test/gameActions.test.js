@@ -53,6 +53,22 @@ function makeGame(overrides = {}) {
   };
 }
 
+// Save a schedule as the Matchmaker would: each Challenge carries the
+// Players' current Skills in its Category
+function withSkills(game, m) {
+  const s = game.playerSkillsets;
+  if (!m || !s[m.highId] || !s[m.lowId]) return m;
+  const highSkill = s[m.highId][m.category];
+  const lowSkill = s[m.lowId][m.category];
+  return { ...m, highSkill, lowSkill, gap: lowSkill - highSkill };
+}
+function saveSchedule(game, payload, by) {
+  const schedule = Array.isArray(payload && payload.schedule)
+    ? payload.schedule.map(m => withSkills(game, m))
+    : payload && payload.schedule;
+  return processGameAction(io, game, 'saveSchedule', { ...payload, schedule }, by);
+}
+
 // Start a p1-vs-p2 Challenge as the host: appends a scheduled challenge
 // and runs it, with the underdog at odds2 (default even)
 function propose(io, game, opts = {}) {
@@ -70,12 +86,16 @@ function propose(io, game, opts = {}) {
 // on a saved one-Challenge schedule: ready for the host to start
 function readyLobby(overrides = {}) {
   const game = makeGame({ status: 'waiting', ...overrides });
-  for (const pid of game.players) game.playerSkillsets[pid] = { A: 1, B: 2 };
-  // One Challenge per neighbouring pair, so every ready player is in one
-  const schedule = game.players.slice(1).map((pid, i) =>
-    ({ category: 'A', highId: game.players[i], lowId: pid, highSkill: 1, lowSkill: 2, gap: 1 }));
+  // Alternating Skillsets, so every neighbouring pair differs in A
+  game.players.forEach((pid, i) => { game.playerSkillsets[pid] = i % 2 ? { A: 2, B: 1 } : { A: 1, B: 2 }; });
+  // One Challenge per neighbouring pair, so every ready player is in one;
+  // the one with Skill #1 in A is the Favorite
+  const schedule = game.players.slice(1).map((pid, i) => {
+    const [highId, lowId] = i % 2 ? [pid, game.players[i]] : [game.players[i], pid];
+    return { category: 'A', highId, lowId };
+  });
   if (schedule.length > 0) {
-    processGameAction(io, game, 'saveSchedule', { schedule, scheduleFor: game.players }, game.host);
+    saveSchedule(game, { schedule, scheduleFor: game.players }, game.host);
   }
   return game;
 }
@@ -116,7 +136,7 @@ test('startGame drops players who have not saved a Skillset', () => {
     categories: ['A', 'B'],
     playerSkillsets: { p1: { A: 1, B: 2 }, p2: { A: 2, B: 1 } } // p3 has no Skillset
   });
-  processGameAction(io, game, 'saveSchedule', { schedule: [
+  saveSchedule(game, { schedule: [
     { category: 'A', highId: 'p1', lowId: 'p2', highSkill: 1, lowSkill: 2, gap: 1 }
   ], scheduleFor: ['p1', 'p2'] }, 'p1');
   const result = processGameAction(io, game, 'startGame', {}, 'p1');
@@ -499,7 +519,7 @@ function makeScheduledGame() {
     categories: ['A', 'B'],
     playerSkillsets: { p1: { A: 1, B: 2 }, p2: { A: 2, B: 1 } }
   });
-  processGameAction(io, game, 'saveSchedule', { schedule: [
+  saveSchedule(game, { schedule: [
     { category: 'A', name: '  Stop the timer blind  ', highId: 'p1', lowId: 'p2', highSkill: 1, lowSkill: 2, gap: 1 },
     { category: 'B', highId: 'p2', lowId: 'p1', highSkill: 1, lowSkill: 2, gap: 1 }
   ], scheduleFor: ['p1', 'p2'] }, 'p1');
@@ -523,10 +543,10 @@ test('saveSchedule is host-only and rejects contestants who are not ready', () =
     playerSkillsets: { p1: { A: 1, B: 2 }, p2: { A: 2, B: 1 } }
   });
   const m = [{ category: 'A', highId: 'p1', lowId: 'p2', highSkill: 1, lowSkill: 2, gap: 1 }];
-  processGameAction(io, game, 'saveSchedule', { schedule: m }, 'p2');
+  saveSchedule(game, { schedule: m }, 'p2');
   assert.equal(game.schedule, undefined, 'non-host cannot save');
 
-  processGameAction(io, game, 'saveSchedule', { schedule: [
+  saveSchedule(game, { schedule: [
     { category: 'A', highId: 'p1', lowId: 'p3', highSkill: 1, lowSkill: 2, gap: 1 } // p3 is not ready
   ], scheduleFor: ['p1', 'p2'] }, 'p1');
   assert.equal(game.schedule, undefined, 'a contestant who is not ready is rejected');
@@ -545,7 +565,7 @@ test('saveSchedule refuses a schedule built for a different ready roster', () =>
     { category: 'A', highId: 'p1', lowId: 'p2', highSkill: 1, lowSkill: 2, gap: 1 }
   ], scheduleFor: ['p1', 'p2'] };
   assert.match(scheduleProblem(game, payload), /ready Players changed/);
-  processGameAction(io, game, 'saveSchedule', payload, 'p1');
+  saveSchedule(game, payload, 'p1');
   assert.equal(game.schedule, undefined, 'stale schedule refused');
   assert.equal(processGameAction(io, game, 'startGame', {}, 'p1').status, 'waiting');
 
@@ -558,11 +578,35 @@ test('saveSchedule refuses a schedule built for a different ready roster', () =>
   // Built for today's roster, with p3 in a Challenge: accepted
   assert.equal(scheduleProblem(game, { schedule: [
     ...payload.schedule,
-    { category: 'B', highId: 'p3', lowId: 'p1', highSkill: 1, lowSkill: 2, gap: 1 }
+    { category: 'A', highId: 'p3', lowId: 'p2', highSkill: 1, lowSkill: 2, gap: 1 }
   ], scheduleFor: ['p3', 'p2', 'p1'] }), null);
 
   // Once the game has started, no schedule can be saved
   assert.match(scheduleProblem({ ...game, status: 'playing' }, payload), /already started/);
+});
+
+test('saveSchedule refuses Skills that no longer match the Skillsets', () => {
+  // The host's Matchmaker page loaded, then p1 changed their Skillset:
+  // the page's Challenge in A now has the Underdog as the Favorite
+  const game = makeGame({
+    status: 'waiting',
+    categories: ['A', 'B', 'C'],
+    playerSkillsets: { p1: { A: 1, B: 2, C: 3 }, p2: { A: 2, B: 3, C: 1 } }
+  });
+  processGameAction(io, game, 'saveSkillset', { skillset: { A: 3, B: 2, C: 1 } }, 'p1');
+  const scheduleFor = ['p1', 'p2'];
+  const built = { category: 'A', highId: 'p1', lowId: 'p2', highSkill: 1, lowSkill: 2, gap: 1 };
+  assert.match(scheduleProblem(game, { schedule: [built], scheduleFor }), /Skillset changed/);
+
+  // Level Skills: neither Player is the Favorite
+  assert.match(scheduleProblem(game, { schedule: [
+    { category: 'C', highId: 'p1', lowId: 'p2', highSkill: 1, lowSkill: 1, gap: 0 }
+  ], scheduleFor }), /Skillset changed/);
+
+  // Built from today's Skillsets: accepted
+  assert.equal(scheduleProblem(game, { schedule: [
+    { category: 'B', highId: 'p1', lowId: 'p2', highSkill: 2, lowSkill: 3, gap: 1 }
+  ], scheduleFor }), null);
 });
 
 test('startGame requires challenges, and a stale roster re-blocks it', () => {
@@ -580,9 +624,9 @@ test('startGame requires challenges, and a stale roster re-blocks it', () => {
 
   // p3 saves a Skillset after the save: stale, blocked until a re-save
   const stale = makeScheduledGame();
-  processGameAction(io, stale, 'saveSkillset', { skillset: { A: 1, B: 2 } }, 'p3');
+  processGameAction(io, stale, 'saveSkillset', { skillset: { A: 2, B: 1 } }, 'p3');
   assert.equal(processGameAction(io, stale, 'startGame', {}, 'p1').status, 'waiting');
-  processGameAction(io, stale, 'saveSchedule', { schedule: [
+  saveSchedule(stale, { schedule: [
     { category: 'A', highId: 'p1', lowId: 'p3', highSkill: 1, lowSkill: 2, gap: 1 },
     { category: 'B', highId: 'p2', lowId: 'p1', highSkill: 1, lowSkill: 2, gap: 1 }
   ], scheduleFor: ['p1', 'p2', 'p3'] }, 'p1');
@@ -673,7 +717,7 @@ test('resolution accumulates night stats; finishGame ends an exhausted schedule'
     categories: ['A', 'B'],
     playerSkillsets: { p1: { A: 1, B: 2 }, p2: { A: 2, B: 1 }, p3: { A: 1, B: 2 } }
   });
-  processGameAction(io, game, 'saveSchedule', { schedule: [
+  saveSchedule(game, { schedule: [
     { category: 'A', highId: 'p1', lowId: 'p2', highSkill: 1, lowSkill: 2, gap: 1 },
     { category: 'B', highId: 'p2', lowId: 'p1', highSkill: 1, lowSkill: 2, gap: 1 },
     { category: 'A', highId: 'p3', lowId: 'p2', highSkill: 1, lowSkill: 2, gap: 1 }
