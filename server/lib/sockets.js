@@ -56,8 +56,10 @@ function registerSocketHandlers(io) {
           console.log(`Player ${playerName} (${playerID}) rejoined game ${gameId}`);
         } else {
           // New player trying to join - check if game has already started
-          if (game.status === 'playing') {
-            socket.emit('error', { message: 'Cannot join game that has already started' });
+          if (game.status !== 'waiting') {
+            socket.emit('error', { message: game.status === 'finished'
+              ? 'That game has already finished'
+              : 'Cannot join game that has already started' });
             return;
           }
 

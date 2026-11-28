@@ -14,6 +14,7 @@ function Home() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { joinGame, currentGame, playerId, gameState, error, clearError } = useGame()
+  const hasGameParam = searchParams.get('game')
 
   const handleJoinGame = (e) => {
     e.preventDefault()
@@ -48,12 +49,15 @@ function Home() {
     }
   }, [currentGame, gameState, playerId, navigate])
 
-  // Listen for errors and clear them
+  // A refused join (the game has started or finished) shows on the invite
+  // card; anything else from the server is dropped here
+  const [joinError, setJoinError] = useState('')
   useEffect(() => {
     if (error) {
+      if (hasGameParam) setJoinError(error)
       clearError()
     }
-  }, [error, clearError])
+  }, [error, clearError, hasGameParam])
 
   // Parse query parameter to pre-populate game ID
   useEffect(() => {
@@ -62,8 +66,6 @@ function Home() {
       setGameId(gameParam.toUpperCase())
     }
   }, [searchParams])
-
-  const hasGameParam = searchParams.get('game')
 
   // The invite card: see which characters this game's players already hold,
   // and start on a random free one
@@ -99,13 +101,14 @@ function Home() {
               type="text"
               placeholder="Your name"
               value={playerName}
-              onChange={(e) => setPlayerName(e.target.value)}
+              onChange={(e) => { setPlayerName(e.target.value); setJoinError('') }}
               className="stage-input"
               required
               autoFocus
             />
             <CharacterPicker value={character} onChange={setCharacter} taken={taken} />
             <button type="submit" className="mega-btn">JOIN THE GAME ★</button>
+            {joinError && <div className="code-error">{joinError}</div>}
           </form>
         </div>
       ) : (

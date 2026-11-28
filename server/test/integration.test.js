@@ -256,6 +256,37 @@ test('full game flow over the socket protocol', { timeout: 30000 }, async () => 
   assert.equal(e2.message, 'Cannot join game that has already started');
 });
 
+test('a finished game refuses new players', { timeout: 30000 }, async () => {
+  const host = connect();
+  const pat = connect();
+  host.emit('createGame', { playerName: 'Host', startingPoints: 100, ...CATEGORIES });
+  const created = await once(host, 'gameCreated');
+  const gameId = created.id;
+  const hostId = created.playerID;
+  pat.emit('joinGame', { gameId, playerName: 'Pat' });
+  const patId = (await once(pat, 'gameJoined')).playerID;
+
+  await saveSkillsetsAndStart(host, gameId, [[host, hostId], [pat, patId]], [[hostId, patId, 'Trivia']], pat);
+  const skipped = waitState(pat, gs => gs.schedule.every(m => m.skipped));
+  host.emit('gameAction', { gameId, action: 'abandonChallenge', payload: { number: 1 } });
+  await skipped;
+  const finished = waitState(pat, gs => gs.status === 'finished');
+  host.emit('gameAction', { gameId, action: 'finishGame', payload: {} });
+  const done = await finished;
+
+  const late = connect();
+  const err = once(late, 'error');
+  late.emit('joinGame', { gameId, playerName: 'Latecomer' });
+  assert.equal((await err).message, 'That game has already finished');
+  const gs = await fetch(`${URL}/api/games/${gameId}`).then(r => r.json());
+  assert.deepEqual(gs.players, done.players, 'the final standings are untouched');
+
+  // A player of the game can still come back to see the result
+  const pat2 = connect();
+  pat2.emit('joinGame', { gameId, playerName: 'pat' });
+  assert.equal((await once(pat2, 'gameJoined')).playerID, patId);
+});
+
 test('spectator (TV screen) watches a game without a seat', { timeout: 30000 }, async () => {
   const host = connect();
   const pat = connect();
