@@ -393,6 +393,32 @@ export function optimizeMatchOrdering(assignments, seedValue = null) {
   return best
 }
 
+// Groups of 2+ Players (by name) who ranked every Category the same: no
+// Challenge can pair them, since neither would be the Favorite
+export function sameSkillsets(players, categories) {
+  const groups = new Map()
+  for (const p of players) {
+    const key = categories.map(c => p.skills[c]).join(',')
+    groups.set(key, [...(groups.get(key) || []), p.name])
+  }
+  return [...groups.values()].filter(names => names.length > 1)
+}
+
+const andList = names => names.length < 2
+  ? names.join('')
+  : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+
+// Why no schedule exists, and what the host can do about it. More
+// Challenges or Categories rarely help, and a game's can't change; a
+// changed Skillset (in the lobby, then reload) or one Player fewer can.
+export function noScheduleError(groups) {
+  if (groups.length === 0) {
+    return 'No valid schedule exists for these Skillsets. Ask a Player to change their Skillset in the lobby, or remove a Player, then reload this page.'
+  }
+  const same = groups.map(names => `${andList(names)} have the same Skillset.`).join(' ')
+  return `No valid schedule exists: ${same} Players with the same Skillset can't face each other, so ask one of them to change theirs in the lobby, then reload this page.`
+}
+
 // Everything MAKE MATCHES / RESHUFFLE does, as plain data in and out so it
 // can run in a Web Worker (lib/matchmakerWorker.js). Every valid schedule is
 // as good as any other, except that one sharing pairings with the earlier
@@ -407,8 +433,8 @@ export function optimizeMatchOrdering(assignments, seedValue = null) {
 export function solveSchedule({ players, categories, cats, seed, history = [], timeLimitMs = history.length > 0 ? 1500 : 10000 }) {
   const slots = buildSlots(cats)
   const N = players.length
-  if (N < 2) {
-    return { ok: false, error: 'Need at least 2 ready Players.' }
+  if (N < 3) {
+    return { ok: false, error: 'Need at least 3 ready Players: everyone plays two Challenges, against two different opponents.' }
   }
   if (slots.length < N) {
     return { ok: false, error: `Not enough Challenges: this game has ${slots.length} for ${N} Players. Remove a Player, or start a new game with more Challenges.` }
@@ -428,7 +454,7 @@ export function solveSchedule({ players, categories, cats, seed, history = [], t
       ok: false,
       error: /time limit/i.test(res.reason)
         ? "Couldn't find a schedule in time. Try again."
-        : 'No valid schedule exists for these Skillsets. Remove a Player, or start a new game with more Challenges or Categories.'
+        : noScheduleError(sameSkillsets(players, categories))
     }
   }
   const ordered = optimizeMatchOrdering(res.assignments, seed)

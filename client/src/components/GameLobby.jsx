@@ -6,6 +6,10 @@ import Character from './Character'
 import CharacterPicker, { takenBy } from './CharacterPicker'
 import './GameLobby.css'
 
+// The Matchmaker needs 3 ready Players: everyone plays two Challenges, as
+// Favorite once and Underdog once, against two different opponents
+const MIN_PLAYERS = 3
+
 // spectator: rendered inside the TV screen (GameBoard spectator) while the
 // game is waiting — the lobby minus everything tied to a seat
 function GameLobby({ spectator = false }) {
@@ -288,7 +292,7 @@ function GameLobby({ spectator = false }) {
           {readyCount} of {players.length} Players ready
         </div>
 
-        {isHost && readyCount >= 2 && (
+        {isHost && readyCount >= MIN_PLAYERS && (
           <a
             className="mega-btn violet matchmaker-btn"
             href={`/matchmaker?game=${gameId}`}
@@ -300,22 +304,22 @@ function GameLobby({ spectator = false }) {
         )}
 
         {/* Start / waiting */}
-        {isHost && players.length >= 2 && (
+        {isHost && players.length >= MIN_PLAYERS && (
           <div className="start-area">
             <button
               onClick={startGame}
               className="mega-btn start-btn"
-              disabled={readyCount < 2 || !scheduleFresh}
+              disabled={readyCount < MIN_PLAYERS || !scheduleFresh}
             >
               START THE GAME ★
             </button>
-            {readyCount < 2 && (
-              <p className="start-note">Waiting for at least 2 Players to save their Skillsets…</p>
+            {readyCount < MIN_PLAYERS && (
+              <p className="start-note">Waiting for at least {MIN_PLAYERS} Players to save their Skillsets…</p>
             )}
-            {readyCount >= 2 && !hasSchedule && (
+            {readyCount >= MIN_PLAYERS && !hasSchedule && (
               <p className="start-note">Generate a schedule via the Matchmaker to begin</p>
             )}
-            {readyCount >= 2 && scheduleStale && (
+            {readyCount >= MIN_PLAYERS && scheduleStale && (
               <p className="start-note warn">
                 The ready Players changed since the schedule was saved — open the Matchmaker to make a new one
               </p>
@@ -325,7 +329,7 @@ function GameLobby({ spectator = false }) {
                 Challenge schedule is ready
               </p>
             )}
-            {readyCount >= 2 && notReadyCount > 0 && (
+            {readyCount >= MIN_PLAYERS && notReadyCount > 0 && (
               <p className="start-note warn">
                 Starting now will drop {notReadyCount} not ready Player{notReadyCount === 1 ? '' : 's'}
               </p>
@@ -333,8 +337,8 @@ function GameLobby({ spectator = false }) {
           </div>
         )}
 
-        {isHost && players.length < 2 && (
-          <p className="waiting-line">Share the invite link — you need at least 2 Players</p>
+        {isHost && players.length < MIN_PLAYERS && (
+          <p className="waiting-line">Share the invite link — you need at least {MIN_PLAYERS} Players</p>
         )}
 
         {!isHost && (

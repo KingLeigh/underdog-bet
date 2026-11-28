@@ -14,7 +14,8 @@ import {
   solveMatchmaking,
   checkFeasible,
   optimizeMatchOrdering,
-  solveSchedule
+  solveSchedule,
+  sameSkillsets
 } from './matchmakerSolver'
 
 // A known-feasible setup: 2 categories, 8 players split 4/4 between
@@ -345,5 +346,33 @@ describe('solveSchedule (MAKE MATCHES / RESHUFFLE)', () => {
     const res = solveSchedule({ ...setup, cats: [{ name: 'A', count: 2 }], seed: 1 })
     expect(res.ok).toBe(false)
     expect(res.error).toMatch(/Challenges/)
+  })
+})
+
+describe('no valid schedule', () => {
+  const categories = ['A', 'B', 'C', 'D']
+  const cats = categories.map(name => ({ name, count: 1 }))
+  const same = { A: 4, B: 3, C: 2, D: 1 }
+
+  test('names the Players who share a Skillset', () => {
+    // Three identical Skillsets among four Players: they can't face each
+    // other, and each Player needs two different opponents
+    const players = [
+      { name: 'Jo', skills: { A: 1, B: 2, C: 3, D: 4 } },
+      { name: 'Hana', skills: same }, { name: 'Ivy', skills: same }, { name: 'Kai', skills: same }
+    ]
+    expect(sameSkillsets(players, categories)).toEqual([['Hana', 'Ivy', 'Kai']])
+    const res = solveSchedule({ players, categories, cats, seed: 1 })
+    expect(res.ok).toBe(false)
+    expect(res.error).toMatch(/Hana, Ivy and Kai have the same Skillset/)
+    expect(res.error).not.toMatch(/more Challenges/)
+  })
+
+  test('two Players are never enough', () => {
+    // Each Player needs two different opponents, whatever their Skillsets
+    const players = [{ name: 'X', skills: { A: 1, B: 2, C: 3, D: 4 } }, { name: 'Y', skills: same }]
+    const res = solveSchedule({ players, categories, cats: categories.map(name => ({ name, count: 2 })), seed: 1 })
+    expect(res.ok).toBe(false)
+    expect(res.error).toMatch(/at least 3 ready Players/)
   })
 })
