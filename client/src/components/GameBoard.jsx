@@ -416,7 +416,9 @@ function GameBoard({ spectator = false }) {
               )}
 
               {amPlayer && !myBet && betsLocked && (
-                <div className="lock-closed-note">🔒 Betting closed — you sat this one out</div>
+                <div className="lock-closed-note">
+                  {contestants.includes(playerId) ? '🔒 Betting closed' : '🔒 Betting closed — you sat this one out'}
+                </div>
               )}
 
               {amPlayer && !myBet && !betsLocked && (
@@ -525,6 +527,12 @@ function GameBoard({ spectator = false }) {
               if (mine && mine.correct) return line('won', 'You won your Bet!', mine.pointsChange)
               if (mine) return line('lost', 'You lost your Bet.', mine.pointsChange)
               if (bounty) return line('won', 'You won the Bounty! 💰', `+${bounty}`)
+              // A contestant who didn't bet on themselves still played
+              if (contestants.includes(playerId)) {
+                return playerId === result.winnerPlayerId
+                  ? line('won', 'You won the Challenge!')
+                  : line('lost', 'You lost the Challenge.')
+              }
               return line('out', 'You sat this one out.')
             })()}
 
