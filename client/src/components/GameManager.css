@@ -109,6 +109,11 @@
   color: #f9a8d4;
 }
 
+.gm-stage.finished {
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.55);
+}
+
 .gm-actions {
   white-space: nowrap;
   text-align: right;

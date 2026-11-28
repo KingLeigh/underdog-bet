@@ -8,6 +8,15 @@ import './Matchmaker.css'
 // The Matchmaker loads a game's real Players and Skillsets (?game=CODE) and
 // builds its schedule of Challenges. Skillsets come from the lobby; without
 // a game code there is nothing to show, so it goes back to Home.
+
+// Abandoned Challenges are counted apart, so a skip never reads as played
+function progressNote(gameId, challenges) {
+  const played = challenges.filter(m => m.played).length
+  const skipped = challenges.filter(m => m.skipped).length
+  return `Game ${gameId} · ${played} of ${challenges.length} played` +
+    (skipped ? ` · ${skipped} skipped` : '') + ' · reload to see progress'
+}
+
 function Matchmaker() {
   const params = new URLSearchParams(window.location.search)
   const gameCode = (params.get('game') || '').toUpperCase()
@@ -102,7 +111,7 @@ function Matchmaker() {
   // A lobby-stage game with no saved schedule solves itself on open — the
   // first set of challenges is one click fewer for the host
   useEffect(() => {
-    if (gameInfo && gameInfo.status !== 'playing' && !challenges && !solveStatus && !solveError) {
+    if (gameInfo && gameInfo.status === 'waiting' && !challenges && !solveStatus && !solveError) {
       makeMatches()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -250,7 +259,8 @@ function Matchmaker() {
 
   // In a running game, the table shows progress: played rows dim (✕ for a
   // no-challenge), the earliest unresolved one gets the ▶ marker
-  const playing = gameInfo && gameInfo.status === 'playing'
+  // Started, whether still playing or finished: the schedule is fixed
+  const playing = gameInfo && gameInfo.status !== 'waiting'
   const nextNumber = playing && challenges
     ? (challenges.find(m => !m.played && !m.skipped) || {}).number
     : null
@@ -320,7 +330,7 @@ function Matchmaker() {
             <h1 className="mm-title">{playing ? 'Saved Schedule' : `Game ${gameInfo.gameId}`}</h1>
             <p className="mm-note">
               {playing
-                ? `Game ${gameInfo.gameId} · ${challenges ? challenges.filter(m => m.played || m.skipped).length : 0} of ${challenges ? challenges.length : 0} played · reload to see progress`
+                ? progressNote(gameInfo.gameId, challenges || [])
                 : `${gameInfo.players.length} ready Player${gameInfo.players.length === 1 ? '' : 's'} · ${gameInfo.cats.reduce((s, c) => s + c.count, 0)} Challenges · reload to pick up new Skillsets`}
             </p>
 
