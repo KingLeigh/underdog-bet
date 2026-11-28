@@ -187,9 +187,6 @@ function CreateGame() {
               onStep={(d) => setMaxBet(m => clamp(m + d, 0, 1000))}
             />
           </div>
-          <div className="cg-help">
-            Players never drop below the Safety Net. Set it to 0 to allow busting out.
-          </div>
         </section>
 
         <section className="cg-section">
@@ -218,11 +215,6 @@ function CreateGame() {
               />
             </div>
           )}
-          {bounty !== 'None' && bounty !== 'Fixed' && (
-            <div className="cg-help">
-              The winner also receives the {bounty.toLowerCase()} of all Bets placed on the Challenge.
-            </div>
-          )}
         </section>
 
         <section className="cg-section">
@@ -235,9 +227,6 @@ function CreateGame() {
             className="stage-input cg-text"
             disabled={isPreFilled}
           />
-          <div className="cg-help">
-            Comma-separated. Players rank themselves in each Category before the game starts.
-          </div>
           {!dupes.isValid && (
             <div className="error-message">
               Duplicate Categories: {dupes.duplicates.join(', ')} — names must be unique.

@@ -92,7 +92,7 @@ function Home() {
       {hasGameParam ? (
         <div className="join-card">
           <div className="invite-line">
-            🎉 You're invited to game <b>{gameId}</b>
+            You're invited to game <b>{gameId}</b>
           </div>
           <form onSubmit={handleJoinGame} className="join-form">
             <input
@@ -126,7 +126,7 @@ function Home() {
               maxLength="6"
               required
             />
-            <button type="submit" className="mega-btn violet">JOIN GAME</button>
+            <button type="submit" className="mega-btn violet">JOIN EXISTING GAME</button>
             {codeError && <div className="code-error">{codeError}</div>}
           </form>
         </>

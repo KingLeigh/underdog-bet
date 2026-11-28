@@ -129,7 +129,7 @@ function processGameAction(io, game, action, payload, playerID) {
 
         for (const pid of unranked) {
           console.log(`Game ${game.id}: dropping ${game.playerNames[pid]} (${pid}) at start - no rankings submitted`);
-          removePlayerFromGame(io, game, pid, 'The game started without you because your Rankings were not submitted');
+          removePlayerFromGame(io, game, pid, 'The game started without you because your Skillset wasn\'t saved');
         }
         recomputeRankingsComplete(game);
       } else if (game.players.length < 2) {

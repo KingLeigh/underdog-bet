@@ -5,11 +5,11 @@ import './Avatar.css'
 
 // Grid of every avatar. `taken` maps an avatar id to the name of the player
 // holding it; those can't be picked.
-function AvatarPicker({ value, onChange, taken = new Map(), label = 'Pick your avatar' }) {
+function AvatarPicker({ value, onChange, taken = new Map(), label = 'Pick your character' }) {
   return (
     <div className="avatar-picker-wrap">
       {label && <div className="avatar-picker-label">{label}</div>}
-      <div className="avatar-picker" role="radiogroup" aria-label={label || 'Avatar'}>
+      <div className="avatar-picker" role="radiogroup" aria-label={label || 'Character'}>
         {AVATARS.map(a => {
           const holder = taken.get(a.id)
           return (
@@ -18,8 +18,8 @@ function AvatarPicker({ value, onChange, taken = new Map(), label = 'Pick your a
               type="button"
               role="radio"
               aria-checked={value === a.id}
-              aria-label={holder ? `${a.id} (taken by ${holder})` : a.id}
-              title={holder ? `Taken by ${holder}` : undefined}
+              aria-label={holder ? `${a.id} (chosen by ${holder})` : a.id}
+              title={holder ? `Chosen by ${holder}` : undefined}
               className={`avatar-option ${value === a.id ? 'picked' : ''}`}
               disabled={!!holder}
               onClick={() => onChange(a.id)}

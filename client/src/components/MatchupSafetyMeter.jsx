@@ -66,7 +66,7 @@ function MatchupSafetyMeter({ cats }) {
         {counts.map(n => (
           <span key={n} className={`pip ${verdicts[n] || 'pending'}`} title={
             verdicts[n] === 'safe' ? 'A full schedule is nearly always possible'
-              : verdicts[n] === 'risky' ? 'The schedule sometimes fails with unlucky Rankings'
+              : verdicts[n] === 'risky' ? 'The schedule sometimes fails with unlucky Skillsets'
                 : verdicts[n] === 'unsafe' ? 'The schedule often fails — add Categories or Challenges'
                   : 'Checking…'
           }>
@@ -75,9 +75,6 @@ function MatchupSafetyMeter({ cats }) {
         ))}
       </div>
       <div className="safety-summary">{summary}</div>
-      {totalChallenges < MAX_METER_PLAYERS && (
-        <div className="cg-help">Max {totalChallenges} Players with {totalChallenges} Challenges.</div>
-      )}
     </div>
   )
 }

@@ -262,10 +262,10 @@ function GameBoard({ spectator = false }) {
                       {viewed.challenge ? <div className="category-sub">{viewed.category}</div> : null}
                       <p className="next-teaser">
                         <b>{playerNames[viewed.highId] || '?'}</b>
-                        <span className="teaser-rank">Rank {viewed.highRank}</span>
+                        <span className="teaser-rank">Skill #{viewed.highRank}</span>
                         {' vs '}
                         <b>{playerNames[viewed.lowId] || '?'}</b>
-                        <span className="teaser-rank">Rank {viewed.lowRank}</span>
+                        <span className="teaser-rank">Skill #{viewed.lowRank}</span>
                       </p>
                     </div>
                     <button
@@ -293,7 +293,7 @@ function GameBoard({ spectator = false }) {
                       >+</button>
                     </div>
                     <span className="pre-odds-hint">
-                      Rank gap suggests {defaultDogOdds}× · {playerNames[viewed.highId] || 'Favorite'} pays 1×
+                      Skill gap suggests {defaultDogOdds}× · {playerNames[viewed.highId] || 'Favorite'} pays 1×
                     </span>
                   </div>
                   <button className="mega-btn" onClick={() => nextMatchup(viewed.number, nextDogOdds)}>
@@ -375,7 +375,7 @@ function GameBoard({ spectator = false }) {
                 {tagFor(f, other)}
               </span>
               <span className="fighter-odds">{f.odds}× <span className="odds-word">payout</span></span>
-              {rankFor(f.idx) ? <span className="fighter-rank">Rank {rankFor(f.idx)}</span> : null}
+              {rankFor(f.idx) ? <span className="fighter-rank">Skill #{rankFor(f.idx)}</span> : null}
             </button>
           )
 
@@ -564,7 +564,7 @@ function GameBoard({ spectator = false }) {
 
         {/* ---- Collapsed game info ---- */}
         <details className="game-details">
-          <summary>Game info & Rankings</summary>
+          <summary>Game info & Skillsets</summary>
           <RulesPanel
             gameState={gameState}
             playerWagerCount={playerWagerCount}
@@ -601,7 +601,7 @@ function GameBoard({ spectator = false }) {
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                🎲 Tonight's Challenges
+                🎲 Saved Schedule
               </a>
             )}
             <a
@@ -874,7 +874,7 @@ function WagerProposalForm({ onSubmit }) {
             <span className="mini-avatar"><Avatar pid={player.pid} /></span>
             <span className="mini-name">{player.name}</span>
             <span className="mini-meta">
-              {selectedCategory && player.categoryRank ? `Rank ${player.categoryRank} · ` : ''}
+              {selectedCategory && player.categoryRank ? `Skill #${player.categoryRank} · ` : ''}
               Played {player.wagerCount}
             </span>
           </button>
@@ -887,7 +887,7 @@ function WagerProposalForm({ onSubmit }) {
         const nameOf = (pid) => (
           <div className="preview-name">
             <Avatar pid={pid} /> {playerNames[pid]}
-            {rankOf(pid) && <span className="preview-rank">Rank {rankOf(pid)}</span>}
+            {rankOf(pid) && <span className="preview-rank">Skill #{rankOf(pid)}</span>}
           </div>
         )
 

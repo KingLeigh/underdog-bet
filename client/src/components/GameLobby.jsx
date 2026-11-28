@@ -98,10 +98,6 @@ function GameLobby({ spectator = false }) {
         <div className="lobby-loading">
           <div className="round-strip">Connecting…</div>
           <h2>Joining the game</h2>
-          <p>
-            If this takes more than a moment, the game may have ended — head
-            back home and join again with the same name.
-          </p>
           <button onClick={() => window.location.href = '/'} className="mega-btn violet">
             ← Back to Home
           </button>
@@ -147,7 +143,7 @@ function GameLobby({ spectator = false }) {
             target="_blank"
             rel="noopener noreferrer"
           >
-            📺 Open the TV screen
+            Open the TV screen
           </a>
         )}
 
@@ -162,7 +158,7 @@ function GameLobby({ spectator = false }) {
                 <button
                   type="button"
                   className="chip-avatar mine"
-                  title="Change your avatar"
+                  title="Change your character"
                   onClick={() => setPickingAvatar(p => !p)}
                 >
                   <Avatar pid={pid} />
@@ -171,12 +167,11 @@ function GameLobby({ spectator = false }) {
                 <span className="chip-avatar"><Avatar pid={pid} /></span>
               )}
               <span className="chip-name">
-                {pid === gameState.host && '👑 '}
                 {playerNames[pid] || 'Unknown Player'}
               </span>
               {hasCategories && (
                 <span className="chip-state">
-                  {playerRankings[pid] ? '✓ ready' : 'not ranked'}
+                  {playerRankings[pid] ? '✓ ready' : 'not ready'}
                 </span>
               )}
               {isHost && pid !== gameState.host && (
@@ -196,7 +191,7 @@ function GameLobby({ spectator = false }) {
             it for any avatar nobody else holds */}
         {amPlayer && !spectator && (
           <button type="button" className="copy-link avatar-link" onClick={() => setPickingAvatar(p => !p)}>
-            {pickingAvatar ? 'Done' : 'Change your avatar'}
+            {pickingAvatar ? 'Done' : 'Change your character'}
           </button>
         )}
         {amPlayer && !spectator && pickingAvatar && (
@@ -216,9 +211,9 @@ function GameLobby({ spectator = false }) {
         {/* Category ranking (players only — an emcee host doesn't rank) */}
         {hasCategories && amPlayer && !playerRankings[playerId] && (
           <div className="ranking-stage">
-            <div className="ranking-title">Rank Your Categories</div>
+            <div className="ranking-title">Your Skillset</div>
             <p className="ranking-hint">
-              Tap in order of confidence — #1 is your strongest.
+              Rank your own ability in these Categories, from strongest (1) to weakest.
             </p>
 
             <form onSubmit={handleSubmit}>
@@ -247,7 +242,7 @@ function GameLobby({ spectator = false }) {
                 className="mega-btn ranking-submit"
                 disabled={!allCategoriesRanked}
               >
-                LOCK IN MY RANKINGS ★
+                SAVE MY SKILLSET ★
               </button>
             </form>
           </div>
@@ -255,7 +250,7 @@ function GameLobby({ spectator = false }) {
 
         {hasCategories && playerRankings[playerId] && (
           <div className="ranked-done">
-            ✓ Rankings locked:&nbsp;
+            ✓ Skillset saved:&nbsp;
             {categories
               .map(category => ({ category, rank: playerRankings[playerId][category] }))
               .sort((a, b) => a.rank - b.rank)
@@ -296,41 +291,41 @@ function GameLobby({ spectator = false }) {
               START THE GAME ★
             </button>
             {hasCategories && rankedCount < 2 && (
-              <p className="start-note">Waiting for at least 2 Players to rank…</p>
+              <p className="start-note">Waiting for at least 2 Players to save their Skillsets…</p>
             )}
             {hasCategories && rankedCount >= 2 && !hasMatchups && (
-              <p className="start-note">Open the Matchmaker and save a schedule to unlock the start</p>
+              <p className="start-note">Generate a schedule via the Matchmaker to begin</p>
             )}
             {hasCategories && rankedCount >= 2 && matchupsStale && (
               <p className="start-note warn">
-                The roster changed since the schedule was saved — reshuffle and save again
+                The roster changed since the last schedule was saved
               </p>
             )}
             {hasCategories && matchupsFresh && (
               <p className="start-note ready">
-                🎲 {gameState.matchups.length} Challenges scheduled and ready
+                Challenge schedule is ready
               </p>
             )}
             {hasCategories && rankedCount >= 2 && unrankedCount > 0 && (
               <p className="start-note warn">
-                Starting now drops {unrankedCount} unranked Player{unrankedCount === 1 ? '' : 's'}
+                Starting now will drop {unrankedCount} not ready Player{unrankedCount === 1 ? '' : 's'}
               </p>
             )}
           </div>
         )}
 
         {isHost && players.length < 2 && (
-          <p className="waiting-line">Share the invite link — you need at least 2 Players 🎉</p>
+          <p className="waiting-line">Share the invite link — you need at least 2 Players</p>
         )}
 
         {!isHost && (
-          <p className="waiting-line">Waiting for the Host to start the game…</p>
+          <p className="waiting-line">Waiting for the game to start…</p>
         )}
 
         {error && <div className="error-message">{error}</div>}
 
         <details className="game-details">
-          <summary>Game rules</summary>
+          <summary>Game settings</summary>
           <RulesPanel
             gameState={gameState}
             playerWagerCount={null}

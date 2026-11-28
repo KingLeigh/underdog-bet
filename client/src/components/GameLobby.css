@@ -20,12 +20,6 @@
   gap: 1rem;
 }
 
-.lobby-loading p {
-  color: rgba(255, 255, 255, 0.6);
-  font-weight: 600;
-  max-width: 420px;
-}
-
 /* ---- game code hero ---- */
 .game-code {
   font-family: 'Space Mono', monospace;

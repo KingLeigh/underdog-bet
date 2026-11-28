@@ -1,16 +1,16 @@
 import React, { useState, useEffect } from 'react'
+import { Navigate } from 'react-router-dom'
 import { generateSeed } from '../lib/matchmakerSolver'
 import { runSolveSchedule } from '../lib/matchmakerRunner'
 import Avatar from './Avatar'
 import './Matchmaker.css'
 
-// The Matchmaker is read-only: it loads real players and rankings from a
-// game (?game=CODE), or displays a shared schedule (?save=...). There is no
-// manual editing — rankings come from the lobby.
+// The Matchmaker loads a game's real Players and Skillsets (?game=CODE) and
+// builds its schedule of Challenges. Skillsets come from the lobby; without
+// a game code there is nothing to show, so it goes back to Home.
 function Matchmaker() {
   const params = new URLSearchParams(window.location.search)
   const gameCode = (params.get('game') || '').toUpperCase()
-  const saveParam = params.get('save')
 
   const [gameInfo, setGameInfo] = useState(null) // { gameId, players, categories, cats, status }
   const [loadError, setLoadError] = useState('')
@@ -33,37 +33,12 @@ function Matchmaker() {
   const [savedPos, setSavedPos] = useState(null)
   const saved = savedPos !== null && savedPos === schedules.pos
   const setSaved = (isSaved) => setSavedPos(isSaved ? schedules.pos : null)
-  const [isViewOnly, setIsViewOnly] = useState(false)
   const [solveStatus, setSolveStatus] = useState('')
   const [solveError, setSolveError] = useState('')
   const [shareStatus, setShareStatus] = useState('')
 
-  // Load either a shared schedule or live game state
+  // Load the live game
   useEffect(() => {
-    // ?save= : a shared, view-only schedule. Parsed as data and rendered as
-    // React elements, never as HTML, so a crafted URL cannot inject markup.
-    if (saveParam) {
-      try {
-        const decoded = atob(saveParam)
-        const loaded = decoded.split('|').map(str => {
-          const [number, category, high, low, matchup] = str.split(':')
-          // The matchup field is "highRank vs lowRank" — recover the ranks
-          const parsed = /^(\d+) vs (\d+)$/.exec(matchup || '')
-          const highRank = parsed ? parseInt(parsed[1]) : NaN
-          const lowRank = parsed ? parseInt(parsed[2]) : NaN
-          return {
-            number: parseInt(number), category, high, low, matchup,
-            highRank, lowRank, gap: lowRank - highRank
-          }
-        })
-        setMatchups(loaded)
-        setIsViewOnly(true)
-      } catch {
-        setLoadError('This shared schedule link is not valid.')
-      }
-      return
-    }
-
     if (!gameCode) return
 
     let cancelled = false
@@ -122,7 +97,7 @@ function Matchmaker() {
     }
     load()
     return () => { cancelled = true }
-  }, [gameCode, saveParam])
+  }, [gameCode])
 
   // A lobby-stage game with no saved schedule solves itself on open — the
   // first set of matchups is one click fewer for the host
@@ -137,7 +112,7 @@ function Matchmaker() {
     if (!gameInfo || solveStatus) return
     const { players, categories, cats } = gameInfo
     setSolveError('')
-    setSolveStatus('Solving…')
+    setSolveStatus('Scheduling…')
     const result = await runSolveSchedule({
       players: players.map(p => ({ name: p.name, ranks: p.ranks })),
       categories,
@@ -192,17 +167,12 @@ function Matchmaker() {
     const used = {}
     for (const m of matchups) used[m.category] = (used[m.category] || 0) + 1
 
-    const catEntries = gameInfo
-      ? gameInfo.cats.map(c => ({ name: c.name, used: used[c.name] || 0, total: c.count }))
-      : Object.entries(used).map(([name, u]) => ({ name, used: u, total: null }))
+    const catEntries = gameInfo.cats.map(c => ({ name: c.name, used: used[c.name] || 0, total: c.count }))
 
     const entries = matchups.filter(m => Number.isFinite(m.gap) && m.gap > 0)
 
-    // Rank scale: category count when a game is loaded, else the largest
-    // rank visible in a shared schedule
-    const M = gameInfo
-      ? gameInfo.categories.length
-      : Math.max(2, ...matchups.flatMap(m => [m.highRank, m.lowRank]).filter(Number.isFinite))
+    // Skill scale: #1 to the number of Categories
+    const M = gameInfo.categories.length
     const maxGap = M - 1
 
     const gapCounts = {}
@@ -213,7 +183,7 @@ function Matchmaker() {
 
     return (
       <div className="mm-report">
-        <div className="mm-report-title">Schedule Report</div>
+        <div className="mm-report-title">Schedule Summary</div>
 
         <div className="report-row">
           <div className="report-label">Challenges used</div>
@@ -222,20 +192,14 @@ function Matchmaker() {
               <span
                 key={c.name}
                 className={`rep-cat ${c.used === 0 ? 'unused' : ''}`}
-                title={c.total != null
-                  ? `${c.used} of ${c.total} ${c.name} Challenges used`
-                  : `${c.used} ${c.name} Challenge${c.used === 1 ? '' : 's'} used`}
+                title={`${c.used} of ${c.total} ${c.name} Challenges used`}
               >
                 {c.name}
-                {c.total != null ? (
-                  <span className="mm-dots">
-                    {Array.from({ length: c.total }, (_, i) => (
-                      <span key={i} className={i < c.used ? 'dot on' : 'dot'} />
-                    ))}
-                  </span>
-                ) : (
-                  <b>×{c.used}</b>
-                )}
+                <span className="mm-dots">
+                  {Array.from({ length: c.total }, (_, i) => (
+                    <span key={i} className={i < c.used ? 'dot on' : 'dot'} />
+                  ))}
+                </span>
               </span>
             ))}
           </div>
@@ -252,7 +216,7 @@ function Matchmaker() {
                     <div
                       key={g}
                       className={`gap-col ${count === 0 ? 'unused' : ''}`}
-                      title={`${count} Challenge${count === 1 ? '' : 's'} where the Favorite outranks the Underdog by ${g}${g === maxGap ? ' (the maximum possible)' : ''}`}
+                      title={`${count} Challenge${count === 1 ? '' : 's'} with a Skill gap of ${g}${g === maxGap ? ' (the maximum possible)' : ''}`}
                     >
                       <div className="gap-count">{count || ''}</div>
                       <div className="gap-bar" style={{ height: `${6 + (count / tallest) * 30}px` }} />
@@ -267,10 +231,10 @@ function Matchmaker() {
 
         {entries.length > 0 && (
           <div className="report-row">
-            <div className="report-label">Ranks in play</div>
+            <div className="report-label">Skills in play</div>
             <div
               className="report-value"
-              title="Which Ranks appear somewhere in the schedule — touching both #1 and the bottom makes a more interesting night"
+              title="Which Skills (#1 to last) appear somewhere in the schedule — using both #1 and the last makes a more interesting night"
             >
               <span className="mm-rank-pips">
                 {Array.from({ length: M }, (_, i) => (
@@ -293,7 +257,7 @@ function Matchmaker() {
 
   // Before the start, the challenge column is the page's one editable
   // field: name the actual challenge and it becomes the contest's title
-  const editableNames = gameInfo && !playing && !isViewOnly
+  const editableNames = gameInfo && !playing
   const setChallenge = (number, value) => {
     setMatchups(rows => rows.map(r => r.number === number ? { ...r, challenge: value } : r))
     if (saved) setSavedPos(null) // the saved copy no longer matches
@@ -302,7 +266,7 @@ function Matchmaker() {
   const matchupsTable = matchups && matchups.length > 0 && (
     <table className="mm-table">
       <thead>
-        <tr><th>#</th><th>Category</th><th>Favorite</th><th>Underdog</th><th>Ranks</th><th>Name</th></tr>
+        <tr><th>#</th><th>Category</th><th>Favorite</th><th>Underdog</th><th>Skill</th><th>Name</th></tr>
       </thead>
       <tbody>
         {matchups.map((m) => {
@@ -336,27 +300,12 @@ function Matchmaker() {
     </table>
   )
 
+  if (!gameCode) return <Navigate to="/" replace />
+
   return (
     <div className="matchmaker">
       <div className="mm-content">
         <div className="round-strip">Matchmaker</div>
-
-        {/* Shared view-only schedule */}
-        {isViewOnly && (
-          <>
-            <h1 className="mm-title">Tonight's Challenges</h1>
-            {reportCard}
-            {matchupsTable}
-          </>
-        )}
-
-        {/* No source at all */}
-        {!isViewOnly && !gameCode && !loadError && (
-          <>
-            <h1 className="mm-title">No Game Loaded</h1>
-            <p className="mm-note">Open the Matchmaker from your game lobby — it loads the real Players and Rankings from there.</p>
-          </>
-        )}
 
         {loadError && (
           <>
@@ -368,11 +317,11 @@ function Matchmaker() {
         {/* Live game mode */}
         {gameInfo && (
           <>
-            <h1 className="mm-title">{playing ? "Tonight's Challenges" : `Game ${gameInfo.gameId}`}</h1>
+            <h1 className="mm-title">{playing ? 'Saved Schedule' : `Game ${gameInfo.gameId}`}</h1>
             <p className="mm-note">
               {playing
                 ? `Game ${gameInfo.gameId} · ${matchups ? matchups.filter(m => m.played || m.skipped).length : 0} of ${matchups ? matchups.length : 0} played · reload to see progress`
-                : `${gameInfo.players.length} ranked Player${gameInfo.players.length === 1 ? '' : 's'} · ${gameInfo.cats.reduce((s, c) => s + c.count, 0)} Challenges · reload to pick up new Rankings`}
+                : `${gameInfo.players.length} ready Player${gameInfo.players.length === 1 ? '' : 's'} · ${gameInfo.cats.reduce((s, c) => s + c.count, 0)} Challenges · reload to pick up new Skillsets`}
             </p>
 
             {!playing && (
@@ -386,7 +335,7 @@ function Matchmaker() {
                   >‹</button>
                 )}
                 <button className="mega-btn violet" onClick={makeMatches} disabled={!!solveStatus}>
-                  {solveStatus || (matchups ? 'RESHUFFLE ★' : 'MAKE A SCHEDULE ★')}
+                  {solveStatus || 'NEW SCHEDULE ★'}
                 </button>
                 {schedules.list.length > 1 && (
                   <button
@@ -417,13 +366,13 @@ function Matchmaker() {
                 </button>
                 {shareStatus && <div className="mm-share-status">{shareStatus}</div>}
                 {saved && !shareStatus && (
-                  <div className="mm-share-status">This schedule will run the game — reshuffle any time before the start</div>
+                  <div className="mm-share-status">This schedule will run the game — make a new one any time before the start</div>
                 )}
               </div>
             )}
 
             <details className="game-details">
-              <summary>Rankings matrix</summary>
+              <summary>Skillset matrix</summary>
               <div className="mm-matrix-wrap">
                 <table className="mm-matrix">
                   <thead>

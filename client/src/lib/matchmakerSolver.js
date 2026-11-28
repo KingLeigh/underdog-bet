@@ -408,10 +408,10 @@ export function solveSchedule({ players, categories, cats, seed, history = [], t
   const challenges = buildChallenges(cats)
   const N = players.length
   if (N < 2) {
-    return { ok: false, error: 'Need at least 2 Players with submitted Rankings.' }
+    return { ok: false, error: 'Need at least 2 ready Players.' }
   }
   if (challenges.length < N) {
-    return { ok: false, error: `Not enough Challenges: ${challenges.length} for ${N} Players. Add Challenges in the game setup.` }
+    return { ok: false, error: `Not enough Challenges: this game has ${challenges.length} for ${N} Players. Remove a Player, or start a new game with more Challenges.` }
   }
   const res = solveMatchmaking(players, categories, challenges, {
     targetGap: 1,
@@ -427,8 +427,8 @@ export function solveSchedule({ players, categories, cats, seed, history = [], t
     return {
       ok: false,
       error: /time limit/i.test(res.reason)
-        ? "Couldn't find a schedule in time. Try again, or add Challenges."
-        : 'No full schedule exists for these Rankings. Add Challenges or Categories.'
+        ? "Couldn't find a schedule in time. Try again."
+        : 'No valid schedule exists for these Skillsets. Remove a Player, or start a new game with more Challenges or Categories.'
     }
   }
   const ordered = optimizeMatchOrdering(res.assignments, seed)
