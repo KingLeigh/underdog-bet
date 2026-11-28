@@ -290,6 +290,32 @@ test('a finished game refuses new players', { timeout: 30000 }, async () => {
   assert.equal((await once(pat2, 'gameJoined')).playerID, patId);
 });
 
+test('a screen replaced by a newer one gets its action handed back', { timeout: 30000 }, async () => {
+  // The same Player's link open on two screens: the newer one joined last,
+  // so the server no longer hears the older one. Its action comes back as
+  // 'replaced' (the client then rejoins and sends it again).
+  const host = connect();
+  host.emit('createGame', { playerName: 'Host', startingPoints: 100, ...CATEGORIES });
+  const { id: gameId, playerID: hostId } = await once(host, 'gameCreated');
+  const older = connect();
+  older.emit('rejoinGame', { gameId, playerID: hostId });
+  await once(older, 'gameJoined');
+  const newer = connect();
+  newer.emit('rejoinGame', { gameId, playerID: hostId });
+  await once(newer, 'gameJoined');
+
+  const handedBack = once(older, 'replaced');
+  older.emit('gameAction', { gameId, action: 'setCharacter', payload: { character: 'owl' } });
+  assert.deepEqual(await handedBack, { gameId, action: 'setCharacter', payload: { character: 'owl' } });
+
+  // Rejoining makes it the Player's screen again: the resent action lands
+  older.emit('rejoinGame', { gameId, playerID: hostId });
+  await once(older, 'gameJoined');
+  const changed = waitState(newer, gs => gs.playerCharacters[hostId] === 'owl');
+  older.emit('gameAction', { gameId, action: 'setCharacter', payload: { character: 'owl' } });
+  await changed;
+});
+
 test('spectator (TV screen) watches a game without a seat', { timeout: 30000 }, async () => {
   const host = connect();
   const pat = connect();

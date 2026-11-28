@@ -159,7 +159,11 @@ function registerSocketHandlers(io) {
       const playerID = getPlayerID(socket);
 
       if (!playerID) {
-        console.error(`No player ID found for socket: ${socket.id}`);
+        // Usually this Player's link is open on another screen that joined
+        // after this one: hand the action back so this screen can rejoin
+        // and send it again (the screen in use wins)
+        console.log(`Socket ${socket.id} is not bound to a player: ${action} handed back`);
+        socket.emit('replaced', { gameId, action, payload });
         return;
       }
 

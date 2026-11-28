@@ -116,9 +116,22 @@ export function GameProvider({ children, socket }) {
       dispatch({ type: 'GAME_STATE', payload: { gameState, playerId: playerID } })
     }
 
+    // This Player's link is open on another screen too, and that screen
+    // joined last, so the server stopped hearing this one. The screen in
+    // use wins: rejoin here, then send the refused action once more.
+    let pendingAction = null
+    const handleReplaced = (action) => {
+      pendingAction = action
+      if (!resync()) pendingAction = null
+    }
+
     const handleGameJoined = ({ gameState, playerID }) => {
       lastJoinedAt = Date.now()
       dispatch({ type: 'GAME_STATE', payload: { gameState, playerId: playerID } })
+      if (pendingAction) {
+        socket.emit('gameAction', pendingAction)
+        pendingAction = null
+      }
     }
 
     const handleGameStateUpdate = (gameState) => {
@@ -152,6 +165,7 @@ export function GameProvider({ children, socket }) {
     socket.on('gameStateUpdate', handleGameStateUpdate)
     socket.on('removedFromGame', handleRemovedFromGame)
     socket.on('error', handleError)
+    socket.on('replaced', handleReplaced)
     document.addEventListener('visibilitychange', handleVisibility)
 
     // The socket may have connected before these handlers were registered
@@ -167,6 +181,7 @@ export function GameProvider({ children, socket }) {
       socket.off('gameStateUpdate', handleGameStateUpdate)
       socket.off('removedFromGame', handleRemovedFromGame)
       socket.off('error', handleError)
+      socket.off('replaced', handleReplaced)
     }
   }, [socket])
 
