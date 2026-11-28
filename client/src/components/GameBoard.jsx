@@ -309,7 +309,11 @@ function GameBoard({ spectator = false }) {
               ) : (
                 <>
                   <div className="category-title">That's the Show!</div>
-                  <p className="waiting-line">Every scheduled Challenge is played 🎉</p>
+                  <p className="waiting-line">
+                    {schedule.some(m => m.skipped)
+                      ? `Every scheduled Challenge is done: ${schedule.filter(m => m.played).length} played, ${schedule.filter(m => m.skipped).length} abandoned 🎉`
+                      : 'Every scheduled Challenge is played 🎉'}
+                  </p>
                   <button className="mega-btn" onClick={finishGame}>
                     FINISH GAME ★
                   </button>
