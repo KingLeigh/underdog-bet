@@ -393,31 +393,11 @@ export function optimizeMatchOrdering(assignments, seedValue = null) {
   return best
 }
 
-// Groups of 2+ Players (by name) who ranked every Category the same: no
-// Challenge can pair them, since neither would be the Favorite
-export function sameSkillsets(players, categories) {
-  const groups = new Map()
-  for (const p of players) {
-    const key = categories.map(c => p.skills[c]).join(',')
-    groups.set(key, [...(groups.get(key) || []), p.name])
-  }
-  return [...groups.values()].filter(names => names.length > 1)
-}
-
-const andList = names => names.length < 2
-  ? names.join('')
-  : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
-
-// Why no schedule exists, and what the host can do about it. More
-// Challenges or Categories rarely help, and a game's can't change; a
-// changed Skillset (in the lobby, then reload) or one Player fewer can.
-export function noScheduleError(groups) {
-  if (groups.length === 0) {
-    return 'No valid schedule exists for these Skillsets. Ask a Player to change their Skillset in the lobby, or remove a Player, then reload this page.'
-  }
-  const same = groups.map(names => `${andList(names)} have the same Skillset.`).join(' ')
-  return `No valid schedule exists: ${same} Players with the same Skillset can't face each other, so ask one of them to change theirs in the lobby, then reload this page.`
-}
+// No schedule fits these Skillsets and this game's Challenges. Not fixed on
+// purpose: a changed Skillset or a new game with more Challenges is the
+// host's call (see TODO.md for why naming Players or adding Challenges
+// was dropped)
+const NO_SCHEDULE = 'No valid schedule exists for these Skillsets. Ask a Player to change their Skillset in the lobby, then reload this page, or start a new game with more Challenges.'
 
 // Everything MAKE MATCHES / RESHUFFLE does, as plain data in and out so it
 // can run in a Web Worker (lib/matchmakerWorker.js). Every valid schedule is
@@ -454,7 +434,7 @@ export function solveSchedule({ players, categories, cats, seed, history = [], t
       ok: false,
       error: /time limit/i.test(res.reason)
         ? "Couldn't find a schedule in time. Try again."
-        : noScheduleError(sameSkillsets(players, categories))
+        : NO_SCHEDULE
     }
   }
   const ordered = optimizeMatchOrdering(res.assignments, seed)

@@ -14,8 +14,7 @@ import {
   solveMatchmaking,
   checkFeasible,
   optimizeMatchOrdering,
-  solveSchedule,
-  sameSkillsets
+  solveSchedule
 } from './matchmakerSolver'
 
 // A known-feasible setup: 2 categories, 8 players split 4/4 between
@@ -354,18 +353,17 @@ describe('no valid schedule', () => {
   const cats = categories.map(name => ({ name, count: 1 }))
   const same = { A: 4, B: 3, C: 2, D: 1 }
 
-  test('names the Players who share a Skillset', () => {
+  test('says what the host can do, without naming Players', () => {
     // Three identical Skillsets among four Players: they can't face each
     // other, and each Player needs two different opponents
     const players = [
       { name: 'Jo', skills: { A: 1, B: 2, C: 3, D: 4 } },
       { name: 'Hana', skills: same }, { name: 'Ivy', skills: same }, { name: 'Kai', skills: same }
     ]
-    expect(sameSkillsets(players, categories)).toEqual([['Hana', 'Ivy', 'Kai']])
     const res = solveSchedule({ players, categories, cats, seed: 1 })
     expect(res.ok).toBe(false)
-    expect(res.error).toMatch(/Hana, Ivy and Kai have the same Skillset/)
-    expect(res.error).not.toMatch(/more Challenges/)
+    expect(res.error).toMatch(/change their Skillset/)
+    expect(res.error).not.toMatch(/Hana|Ivy|Kai/)
   })
 
   test('two Players are never enough', () => {
