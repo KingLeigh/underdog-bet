@@ -30,7 +30,10 @@ function GameLobby({ spectator = false }) {
   const [copied, setCopied] = useState(false)
   const [pickingCharacter, setPickingCharacter] = useState(false)
 
-  // Initialize categories with random order
+  // Shuffle the Category cards once per Category list. Every state update
+  // brings a fresh categories array, so key on its contents: otherwise anyone
+  // else joining or saving wipes a Skillset that is half placed.
+  const categoriesKey = (categories || []).join('\n')
   useEffect(() => {
     const shuffledCategories = [...(categories || [])].sort(() => Math.random() - 0.5)
     setOrderedCategories(shuffledCategories.map((category) => ({
@@ -39,7 +42,8 @@ function GameLobby({ spectator = false }) {
       skill: null
     })))
     setNextSkill(1)
-  }, [categories])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [categoriesKey])
 
   const startGame = () => {
     if (isHost) {
