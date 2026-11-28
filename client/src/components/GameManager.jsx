@@ -50,7 +50,7 @@ function GameManager() {
 
   const stageFor = (g) => {
     if (g.status === 'waiting') return { label: 'In lobby', cls: 'waiting' }
-    if (g.wagerActive) return { label: 'Contest live', cls: 'live' }
+    if (g.wagerActive) return { label: 'Challenge live', cls: 'live' }
     return { label: 'Playing', cls: 'playing' }
   }
 

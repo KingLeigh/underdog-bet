@@ -40,7 +40,7 @@ export function takenBy(game, self) {
   if (!game) return taken
   for (const pid of game.players || []) {
     const id = game.playerAvatars && game.playerAvatars[pid]
-    if (pid !== self && id) taken.set(id, game.playerNames[pid] || 'another player')
+    if (pid !== self && id) taken.set(id, game.playerNames[pid] || 'another Player')
   }
   return taken
 }

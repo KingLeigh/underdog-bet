@@ -129,7 +129,7 @@ function processGameAction(io, game, action, payload, playerID) {
 
         for (const pid of unranked) {
           console.log(`Game ${game.id}: dropping ${game.playerNames[pid]} (${pid}) at start - no rankings submitted`);
-          removePlayerFromGame(io, game, pid, 'The game started without you because your rankings were not submitted');
+          removePlayerFromGame(io, game, pid, 'The game started without you because your Rankings were not submitted');
         }
         recomputeRankingsComplete(game);
       } else if (game.players.length < 2) {
@@ -155,7 +155,7 @@ function processGameAction(io, game, action, payload, playerID) {
       }
 
       console.log(`Game ${game.id}: host removed ${game.playerNames[targetId]} (${targetId})`);
-      removePlayerFromGame(io, game, targetId, 'You were removed from the game by the host');
+      removePlayerFromGame(io, game, targetId, 'You were removed from the game by the Host');
       recomputeRankingsComplete(game);
       return game;
     }

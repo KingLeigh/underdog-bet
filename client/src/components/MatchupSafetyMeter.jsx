@@ -42,7 +42,7 @@ function MatchupSafetyMeter({ cats }) {
   if (cats.length === 1) {
     return (
       <div className="safety-meter">
-        <div className="cg-help warn">Add at least 2 categories to enable matchups.</div>
+        <div className="cg-help warn">Add at least 2 Categories to build a schedule.</div>
       </div>
     )
   }
@@ -54,20 +54,20 @@ function MatchupSafetyMeter({ cats }) {
   const safeCounts = counts.filter(n => verdicts[n] === 'safe')
   const allDone = counts.every(n => verdicts[n])
   const summary = !allDone
-    ? 'Checking player counts…'
+    ? 'Checking Player counts…'
     : safeCounts.length > 0
-      ? `Safe for ${safeCounts[0]}–${safeCounts[safeCounts.length - 1]} players`
-      : 'No safe player count — add categories or challenges'
+      ? `Safe for ${safeCounts[0]}–${safeCounts[safeCounts.length - 1]} Players`
+      : 'No safe Player count — add Categories or Challenges'
 
   return (
     <div className="safety-meter">
-      <div className="cg-stepper-label">Matchup safety by player count</div>
+      <div className="cg-stepper-label">Schedule safety by Player count</div>
       <div className="safety-pips">
         {counts.map(n => (
           <span key={n} className={`pip ${verdicts[n] || 'pending'}`} title={
-            verdicts[n] === 'safe' ? 'A full matchup schedule is nearly always possible'
-              : verdicts[n] === 'risky' ? 'The schedule sometimes fails with unlucky rankings'
-                : verdicts[n] === 'unsafe' ? 'The schedule often fails — add categories or challenges'
+            verdicts[n] === 'safe' ? 'A full schedule is nearly always possible'
+              : verdicts[n] === 'risky' ? 'The schedule sometimes fails with unlucky Rankings'
+                : verdicts[n] === 'unsafe' ? 'The schedule often fails — add Categories or Challenges'
                   : 'Checking…'
           }>
             {n}
@@ -76,7 +76,7 @@ function MatchupSafetyMeter({ cats }) {
       </div>
       <div className="safety-summary">{summary}</div>
       {totalChallenges < MAX_METER_PLAYERS && (
-        <div className="cg-help">Max {totalChallenges} players with {totalChallenges} challenges.</div>
+        <div className="cg-help">Max {totalChallenges} Players with {totalChallenges} Challenges.</div>
       )}
     </div>
   )

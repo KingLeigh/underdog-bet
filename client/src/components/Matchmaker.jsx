@@ -59,7 +59,7 @@ function Matchmaker() {
         setMatchups(loaded)
         setIsViewOnly(true)
       } catch {
-        setLoadError('This shared matchup link is not valid.')
+        setLoadError('This shared schedule link is not valid.')
       }
       return
     }
@@ -74,7 +74,7 @@ function Matchmaker() {
         const game = await res.json()
         if (cancelled) return
         if (!game.categories || game.categories.length < 2) {
-          throw new Error('This game has no ranking categories, so there is nothing to match.')
+          throw new Error('This game has no Categories, so there is nothing to schedule.')
         }
 
         const players = game.players
@@ -179,7 +179,7 @@ function Matchmaker() {
         throw new Error(body.error || `HTTP ${res.status}`)
       }
       setSaved(true)
-      setShareStatus('Saved — these matchups will run the game ✓')
+      setShareStatus('Saved — this schedule will run the game ✓')
     } catch (err) {
       setShareStatus(`Could not save: ${err.message}`)
     }
@@ -223,8 +223,8 @@ function Matchmaker() {
                 key={c.name}
                 className={`rep-cat ${c.used === 0 ? 'unused' : ''}`}
                 title={c.total != null
-                  ? `${c.used} of ${c.total} ${c.name} challenges used`
-                  : `${c.used} ${c.name} challenge${c.used === 1 ? '' : 's'} used`}
+                  ? `${c.used} of ${c.total} ${c.name} Challenges used`
+                  : `${c.used} ${c.name} Challenge${c.used === 1 ? '' : 's'} used`}
               >
                 {c.name}
                 {c.total != null ? (
@@ -252,7 +252,7 @@ function Matchmaker() {
                     <div
                       key={g}
                       className={`gap-col ${count === 0 ? 'unused' : ''}`}
-                      title={`${count} matchup${count === 1 ? '' : 's'} where the favorite outranks the underdog by ${g}${g === maxGap ? ' (the maximum possible)' : ''}`}
+                      title={`${count} Challenge${count === 1 ? '' : 's'} where the Favorite outranks the Underdog by ${g}${g === maxGap ? ' (the maximum possible)' : ''}`}
                     >
                       <div className="gap-count">{count || ''}</div>
                       <div className="gap-bar" style={{ height: `${6 + (count / tallest) * 30}px` }} />
@@ -270,7 +270,7 @@ function Matchmaker() {
             <div className="report-label">Ranks in play</div>
             <div
               className="report-value"
-              title="Which ranks appear somewhere in the schedule — touching both #1 and the bottom makes a more interesting night"
+              title="Which Ranks appear somewhere in the schedule — touching both #1 and the bottom makes a more interesting night"
             >
               <span className="mm-rank-pips">
                 {Array.from({ length: M }, (_, i) => (
@@ -302,7 +302,7 @@ function Matchmaker() {
   const matchupsTable = matchups && matchups.length > 0 && (
     <table className="mm-table">
       <thead>
-        <tr><th>#</th><th>Category</th><th>Favorite</th><th>Underdog</th><th>Matchup</th><th>Challenge</th></tr>
+        <tr><th>#</th><th>Category</th><th>Favorite</th><th>Underdog</th><th>Ranks</th><th>Name</th></tr>
       </thead>
       <tbody>
         {matchups.map((m) => {
@@ -344,7 +344,7 @@ function Matchmaker() {
         {/* Shared view-only schedule */}
         {isViewOnly && (
           <>
-            <h1 className="mm-title">Tonight's Matchups</h1>
+            <h1 className="mm-title">Tonight's Challenges</h1>
             {reportCard}
             {matchupsTable}
           </>
@@ -354,7 +354,7 @@ function Matchmaker() {
         {!isViewOnly && !gameCode && !loadError && (
           <>
             <h1 className="mm-title">No Game Loaded</h1>
-            <p className="mm-note">Open the Matchmaker from your game lobby — it loads the real players and rankings from there.</p>
+            <p className="mm-note">Open the Matchmaker from your game lobby — it loads the real Players and Rankings from there.</p>
           </>
         )}
 
@@ -368,11 +368,11 @@ function Matchmaker() {
         {/* Live game mode */}
         {gameInfo && (
           <>
-            <h1 className="mm-title">{playing ? "Tonight's Matchups" : `Game ${gameInfo.gameId}`}</h1>
+            <h1 className="mm-title">{playing ? "Tonight's Challenges" : `Game ${gameInfo.gameId}`}</h1>
             <p className="mm-note">
               {playing
                 ? `Game ${gameInfo.gameId} · ${matchups ? matchups.filter(m => m.played || m.skipped).length : 0} of ${matchups ? matchups.length : 0} played · reload to see progress`
-                : `${gameInfo.players.length} ranked player${gameInfo.players.length === 1 ? '' : 's'} · ${gameInfo.cats.reduce((s, c) => s + c.count, 0)} challenges · reload to pick up new rankings`}
+                : `${gameInfo.players.length} ranked Player${gameInfo.players.length === 1 ? '' : 's'} · ${gameInfo.cats.reduce((s, c) => s + c.count, 0)} Challenges · reload to pick up new Rankings`}
             </p>
 
             {!playing && (
@@ -386,7 +386,7 @@ function Matchmaker() {
                   >‹</button>
                 )}
                 <button className="mega-btn violet" onClick={makeMatches} disabled={!!solveStatus}>
-                  {solveStatus || (matchups ? 'RESHUFFLE ★' : 'MAKE MATCHES ★')}
+                  {solveStatus || (matchups ? 'RESHUFFLE ★' : 'MAKE A SCHEDULE ★')}
                 </button>
                 {schedules.list.length > 1 && (
                   <button
@@ -413,11 +413,11 @@ function Matchmaker() {
             {!playing && matchups && matchups.length > 0 && (
               <div className="mm-share">
                 <button className="mega-btn" onClick={saveMatchups} disabled={saved}>
-                  {saved ? 'MATCHUPS SAVED ✓' : 'SAVE MATCHUPS ★'}
+                  {saved ? 'SCHEDULE SAVED ✓' : 'SAVE SCHEDULE ★'}
                 </button>
                 {shareStatus && <div className="mm-share-status">{shareStatus}</div>}
                 {saved && !shareStatus && (
-                  <div className="mm-share-status">These matchups will run the game — reshuffle any time before the start</div>
+                  <div className="mm-share-status">This schedule will run the game — reshuffle any time before the start</div>
                 )}
               </div>
             )}

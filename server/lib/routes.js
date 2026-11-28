@@ -29,7 +29,7 @@ function registerRoutes(app, io) {
     const before = game.matchups;
     processGameAction(io, game, 'saveMatchups', { matchups: req.body && req.body.matchups }, game.host);
     if (game.matchups === before) {
-      return res.status(400).json({ error: 'Matchups rejected: game must be in the lobby and every matchup must pair two ranked players in a game category' });
+      return res.status(400).json({ error: 'Schedule rejected: the game must be in the lobby, and every Challenge must pair two ranked Players in a game Category' });
     }
     if (io) io.to(game.id).emit('gameStateUpdate', game);
     persistence.saveGame(game.id);

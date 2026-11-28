@@ -129,23 +129,18 @@ function CreateGame() {
     <div className="create-game">
       <form className="create-content" onSubmit={handleCreateGame}>
         <div className="round-strip">New Game</div>
-        <h1 className="create-title">Set the Table</h1>
+        <h1 className="create-title">Game Setup</h1>
 
         <section className="cg-section">
           <div className="cg-label">You are</div>
           <div className="cat-pills">
             <button type="button" className={`cat-pill ${!hostPlays ? 'on' : ''}`} onClick={() => setHostPlays(false)}>
-              Hosting only
+              Host only
             </button>
             <button type="button" className={`cat-pill ${hostPlays ? 'on' : ''}`} onClick={() => setHostPlays(true)}>
-              Playing
+              Player
             </button>
           </div>
-          {!hostPlays && (
-            <div className="cg-help">
-              Emcee mode: you run contests and judge winners, but don't bet and don't appear on the leaderboard.
-            </div>
-          )}
           {hostPlays && (
             <>
               <div className="cg-label">Your name</div>
@@ -163,10 +158,10 @@ function CreateGame() {
         </section>
 
         <section className="cg-section">
-          <div className="cg-label">Chips</div>
+          <div className="cg-label">Points</div>
           <div className="cg-steppers">
             <Stepper
-              label="Starting points"
+              label="Starting Points"
               value={startingPoints}
               step={25}
               min={25}
@@ -174,7 +169,7 @@ function CreateGame() {
               onStep={(d) => setStartingPoints(s => clamp(s + d, 25, 1000))}
             />
             <Stepper
-              label="Minimum balance"
+              label="Safety Net"
               value={minBalance}
               display={minBalance === 0 ? 'Bust!' : minBalance}
               step={5}
@@ -183,7 +178,7 @@ function CreateGame() {
               onStep={(d) => setMinBalance(m => clamp(m + d, 0, startingPoints))}
             />
             <Stepper
-              label="Max bet"
+              label="Max Bet"
               value={maxBet}
               display={maxBet === 0 ? 'No limit' : maxBet}
               step={10}
@@ -193,12 +188,12 @@ function CreateGame() {
             />
           </div>
           <div className="cg-help">
-            Players can never drop below the minimum balance — set it to 0 to allow busting out.
+            Players never drop below the Safety Net. Set it to 0 to allow busting out.
           </div>
         </section>
 
         <section className="cg-section">
-          <div className="cg-label">Bounty for contest winners</div>
+          <div className="cg-label">Bounty for Challenge winners</div>
           <div className="cat-pills">
             {['None', 'Fixed', 'Average', 'Min', 'Max'].map(option => (
               <button
@@ -225,7 +220,7 @@ function CreateGame() {
           )}
           {bounty !== 'None' && bounty !== 'Fixed' && (
             <div className="cg-help">
-              The winner also receives the {bounty.toLowerCase()} of all bets placed on the contest.
+              The winner also receives the {bounty.toLowerCase()} of all Bets placed on the Challenge.
             </div>
           )}
         </section>
@@ -241,17 +236,17 @@ function CreateGame() {
             disabled={isPreFilled}
           />
           <div className="cg-help">
-            Comma-separated. Players rank themselves in each category before the game starts.
+            Comma-separated. Players rank themselves in each Category before the game starts.
           </div>
           {!dupes.isValid && (
             <div className="error-message">
-              Duplicate categories: {dupes.duplicates.join(', ')} — names must be unique.
+              Duplicate Categories: {dupes.duplicates.join(', ')} — names must be unique.
             </div>
           )}
 
           {catList.length > 0 && dupes.isValid && (
             <>
-              <div className="cg-label">Challenges per category</div>
+              <div className="cg-label">Challenges per Category</div>
               <div className="cat-count-chips">
                 {catList.map(name => (
                   <div key={name} className="cat-count-chip">

@@ -176,12 +176,12 @@ function GameBoard({ spectator = false }) {
   }
 
   const contestLabel = schedule.length > 0
-    ? `Matchup ${live && contest.number
+    ? `Challenge ${live && contest.number
         ? contest.number
         : viewed
           ? viewed.number
           : schedule.length} of ${schedule.length}`
-    : `Contest ${Math.floor(
+    : `Challenge ${Math.floor(
         Object.values(playerWagerCount || {}).reduce((s, c) => s + c, 0) / 2
       ) + 1}`
 
@@ -220,7 +220,7 @@ function GameBoard({ spectator = false }) {
                   {champions.length > 1 ? "Tonight's Champions" : "Tonight's Champion"}
                 </div>
                 <div className="champ-name">{champions.map(p => p.name).join(' & ')}</div>
-                <div className="champ-points">{champions[0].points} points</div>
+                <div className="champ-points">{champions[0].points} Points</div>
               </div>
             )}
 
@@ -246,7 +246,7 @@ function GameBoard({ spectator = false }) {
         {/* ---- Between contests: the host advances the show ---- */}
         {!finished && !contest && (
           <div className="contest-area">
-            <div className="round-strip">{schedule.length > 0 && !viewed ? 'Bonus Round' : contestLabel}</div>
+            <div className="round-strip">{schedule.length > 0 && !viewed ? 'Bonus Challenge' : contestLabel}</div>
             {isHost ? (
               viewed ? (
                 <>
@@ -255,24 +255,24 @@ function GameBoard({ spectator = false }) {
                       className="nav-arrow"
                       onClick={() => setViewPos(p => Math.max(0, p - 1))}
                       disabled={safePos === 0}
-                      aria-label="Previous matchup"
+                      aria-label="Previous Challenge"
                     >‹</button>
                     <div className="matchup-nav-body">
                       <div className="category-title">{viewed.challenge || viewed.category}</div>
                       {viewed.challenge ? <div className="category-sub">{viewed.category}</div> : null}
                       <p className="next-teaser">
                         <b>{playerNames[viewed.highId] || '?'}</b>
-                        <span className="teaser-rank">rank {viewed.highRank}</span>
+                        <span className="teaser-rank">Rank {viewed.highRank}</span>
                         {' vs '}
                         <b>{playerNames[viewed.lowId] || '?'}</b>
-                        <span className="teaser-rank">rank {viewed.lowRank}</span>
+                        <span className="teaser-rank">Rank {viewed.lowRank}</span>
                       </p>
                     </div>
                     <button
                       className="nav-arrow"
                       onClick={() => setViewPos(p => Math.min(openMatchups.length - 1, p + 1))}
                       disabled={safePos >= openMatchups.length - 1}
-                      aria-label="Next matchup"
+                      aria-label="Next Challenge"
                     >›</button>
                   </div>
                   <div className="pre-odds">
@@ -297,7 +297,7 @@ function GameBoard({ spectator = false }) {
                     </span>
                   </div>
                   <button className="mega-btn" onClick={() => nextMatchup(viewed.number, nextDogOdds)}>
-                    START THE CONTEST ★
+                    START THE CHALLENGE ★
                   </button>
                   <div className="pre-contest-tools">
                     <button
@@ -307,28 +307,28 @@ function GameBoard({ spectator = false }) {
                       }}
                       className={`cancel-btn ${skipConfirm ? 'danger' : ''}`}
                     >
-                      {skipConfirm ? 'Skip this matchup — sure?' : 'Declare no contest'}
+                      {skipConfirm ? 'Abandon this Challenge — sure?' : 'Abandon Challenge'}
                     </button>
                   </div>
                 </>
               ) : schedule.length > 0 ? (
                 <>
                   <div className="category-title">That's the Show!</div>
-                  <p className="waiting-line">All scheduled matchups are played 🎉</p>
+                  <p className="waiting-line">Every scheduled Challenge is played 🎉</p>
                   <button className="mega-btn" onClick={finishGame}>
                     FINISH GAME ★
                   </button>
                 </>
               ) : (
                 <>
-                  <div className="category-title">Set Up the Contest</div>
+                  <div className="category-title">Set Up the Challenge</div>
                   <WagerProposalForm onSubmit={proposeWager} />
                 </>
               )
             ) : (
               <>
                 <div className="category-title">Get Ready…</div>
-                <p className="waiting-line">The host is setting up the next contest 🎲</p>
+                <p className="waiting-line">The Host is setting up the next Challenge</p>
               </>
             )}
           </div>
@@ -351,7 +351,7 @@ function GameBoard({ spectator = false }) {
           const canBetOn = (idx) => !isPlayerInContest || contestants[idx] === playerId
 
           const tagFor = (f, other) =>
-            f.odds === other.odds ? 'Even odds' : (f.odds < other.odds ? 'Favorite' : 'Underdog')
+            f.odds === other.odds ? 'Even' : (f.odds < other.odds ? 'Favorite' : 'Underdog')
 
           const rankFor = (idx) => {
             if (!category || !playerRankings) return null
@@ -445,7 +445,7 @@ function GameBoard({ spectator = false }) {
               )}
 
               {bountyPreview ? (
-                <div className="bounty-line">💰 Bounty for the winner: <b>{bountyPreview}</b> points</div>
+                <div className="bounty-line">💰 Bounty for the winner: <b>{bountyPreview}</b> Points</div>
               ) : null}
 
               {/* Status line for everyone who isn't facing the big countdown */}
@@ -482,7 +482,7 @@ function GameBoard({ spectator = false }) {
                   className={`cancel-btn ${cancelConfirmationActive ? 'danger' : ''}`}
                   disabled={hasResolutionSelected}
                 >
-                  {cancelConfirmationActive ? 'Confirm cancel?' : 'Cancel contest'}
+                  {cancelConfirmationActive ? 'Confirm cancel?' : 'Cancel Challenge'}
                 </button>
               )}
             </div>
@@ -501,13 +501,13 @@ function GameBoard({ spectator = false }) {
             {(() => {
               const won = odds[result.correctChoice] || 1
               const lost = odds[1 - result.correctChoice] || 1
-              const role = won === lost ? 'Even odds' : (won > lost ? 'Underdog' : 'Favorite')
+              const role = won === lost ? 'Even' : (won > lost ? 'Underdog' : 'Favorite')
               return (
                 <div className="winner-sub">
                   <span className="ws-role">{role}</span>
                   <span className="ws-stat"><b>{won}×</b> payout</span>
                   {result.bountyAmount > 0 && (
-                    <span className="ws-stat bounty"><b>+{result.bountyAmount}</b> bounty</span>
+                    <span className="ws-stat bounty"><b>+{result.bountyAmount}</b> Bounty</span>
                   )}
                 </div>
               )
@@ -528,9 +528,9 @@ function GameBoard({ spectator = false }) {
                   {amount ? <> <span className="my-result-amount">{amount}</span></> : null}
                 </div>
               )
-              if (mine && mine.correct) return line('won', 'You won your bet!', mine.pointsChange)
-              if (mine) return line('lost', 'You lost your bet.', mine.pointsChange)
-              if (bounty) return line('won', 'You won the bounty! 💰', `+${bounty}`)
+              if (mine && mine.correct) return line('won', 'You won your Bet!', mine.pointsChange)
+              if (mine) return line('lost', 'You lost your Bet.', mine.pointsChange)
+              if (bounty) return line('won', 'You won the Bounty! 💰', `+${bounty}`)
               return line('out', 'You sat this one out.')
             })()}
 
@@ -541,7 +541,7 @@ function GameBoard({ spectator = false }) {
             {isHost && (
               openMatchups.length > 0 || schedule.length === 0 ? (
                 <button onClick={dismissResult} className="btn btn-primary next-contest-btn">
-                  {openMatchups.length > 0 ? 'NEXT MATCHUP ★' : 'NEXT CONTEST ★'}
+                  NEXT CHALLENGE ★
                 </button>
               ) : (
                 <button onClick={finishGame} className="btn btn-primary next-contest-btn">
@@ -564,7 +564,7 @@ function GameBoard({ spectator = false }) {
 
         {/* ---- Collapsed game info ---- */}
         <details className="game-details">
-          <summary>Game info & rankings</summary>
+          <summary>Game info & Rankings</summary>
           <RulesPanel
             gameState={gameState}
             playerWagerCount={playerWagerCount}
@@ -601,7 +601,7 @@ function GameBoard({ spectator = false }) {
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                🎲 Tonight's matchups
+                🎲 Tonight's Challenges
               </a>
             )}
             <a
@@ -652,11 +652,11 @@ function StandingsTable({ standings, stats, roundResults }) {
       <thead>
         <tr>
           <th></th>
-          <th><ColLabel full="Contests" short="C" /></th>
+          <th><ColLabel full="Challenges" short="C" /></th>
           <th><ColLabel full="Bets" short="B" /></th>
-          <th><ColLabel full="Wagered" short="W" /></th>
-          {roundResults && <th><ColLabel full="Round" short="R" /></th>}
-          <th><ColLabel full="Score" short="S" /></th>
+          <th><ColLabel full="Total Bet" short="T" /></th>
+          {roundResults && <th><ColLabel full="±" short="±" /></th>}
+          <th><ColLabel full="Points" short="P" /></th>
         </tr>
       </thead>
       <tbody>
@@ -722,7 +722,7 @@ function ChipBetForm({ selectedName, currentPoints, minBalance, maxBetSize, onSu
   const ctaLabel = selectedName === null
     ? 'PICK A SIDE'
     : bet === 0
-      ? 'ADD CHIPS'
+      ? 'ADD POINTS'
       : `BET ${bet} ON ${selectedName.toUpperCase()} ★`
 
   return (
@@ -753,10 +753,10 @@ function ChipBetForm({ selectedName, currentPoints, minBalance, maxBetSize, onSu
       {atRisk !== null && (
         <div className="risk-line">
           {atRisk === 0
-            ? 'Risk-free: you are at the minimum balance, a loss costs nothing'
+            ? 'Risk-free: you\'re at the Safety Net, so a loss costs nothing'
             : atRisk < bet
-              ? `At risk: ${atRisk} of ${bet} (losses stop at the minimum balance of ${minBalance})`
-              : `At risk: ${bet} of your ${currentPoints}`}
+              ? `At risk: ${atRisk} of ${bet} (losses stop at the Safety Net of ${minBalance})`
+              : `At risk: ${bet} of your ${currentPoints} Points`}
         </div>
       )}
     </div>
@@ -927,7 +927,7 @@ function WagerProposalForm({ onSubmit }) {
       })()}
 
       <button className="place-bet propose" disabled={!ready} onClick={handleStart}>
-        {ready ? 'START THE CONTEST ★' : 'PICK TWO PLAYERS'}
+        {ready ? 'START THE CHALLENGE ★' : 'PICK TWO PLAYERS'}
       </button>
     </div>
   )
@@ -971,7 +971,7 @@ function WagerResolutionForm({ onSubmit, options, onSelectionChange }) {
         </button>
       </div>
       <button type="submit" className="place-bet resolve" disabled={correctChoice === ''}>
-        RESOLVE CONTEST
+        CONFIRM THE WINNER
       </button>
     </form>
   )

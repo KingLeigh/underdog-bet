@@ -182,7 +182,7 @@ function GameLobby({ spectator = false }) {
               {isHost && pid !== gameState.host && (
                 <button
                   className="kick-btn"
-                  title={`Remove ${playerNames[pid] || 'player'} from the game`}
+                  title={`Remove ${playerNames[pid] || 'Player'} from the game`}
                   onClick={() => removePlayer(pid)}
                 >
                   ✕
@@ -270,7 +270,7 @@ function GameLobby({ spectator = false }) {
 
         {hasCategories && (
           <div className="ranking-progress">
-            {rankedCount} of {players.length} players ready
+            {rankedCount} of {players.length} Players ready
           </div>
         )}
 
@@ -296,35 +296,35 @@ function GameLobby({ spectator = false }) {
               START THE GAME ★
             </button>
             {hasCategories && rankedCount < 2 && (
-              <p className="start-note">Waiting for at least 2 players to rank…</p>
+              <p className="start-note">Waiting for at least 2 Players to rank…</p>
             )}
             {hasCategories && rankedCount >= 2 && !hasMatchups && (
-              <p className="start-note">Open the Matchmaker and save matchups to unlock the start</p>
+              <p className="start-note">Open the Matchmaker and save a schedule to unlock the start</p>
             )}
             {hasCategories && rankedCount >= 2 && matchupsStale && (
               <p className="start-note warn">
-                The roster changed since matchups were saved — reshuffle and save again
+                The roster changed since the schedule was saved — reshuffle and save again
               </p>
             )}
             {hasCategories && matchupsFresh && (
               <p className="start-note ready">
-                🎲 {gameState.matchups.length} matchups saved and ready
+                🎲 {gameState.matchups.length} Challenges scheduled and ready
               </p>
             )}
             {hasCategories && rankedCount >= 2 && unrankedCount > 0 && (
               <p className="start-note warn">
-                Starting now drops {unrankedCount} unranked player{unrankedCount === 1 ? '' : 's'}
+                Starting now drops {unrankedCount} unranked Player{unrankedCount === 1 ? '' : 's'}
               </p>
             )}
           </div>
         )}
 
         {isHost && players.length < 2 && (
-          <p className="waiting-line">Share the invite link — you need at least 2 players 🎉</p>
+          <p className="waiting-line">Share the invite link — you need at least 2 Players 🎉</p>
         )}
 
         {!isHost && (
-          <p className="waiting-line">Waiting for the host to start the game…</p>
+          <p className="waiting-line">Waiting for the Host to start the game…</p>
         )}
 
         {error && <div className="error-message">{error}</div>}
