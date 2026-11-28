@@ -119,7 +119,7 @@
   font-size: 1rem;
 }
 
-/* Matchup safety meter */
+/* Challenge safety meter */
 .safety-meter {
   display: flex;
   flex-direction: column;

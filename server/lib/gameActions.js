@@ -1,8 +1,8 @@
-// Game rules: processing of gameAction events (start, contests, rankings).
+// Game rules: processing of gameAction events (start, Challenges, Skillsets).
 //
 // Every action mutates (or replaces) the game object; the caller then sends
-// the whole game to everyone in it. The current contest lives inside the
-// game as `game.contest` — null between contests, otherwise:
+// the whole game to everyone in it. The current challenge lives inside the
+// game as `game.challenge` — null between challenges, otherwise:
 //   { id, number, category, challenge, options, contestants, odds,
 //     bets: { playerId: { choice, points } }, bounty, betsLockAt, result }
 // `bounty` is what the winner would collect right now (kept current as bets
@@ -13,36 +13,36 @@
 
 const { addPoints, playerRegistry } = require('./store');
 const persistence = require('./persistence');
-const avatars = require('./avatars');
+const characters = require('./characters');
 
-// The contest still taking bets or awaiting a winner (not yet resolved)
-function liveContest(game) {
-  return game.contest && !game.contest.result ? game.contest : null;
+// The challenge still taking bets or awaiting a winner (not yet resolved)
+function liveChallenge(game) {
+  return game.challenge && !game.challenge.result ? game.challenge : null;
 }
 
-function newContest(game, fields) {
-  const contest = { id: Date.now(), ...fields, bets: {}, bounty: 0, betsLockAt: null, result: null };
-  contest.bounty = calculateBountyAmount(game, contest) || 0;
-  return contest;
+function newChallenge(game, fields) {
+  const challenge = { id: Date.now(), ...fields, bets: {}, bounty: 0, betsLockAt: null, result: null };
+  challenge.bounty = calculateBountyAmount(game, challenge) || 0;
+  return challenge;
 }
 
 // Remove a player from a game entirely (host kick, or dropped at game start
-// for not submitting rankings). Notifies the removed player and detaches
+// for not saving a Skillset). Notifies the removed player and detaches
 // them from the game so a later join with the same name starts fresh.
 function removePlayerFromGame(io, game, playerId, reason) {
   game.players = game.players.filter(id => id !== playerId);
   delete game.playerPoints[playerId];
   delete game.playerNames[playerId];
-  delete game.playerRankings[playerId];
-  if (game.playerAvatars) {
-    delete game.playerAvatars[playerId];
+  delete game.playerSkillsets[playerId];
+  if (game.playerCharacters) {
+    delete game.playerCharacters[playerId];
   }
-  if (game.playerWagerCount) {
-    delete game.playerWagerCount[playerId];
+  if (game.challengesPlayed) {
+    delete game.challengesPlayed[playerId];
   }
 
-  if (game.contest) {
-    delete game.contest.bets[playerId];
+  if (game.challenge) {
+    delete game.challenge.bets[playerId];
   }
 
   const playerData = playerRegistry.get(playerId);
@@ -55,14 +55,14 @@ function removePlayerFromGame(io, game, playerId, reason) {
   }
 }
 
-// Recompute whether every (remaining) player has submitted rankings
-function recomputeRankingsComplete(game) {
-  game.rankingsComplete = game.players.length > 0 &&
-    game.players.every(pid => game.playerRankings[pid]);
+// Recompute whether every (remaining) player has saved a Skillset
+function recomputeSkillsetsComplete(game) {
+  game.skillsetsComplete = game.players.length > 0 &&
+    game.players.every(pid => game.playerSkillsets[pid]);
 }
 
 // Bounty calculation
-function calculateBountyAmount(game, contest) {
+function calculateBountyAmount(game, challenge) {
   const bountyConfig = game.bounty || 'None';
 
   if (bountyConfig === 'None') {
@@ -73,8 +73,8 @@ function calculateBountyAmount(game, contest) {
     return game.bountyAmount || 0;
   }
 
-  // For Min/Max/Average, we need to look at all bets placed on the contest
-  const allBets = Object.values(contest.bets).map(bet => bet.points);
+  // For Min/Max/Average, we need to look at all bets placed on the challenge
+  const allBets = Object.values(challenge.bets).map(bet => bet.points);
 
   if (allBets.length === 0) {
     return 0;
@@ -97,32 +97,32 @@ function processGameAction(io, game, action, payload, playerID) {
   switch (action) {
     case 'startGame': {
       // Host-only. Every game runs from a saved Matchmaker schedule, which
-      // must cover exactly the ready (ranked) players. A stale schedule
-      // (player removed, or newly ranked since the save) blocks the start
+      // must cover exactly the ready players. A stale schedule
+      // (player removed, or newly ready since the save) blocks the start
       // until the host saves a fresh one. Starting drops any player who
       // hasn't saved a Skillset, so a half-signed-up player never blocks it.
       if (game.host !== playerID || game.status !== 'waiting') {
         return game;
       }
 
-      const ranked = game.players.filter(pid => game.playerRankings[pid]).sort();
-      if (ranked.length < 2) {
+      const ready = game.players.filter(pid => game.playerSkillsets[pid]).sort();
+      if (ready.length < 2) {
         return game;
       }
-      const savedFor = [...(game.matchupsFor || [])].sort();
-      const fresh = Array.isArray(game.matchups) && game.matchups.length > 0 &&
-        ranked.length === savedFor.length &&
-        ranked.every((pid, i) => pid === savedFor[i]);
+      const savedFor = [...(game.scheduleFor || [])].sort();
+      const fresh = Array.isArray(game.schedule) && game.schedule.length > 0 &&
+        ready.length === savedFor.length &&
+        ready.every((pid, i) => pid === savedFor[i]);
       if (!fresh) {
-        console.log(`Game ${game.id}: start blocked - matchups missing or stale`);
+        console.log(`Game ${game.id}: start blocked - challenges missing or stale`);
         return game;
       }
 
-      for (const pid of game.players.filter(p => !game.playerRankings[p])) {
-        console.log(`Game ${game.id}: dropping ${game.playerNames[pid]} (${pid}) at start - no rankings submitted`);
+      for (const pid of game.players.filter(p => !game.playerSkillsets[p])) {
+        console.log(`Game ${game.id}: dropping ${game.playerNames[pid]} (${pid}) at start - no Skillset saved`);
         removePlayerFromGame(io, game, pid, 'The game started without you because your Skillset wasn\'t saved');
       }
-      recomputeRankingsComplete(game);
+      recomputeSkillsetsComplete(game);
 
       return {
         ...game,
@@ -144,19 +144,19 @@ function processGameAction(io, game, action, payload, playerID) {
 
       console.log(`Game ${game.id}: host removed ${game.playerNames[targetId]} (${targetId})`);
       removePlayerFromGame(io, game, targetId, 'You were removed from the game by the Host');
-      recomputeRankingsComplete(game);
+      recomputeSkillsetsComplete(game);
       return game;
     }
 
-    case 'makeChoice': {
-      // A player bets on the live contest
-      const contest = liveContest(game);
+    case 'placeBet': {
+      // A player bets on the live challenge
+      const challenge = liveChallenge(game);
       const { choice, points } = payload || {};
-      if (!contest || !(choice === 0 || choice === 1) || !Number.isFinite(points)) {
+      if (!challenge || !(choice === 0 || choice === 1) || !Number.isFinite(points)) {
         return game;
       }
       // No bets once the lock deadline has passed
-      if (contest.betsLockAt && Date.now() >= contest.betsLockAt) {
+      if (challenge.betsLockAt && Date.now() >= challenge.betsLockAt) {
         return game;
       }
       // A bet must be positive and can never exceed the player's balance
@@ -164,15 +164,15 @@ function processGameAction(io, game, action, payload, playerID) {
       if (points <= 0 || points > (game.playerPoints[playerID] || 0)) {
         return game;
       }
-      if (game.maxBetSize !== null && game.maxBetSize !== undefined && points > game.maxBetSize) {
+      if (game.maxBet !== null && game.maxBet !== undefined && points > game.maxBet) {
         return game;
       }
       // A contestant may only bet on themselves
-      if (contest.contestants.includes(playerID) && contest.contestants[choice] !== playerID) {
+      if (challenge.contestants.includes(playerID) && challenge.contestants[choice] !== playerID) {
         return game;
       }
-      contest.bets[playerID] = { choice, points };
-      contest.bounty = calculateBountyAmount(game, contest) || 0;
+      challenge.bets[playerID] = { choice, points };
+      challenge.bounty = calculateBountyAmount(game, challenge) || 0;
       return game;
     }
 
@@ -182,19 +182,19 @@ function processGameAction(io, game, action, payload, playerID) {
       if (game.host !== playerID || game.status !== 'playing') {
         return game;
       }
-      if (liveContest(game)) {
+      if (liveChallenge(game)) {
         return game;
       }
       // Only once the whole schedule is played or skipped
-      if (!Array.isArray(game.matchups) || game.matchups.length === 0 ||
-          game.matchups.some(x => !x.played && !x.skipped)) {
+      if (!Array.isArray(game.schedule) || game.schedule.length === 0 ||
+          game.schedule.some(x => !x.played && !x.skipped)) {
         return game;
       }
-      // Leaderboard order, as the client ranks it (client/src/lib/standings.js):
-      // points, then contests won, bets won, total wagered
+      // Leaderboard order, as the client orders it (client/src/lib/standings.js):
+      // points, then challenges won, bets won, total bet
       const keyOf = (pid) => {
         const s = (game.stats && game.stats[pid]) || {};
-        return [game.playerPoints[pid] || 0, s.contestWins || 0, s.betWins || 0, s.totalBet || 0];
+        return [game.playerPoints[pid] || 0, s.challengeWins || 0, s.betWins || 0, s.totalBet || 0];
       };
       const standings = [...game.players]
         .sort((a, b) => {
@@ -212,56 +212,56 @@ function processGameAction(io, game, action, payload, playerID) {
       };
     }
 
-    case 'saveMatchups': {
+    case 'saveSchedule': {
       // Persist a matchmaker schedule into the game (host, lobby only).
-      // matchupsFor records which ranked players the schedule covers, so a
+      // scheduleFor records which ready players the schedule covers, so a
       // later roster change makes it stale and re-blocks the start.
       if (game.host !== playerID || game.status !== 'waiting') {
         return game;
       }
-      const list = Array.isArray(payload.matchups) ? payload.matchups : null;
+      const list = Array.isArray(payload.schedule) ? payload.schedule : null;
       if (!list || list.length === 0) {
         return game;
       }
-      const ranked = game.players.filter(pid => game.playerRankings[pid]);
-      const rankedSet = new Set(ranked);
+      const ready = game.players.filter(pid => game.playerSkillsets[pid]);
+      const readySet = new Set(ready);
       const valid = list.every(m => m &&
-        rankedSet.has(m.highId) && rankedSet.has(m.lowId) && m.highId !== m.lowId &&
+        readySet.has(m.highId) && readySet.has(m.lowId) && m.highId !== m.lowId &&
         (game.categories || []).includes(m.category));
       if (!valid) {
-        console.error(`Game ${game.id}: saveMatchups rejected - invalid matchup entries`);
+        console.error(`Game ${game.id}: saveSchedule rejected - invalid challenge entries`);
         return game;
       }
-      game.matchups = list.map((m, i) => ({
+      game.schedule = list.map((m, i) => ({
         number: i + 1,
         category: m.category,
-        // Optional host-typed challenge name, shown as the contest title
-        challenge: typeof m.challenge === 'string' ? m.challenge.trim().slice(0, 80) : '',
+        // Optional host-typed challenge name, shown as the challenge title
+        name: typeof m.name === 'string' ? m.name.trim().slice(0, 80) : '',
         highId: m.highId,
         lowId: m.lowId,
-        highRank: m.highRank,
-        lowRank: m.lowRank,
+        highSkill: m.highSkill,
+        lowSkill: m.lowSkill,
         gap: m.gap,
         played: false,
         skipped: false
       }));
-      game.matchupsFor = [...ranked].sort();
-      console.log(`Game ${game.id}: ${game.matchups.length} matchups saved`);
+      game.scheduleFor = [...ready].sort();
+      console.log(`Game ${game.id}: ${game.schedule.length} challenges saved`);
       return game;
     }
 
-    case 'nextMatchup': {
-      // Host starts a scheduled matchup as a wager: by its number when
-      // given (the host can run any unresolved matchup, in any order), else
+    case 'startChallenge': {
+      // Host starts a scheduled challenge as a challenge: by its number when
+      // given (the host can run any unresolved challenge, in any order), else
       // the earliest unresolved one. Favorite is pegged at 1x; underdog
-      // odds are the host's choice or derived from the rank gap.
+      // odds are the host's choice or derived from the Skill gap.
       if (game.host !== playerID || game.status !== 'playing') {
         return game;
       }
-      if (liveContest(game)) {
+      if (liveChallenge(game)) {
         return game;
       }
-      const list = game.matchups || [];
+      const list = game.schedule || [];
       const unresolved = list.filter(x => !x.played && !x.skipped);
       if (unresolved.length === 0) {
         return game;
@@ -274,15 +274,15 @@ function processGameAction(io, game, action, payload, playerID) {
       }
       // Defensive only — mid-game roster removal has no path today. If it
       // ever happens, refuse loudly rather than silently skipping the
-      // matchup: the host should see the problem, not a rearranged show.
+      // challenge: the host should see the problem, not a rearranged show.
       // (A locked or disconnected phone never leaves the roster at all.)
       if (!game.players.includes(m.highId) || !game.players.includes(m.lowId)) {
-        console.error(`Game ${game.id}: matchup ${m.number} refers to a player no longer in the game - not proposing`);
+        console.error(`Game ${game.id}: challenge ${m.number} refers to a player no longer in the game - not proposing`);
         return game;
       }
       const options = [game.playerNames[m.highId], game.playerNames[m.lowId]];
       // Underdog odds: the host's choice when sent (0.5 steps, 1x-10x),
-      // else derived from the rank gap (1 + 0.5 per rank, capped at 4x)
+      // else derived from the Skill gap (1 + 0.5 per Skill, capped at 4x)
       const requested = payload && payload.dogOdds;
       const validOdds = Number.isFinite(requested) &&
         requested >= 1 && requested <= 10 &&
@@ -290,30 +290,30 @@ function processGameAction(io, game, action, payload, playerID) {
       const dogOdds = validOdds
         ? requested
         : Math.min(4, 1 + 0.5 * Math.max(1, m.gap || 1));
-      game.contest = newContest(game, {
+      game.challenge = newChallenge(game, {
         number: m.number,
         category: m.category,
-        challenge: m.challenge || '',
+        name: m.name || '',
         options,
         contestants: [m.highId, m.lowId],
         odds: [1, dogOdds]
       });
-      console.log(`Game ${game.id}: matchup ${m.number}/${list.length} proposed - "${options[0]}" vs "${options[1]}" (${m.category}, ${dogOdds}x)`);
+      console.log(`Game ${game.id}: challenge ${m.number}/${list.length} proposed - "${options[0]}" vs "${options[1]}" (${m.category}, ${dogOdds}x)`);
       return game;
     }
 
-    case 'skipMatchup': {
-      // Host declares no contest on an unresolved matchup (prop broke,
+    case 'abandonChallenge': {
+      // Host declares no challenge on an unresolved challenge (prop broke,
       // contestant indisposed, room moved on): it is marked skipped and
-      // nobody's points are touched. Only between contests — a live wager
-      // is voided with cancelWager instead.
+      // nobody's points are touched. Only between challenges — a live challenge
+      // is voided with cancelChallenge instead.
       if (game.host !== playerID || game.status !== 'playing') {
         return game;
       }
-      if (liveContest(game)) {
+      if (liveChallenge(game)) {
         return game;
       }
-      const all = game.matchups || [];
+      const all = game.schedule || [];
       const open = all.filter(x => !x.played && !x.skipped);
       const target = payload && payload.number
         ? open.find(x => x.number === payload.number)
@@ -322,66 +322,66 @@ function processGameAction(io, game, action, payload, playerID) {
         return game;
       }
       target.skipped = true;
-      console.log(`Game ${game.id}: matchup ${target.number}/${all.length} declared no contest`);
+      console.log(`Game ${game.id}: challenge ${target.number}/${all.length} declared no challenge`);
       return game;
     }
 
     case 'lockBets': {
       // Host locks betting: a 10-second countdown starts, after which no
-      // further bets are accepted (enforced in makeChoice by the deadline)
-      const contest = liveContest(game);
-      if (game.host === playerID && contest && !contest.betsLockAt) {
-        contest.betsLockAt = Date.now() + 10000;
-        console.log(`Game ${game.id}: bets locking at ${new Date(contest.betsLockAt).toISOString()}`);
+      // further bets are accepted (enforced in placeBet by the deadline)
+      const challenge = liveChallenge(game);
+      if (game.host === playerID && challenge && !challenge.betsLockAt) {
+        challenge.betsLockAt = Date.now() + 10000;
+        console.log(`Game ${game.id}: bets locking at ${new Date(challenge.betsLockAt).toISOString()}`);
       }
       return game;
     }
 
-    case 'cancelWager':
-      // Host cancels the live contest - no points awarded or lost
-      if (game.host === playerID && liveContest(game)) {
-        game.contest = null;
-        console.log(`Game ${game.id}: contest cancelled - all bets nullified`);
+    case 'cancelChallenge':
+      // Host cancels the live challenge - no points awarded or lost
+      if (game.host === playerID && liveChallenge(game)) {
+        game.challenge = null;
+        console.log(`Game ${game.id}: challenge cancelled - all bets nullified`);
       }
       return game;
 
-    case 'resolveWager': {
+    case 'confirmWinner': {
       // Host names the winner: points move, and the result joins the
-      // contest in game state (the Result screen) until the host moves on
-      const contest = liveContest(game);
-      if (game.host !== playerID || !contest ||
+      // challenge in game state (the Result screen) until the host moves on
+      const challenge = liveChallenge(game);
+      if (game.host !== playerID || !challenge ||
           !(payload.correctChoice === 0 || payload.correctChoice === 1)) {
         return game;
       }
       const correctChoice = payload.correctChoice;
-      const bountyAmount = calculateBountyAmount(game, contest);
-      if (!game.playerWagerCount) game.playerWagerCount = {};
+      const bountyAmount = calculateBountyAmount(game, challenge);
+      if (!game.challengesPlayed) game.challengesPlayed = {};
 
-      // The contest winner is the contestant at the correct choice index
-      const winnerPlayerId = contest.contestants[correctChoice] || null;
+      // The challenge winner is the contestant at the correct choice index
+      const winnerPlayerId = challenge.contestants[correctChoice] || null;
 
       // Night-long stats, shown on the standings and Winner screens
       if (!game.stats) game.stats = {};
       const statFor = (pid) => {
         if (!game.stats[pid]) {
-          game.stats[pid] = { contestWins: 0, contestLosses: 0, betWins: 0, betLosses: 0, totalBet: 0 };
+          game.stats[pid] = { challengeWins: 0, challengeLosses: 0, betWins: 0, betLosses: 0, totalBet: 0 };
         }
         return game.stats[pid];
       };
-      for (const cid of contest.contestants) {
+      for (const cid of challenge.contestants) {
         if (!game.players.includes(cid)) continue;
-        if (cid === winnerPlayerId) statFor(cid).contestWins++;
-        else statFor(cid).contestLosses++;
+        if (cid === winnerPlayerId) statFor(cid).challengeWins++;
+        else statFor(cid).challengeLosses++;
       }
 
       const results = [];
-      for (const [pid, { choice, points }] of Object.entries(contest.bets)) {
-        const isContestant = contest.contestants.includes(pid);
+      for (const [pid, { choice, points }] of Object.entries(challenge.bets)) {
+        const isContestant = challenge.contestants.includes(pid);
         if (isContestant) {
-          game.playerWagerCount[pid] = (game.playerWagerCount[pid] || 0) + 1;
+          game.challengesPlayed[pid] = (game.challengesPlayed[pid] || 0) + 1;
         }
         statFor(pid).totalBet += points;
-        const odds = contest.odds[choice];
+        const odds = challenge.odds[choice];
         const base = { playerId: pid, playerName: game.playerNames[pid] || 'Unknown Player', choice, points, odds };
 
         if (choice === correctChoice) {
@@ -392,10 +392,10 @@ function processGameAction(io, game, action, payload, playerID) {
           results.push({ ...base, correct: true, pointsAwarded, pointsChange: `+${pointsAwarded}`, isWinner: isContestant });
         } else {
           // Wrong: the stake is lost (unaffected by odds), clamped so the
-          // balance never drops below the game's minimum balance floor
+          // balance never drops below the game's Safety Net
           statFor(pid).betLosses++;
-          const minBalance = game.minBalance || 0;
-          const loss = Math.min(points, Math.max(0, (game.playerPoints[pid] || 0) - minBalance));
+          const safetyNet = game.safetyNet || 0;
+          const loss = Math.min(points, Math.max(0, (game.playerPoints[pid] || 0) - safetyNet));
           addPoints(game, pid, -loss);
           results.push({ ...base, correct: false, pointsAwarded: 0, pointsChange: `-${loss}`, isWinner: false });
         }
@@ -405,27 +405,27 @@ function processGameAction(io, game, action, payload, playerID) {
         addPoints(game, winnerPlayerId, bountyAmount);
       }
 
-      contest.result = { correctChoice, winnerPlayerId, results, bountyAmount: bountyAmount || 0 };
+      challenge.result = { correctChoice, winnerPlayerId, results, bountyAmount: bountyAmount || 0 };
 
-      // A resolved scheduled matchup is marked played. (A cancelled
-      // contest deliberately is not: it stays startable.)
-      if (contest.number && Array.isArray(game.matchups)) {
-        const played = game.matchups.find(x => x.number === contest.number);
+      // A resolved scheduled challenge is marked played. (A cancelled
+      // challenge deliberately is not: it stays startable.)
+      if (challenge.number && Array.isArray(game.schedule)) {
+        const played = game.schedule.find(x => x.number === challenge.number);
         if (played) played.played = true;
       }
 
-      console.log(`Game ${game.id}: contest resolved, winner "${contest.options[correctChoice]}"${bountyAmount ? ` (bounty ${bountyAmount})` : ''}`);
+      console.log(`Game ${game.id}: challenge resolved, winner "${challenge.options[correctChoice]}"${bountyAmount ? ` (bounty ${bountyAmount})` : ''}`);
 
-      // Permanent record: the contest, every bet and payout, the bounty
-      persistence.logEvent(game.id, 'contestResolved', {
-        category: contest.category || '',
-        challenge: contest.challenge || '',
-        matchupNumber: contest.number || null,
-        contestants: contest.contestants,
-        options: contest.options,
-        odds: contest.odds,
+      // Permanent record: the challenge, every bet and payout, the bounty
+      persistence.logEvent(game.id, 'challengeResolved', {
+        category: challenge.category || '',
+        name: challenge.name || '',
+        challengeNumber: challenge.number || null,
+        contestants: challenge.contestants,
+        options: challenge.options,
+        odds: challenge.odds,
         winnerPlayerId,
-        winningOption: contest.options[correctChoice],
+        winningOption: challenge.options[correctChoice],
         bountyAmount: bountyAmount || 0,
         results
       });
@@ -433,50 +433,50 @@ function processGameAction(io, game, action, payload, playerID) {
     }
 
     case 'dismissResult':
-      // Host moves on from the Result screen (Next Matchup): everyone
-      // leaves the result together, and the host picks the next contest
-      if (game.host === playerID && game.contest && game.contest.result) {
-        game.contest = null;
+      // Host moves on from the Result screen (Next Challenge): everyone
+      // leaves the result together, and the host picks the next challenge
+      if (game.host === playerID && game.challenge && game.challenge.result) {
+        game.challenge = null;
       }
       return game;
 
-    case 'setAvatar':
-      // A player swaps avatar; one someone else holds is refused (they
+    case 'setCharacter':
+      // A player swaps character; one someone else holds is refused (they
       // keep theirs)
       if (game.players.includes(playerID)) {
-        avatars.setAvatar(game, playerID, payload && payload.avatar);
+        characters.setCharacter(game, playerID, payload && payload.character);
       }
       return game;
 
-    case 'submitRankings':
-      // Player submits their category rankings
-      if (payload && payload.rankings) {
-        // Validate rankings
-        const expectedRanks = game.categories.length;
-        const submittedRanks = Object.values(payload.rankings);
+    case 'saveSkillset':
+      // Player submits their Skillsets
+      if (payload && payload.skillset) {
+        // Validate skillset
+        const skillCount = game.categories.length;
+        const submittedSkills = Object.values(payload.skillset);
 
-        // Check if all categories are ranked
-        if (submittedRanks.length !== expectedRanks) {
+        // Check every category has a place
+        if (submittedSkills.length !== skillCount) {
           return game;
         }
 
-        // Check if ranks are unique and valid (1 to expectedRanks)
-        const validRanks = new Set(Array.from({length: expectedRanks}, (_, i) => i + 1));
-        const submittedRanksSet = new Set(submittedRanks);
+        // Check if skills are unique and valid (1 to skillCount)
+        const validSkills = new Set(Array.from({length: skillCount}, (_, i) => i + 1));
+        const submittedSkillsSet = new Set(submittedSkills);
 
-        if (submittedRanksSet.size !== expectedRanks ||
-            !submittedRanks.every(rank => validRanks.has(rank))) {
+        if (submittedSkillsSet.size !== skillCount ||
+            !submittedSkills.every(skill => validSkills.has(skill))) {
           return game;
         }
 
-        // Store the rankings
-        game.playerRankings[playerID] = payload.rankings;
+        // Store the skillset
+        game.playerSkillsets[playerID] = payload.skillset;
 
-        // Check if all players have submitted rankings
-        const allPlayersRanked = game.players.every(pid => game.playerRankings[pid]);
-        if (allPlayersRanked) {
-          game.rankingsComplete = true;
-          console.log(`Game ${game.id}: all players have submitted rankings`);
+        // Check if all players have saved a Skillset
+        const allPlayersReady = game.players.every(pid => game.playerSkillsets[pid]);
+        if (allPlayersReady) {
+          game.skillsetsComplete = true;
+          console.log(`Game ${game.id}: all players have saved a Skillset`);
         }
       }
       return game;

@@ -89,12 +89,12 @@ a.copy-link.tv-link {
 }
 
 
-.player-chip .chip-avatar {
+.player-chip .chip-character {
   font-size: 1.4rem;
 }
 
-/* Your own chip's avatar is a button that opens the picker */
-.player-chip button.chip-avatar {
+/* Your own chip's character is a button that opens the picker */
+.player-chip button.chip-character {
   background: none;
   border: none;
   padding: 0;
@@ -102,15 +102,15 @@ a.copy-link.tv-link {
   color: inherit;
   transition: transform 0.12s ease;
 }
-.player-chip button.chip-avatar:hover {
+.player-chip button.chip-character:hover {
   transform: scale(1.15) rotate(-6deg);
 }
 
-.avatar-link {
+.character-link {
   margin-top: 0.9rem;
 }
 
-.lobby-avatar-picker {
+.lobby-character-picker {
   width: min(420px, 100%);
   margin-top: 0.8rem;
 }
@@ -160,31 +160,31 @@ a.copy-link.tv-link {
   color: white;
 }
 
-/* ---- category ranking ---- */
-.ranking-stage {
+/* ---- Skillset ---- */
+.skillset-stage {
   margin-top: 2rem;
   width: min(560px, 100%);
 }
 
-.ranking-title {
+.skillset-title {
   font-family: 'Lilita One', 'Space Grotesk', sans-serif;
   font-size: 1.8rem;
   letter-spacing: 0.02em;
 }
 
-.ranking-hint {
+.skillset-hint {
   color: rgba(255, 255, 255, 0.6);
   font-weight: 600;
   margin: 0.3rem 0 1.1rem;
 }
 
-.rank-cards {
+.skill-cards {
   display: flex;
   flex-direction: column;
   gap: 0.7rem;
 }
 
-.rank-card {
+.skill-card {
   display: flex;
   align-items: center;
   gap: 1rem;
@@ -199,26 +199,26 @@ a.copy-link.tv-link {
   text-align: left;
 }
 
-.rank-card:hover:not(:disabled) {
+.skill-card:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.14);
   transform: translateY(-2px);
 }
 
-.rank-card:disabled {
+.skill-card:disabled {
   cursor: default;
   opacity: 0.75;
 }
 
-.rank-card.ranked {
+.skill-card.placed {
   border-color: rgba(52, 211, 153, 0.55);
   background: rgba(52, 211, 153, 0.1);
 }
 
-.rank-card.latest {
+.skill-card.latest {
   border-color: #fde047;
 }
 
-.rank-card .rank-num {
+.skill-card .skill-num {
   font-family: 'Lilita One', 'Space Grotesk', sans-serif;
   font-size: 1.3rem;
   color: #fde047;
@@ -226,18 +226,18 @@ a.copy-link.tv-link {
   flex-shrink: 0;
 }
 
-.rank-card .rank-name {
+.skill-card .skill-name {
   font-family: 'Lilita One', 'Space Grotesk', sans-serif;
   font-size: 1.3rem;
   letter-spacing: 0.02em;
 }
 
-.ranking-submit {
+.skillset-submit {
   margin-top: 1.2rem;
   width: 100%;
 }
 
-.ranked-done {
+.skillset-saved {
   margin-top: 1.8rem;
   font-weight: 600;
   color: #a7f3d0;
@@ -245,11 +245,11 @@ a.copy-link.tv-link {
   line-height: 1.9;
 }
 
-.ranked-done b {
+.skillset-saved b {
   color: #fde047;
 }
 
-.ranking-progress {
+.ready-progress {
   margin-top: 1rem;
   font-family: 'Space Mono', monospace;
   font-size: 0.85rem;
@@ -312,7 +312,7 @@ a.copy-link.tv-link {
 }
 
 @media (max-width: 640px) {
-  .rank-card {
+  .skill-card {
     padding: 0.85rem 1rem;
   }
 

@@ -23,17 +23,17 @@ function sampleGame(id) {
     players: ['p1', 'p2'],
     status: 'playing',
     startingPoints: 100,
-    minBalance: 10,
-    maxBetSize: null,
+    safetyNet: 10,
+    maxBet: null,
     bounty: 'None',
     bountyAmount: null,
     playerPoints: { p1: 80, p2: 120 },
     playerNames: { p1: 'Bob', p2: 'Alice' },
     categories: ['A'],
     challengesPerCategory: [2],
-    playerRankings: { p1: { A: 1 }, p2: { A: 1 } },
-    rankingsComplete: true,
-    contest: null
+    playerSkillsets: { p1: { A: 1 }, p2: { A: 1 } },
+    skillsetsComplete: true,
+    challenge: null
   };
 }
 
@@ -49,7 +49,7 @@ test('restoreGame rebuilds maps, registry, and keeps new player IDs clear', () =
   restoreGame({ game: sampleGame('G1') });
 
   assert.ok(gameSessions.has('G1'));
-  assert.equal(gameSessions.get('G1').contest, null);
+  assert.equal(gameSessions.get('G1').challenge, null);
 
   // Registry rebuilt from playerNames: rejoin-by-name reconnects, not duplicates
   const rejoined = getOrCreatePlayerID({ id: 'sock-a' }, 'alice', 'G1');
@@ -62,17 +62,17 @@ test('restoreGame rebuilds maps, registry, and keeps new player IDs clear', () =
 
 // ---- full round trip through (emulated) Postgres ----------------------------
 
-test('a saved game and its live contest survive a restart', async () => {
+test('a saved game and its live challenge survive a restart', async () => {
   const db = newDb();
   const { Pool } = db.adapters.createPg();
 
   await persistence.init({ pool: new Pool() });
 
-  // A live game with a contest open and one bet
+  // A live game with a challenge open and one bet
   gameSessions.set('G2', {
     ...sampleGame('G2'),
-    contest: {
-      id: 1, number: null, category: 'A', challenge: '',
+    challenge: {
+      id: 1, number: null, category: 'A', name: '',
       options: ['Bob', 'Alice'], contestants: ['p1', 'p2'], odds: [1, 2],
       bets: { p1: { choice: 0, points: 25 } }, betsLockAt: null, result: null
     }
@@ -90,7 +90,7 @@ test('a saved game and its live contest survive a restart', async () => {
   const restored = gameSessions.get('G2');
   assert.ok(restored, 'game restored on boot');
   assert.equal(restored.playerPoints.p2, 120);
-  assert.deepEqual(restored.contest.bets.p1, { choice: 0, points: 25 });
+  assert.deepEqual(restored.challenge.bets.p1, { choice: 0, points: 25 });
   assert.equal(playerRegistry.get('p1').playerName, 'Bob');
 
   // Saving again updates in place (upsert, not duplicate)

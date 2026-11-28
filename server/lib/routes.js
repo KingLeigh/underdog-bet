@@ -11,7 +11,7 @@ function registerRoutes(app, io) {
       status: game.status,
       playerCount: game.players.length,
       hostName: game.playerNames[game.host] || 'Unknown',
-      wagerActive: !!(game.contest && !game.contest.result),
+      challengeLive: !!(game.challenge && !game.challenge.result),
       createdAt: game.createdAt,
       playerPoints: game.playerPoints
     }));
@@ -21,20 +21,20 @@ function registerRoutes(app, io) {
   // Save a matchmaker schedule into a waiting game. The Matchmaker tab is
   // fetch-based (no socket), so this is its write path; the lobby hears
   // about it through the gameStateUpdate broadcast.
-  app.post('/api/games/:id/matchups', (req, res) => {
+  app.post('/api/games/:id/schedule', (req, res) => {
     const game = gameSessions.get(req.params.id);
     if (!game) {
       return res.status(404).json({ error: 'Game not found' });
     }
-    const before = game.matchups;
-    processGameAction(io, game, 'saveMatchups', { matchups: req.body && req.body.matchups }, game.host);
-    if (game.matchups === before) {
+    const before = game.schedule;
+    processGameAction(io, game, 'saveSchedule', { schedule: req.body && req.body.schedule }, game.host);
+    if (game.schedule === before) {
       return res.status(400).json({ error: 'Schedule rejected: the game must be in the lobby, and every Challenge must pair two ready Players in a game Category' });
     }
     if (io) io.to(game.id).emit('gameStateUpdate', game);
     persistence.saveGame(game.id);
-    persistence.logEvent(game.id, 'saveMatchups', { count: game.matchups.length });
-    res.json({ ok: true, count: game.matchups.length });
+    persistence.logEvent(game.id, 'saveSchedule', { count: game.schedule.length });
+    res.json({ ok: true, count: game.schedule.length });
   });
 
   // Delete a game entirely (game manager). Connected players are told and

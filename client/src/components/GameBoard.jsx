@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useGame } from '../contexts/GameContext'
-import RulesPanel from './RulesPanel'
+import SettingsPanel from './SettingsPanel'
 import GameLobby from './GameLobby'
-import Avatar from './Avatar'
-import { rankPlayers, positionsBefore, roundChange, statsFor } from '../lib/standings'
+import Character from './Character'
+import { orderStandings, positionsBefore, roundChange, statsFor } from '../lib/standings'
 import './GameBoard.css'
 
 // spectator: the presentation (TV) screen at /tv/:gameId — the same stage
@@ -21,35 +21,35 @@ function GameBoard({ spectator = false }) {
     players,
     playerPoints,
     playerNames,
-    playerWagerCount,
+    challengesPlayed,
     playerId,
     isHost,
-    makeChoice,
-    resolveWager,
-    cancelWager,
+    placeBet,
+    confirmWinner,
+    cancelChallenge,
     lockBets,
     dismissResult,
-    nextMatchup,
+    startChallenge,
     finishGame,
-    skipMatchup,
+    abandonChallenge,
     error,
     socket,
     categories,
     challengesPerCategory,
-    playerRankings
+    playerSkillsets
   } = useGame()
 
-  // The current contest, straight from game state: none between contests;
+  // The current challenge, straight from game state: none between challenges;
   // live (taking bets, then awaiting a winner) until it has a result; then
   // the Result screen until the host moves on
-  const contest = gameState?.contest || null
-  const result = contest?.result || null
-  const live = !!contest && !result
-  const bets = contest?.bets || {}
-  const contestants = contest?.contestants || []
-  const options = contest?.options || []
-  const odds = contest?.odds || [1, 1]
-  const betsLockAt = live ? contest.betsLockAt : null
+  const challenge = gameState?.challenge || null
+  const result = challenge?.result || null
+  const live = !!challenge && !result
+  const bets = challenge?.bets || {}
+  const contestants = challenge?.contestants || []
+  const options = challenge?.options || []
+  const odds = challenge?.odds || [1, 1]
+  const betsLockAt = live ? challenge.betsLockAt : null
 
   // Tick while a bet-lock countdown is running so the remaining seconds
   // (and the flip to "locked") render without any server round trip
@@ -67,18 +67,18 @@ function GameBoard({ spectator = false }) {
     ? Math.max(0, Math.ceil((betsLockAt - lockNow) / 1000))
     : null
 
-  // Reset local selection state whenever the contest changes or resolves
-  const contestKey = contest ? `${contest.id}|${result ? 'done' : 'live'}` : ''
+  // Reset local selection state whenever the challenge changes or resolves
+  const challengeKey = challenge ? `${challenge.id}|${result ? 'done' : 'live'}` : ''
   useEffect(() => {
     setSelectedOption(null)
     setHasResolutionSelected(false)
     setCancelConfirmationActive(false)
-  }, [contestKey])
+  }, [challengeKey])
 
   // Handle cancel button clicks (two taps to confirm)
   const handleCancelClick = () => {
     if (cancelConfirmationActive) {
-      cancelWager()
+      cancelChallenge()
       setCancelConfirmationActive(false)
     } else {
       setCancelConfirmationActive(true)
@@ -116,23 +116,23 @@ function GameBoard({ spectator = false }) {
     }
   }, [socket])
 
-  // The schedule's order never changes; per-matchup played/skipped flags
-  // track progress, and the host browses unresolved matchups with ‹ ›,
+  // The schedule's order never changes; per-challenge played/skipped flags
+  // track progress, and the host browses unresolved challenges with ‹ ›,
   // starting whichever one is in view. (Derived before the loading return
   // below so the hooks always run — hooks must be unconditional.)
-  const schedule = Array.isArray(gameState?.matchups) ? gameState.matchups : []
-  const openMatchups = schedule.filter(m => !m.played && !m.skipped)
+  const schedule = Array.isArray(gameState?.schedule) ? gameState.schedule : []
+  const openChallenges = schedule.filter(m => !m.played && !m.skipped)
   const [viewPos, setViewPos] = useState(0)
-  const safePos = Math.min(viewPos, Math.max(0, openMatchups.length - 1))
-  const viewed = openMatchups[safePos] || null
+  const safePos = Math.min(viewPos, Math.max(0, openChallenges.length - 1))
+  const viewed = openChallenges[safePos] || null
 
-  // Whenever the set of unresolved matchups changes (a resolution or a
+  // Whenever the set of unresolved challenges changes (a resolution or a
   // skip), return to the earliest unresolved one
   useEffect(() => {
     setViewPos(0)
-  }, [openMatchups.length])
+  }, [openChallenges.length])
 
-  // Host sets the underdog's odds before the contest goes live; the rank
+  // Host sets the underdog's odds before the challenge goes live; the skill
   // gap provides the starting suggestion (favorite stays 1x)
   const defaultDogOdds = viewed
     ? Math.min(4, 1 + 0.5 * Math.max(1, viewed.gap || 1))
@@ -151,10 +151,10 @@ function GameBoard({ spectator = false }) {
     return () => clearTimeout(t)
   }, [skipConfirm])
 
-  // Bounty preview, shown to contestants while a contest is live: the
-  // server keeps contest.bounty current as bets arrive
-  const bountyPreview = live && contestants.includes(playerId) && contest.bounty > 0
-    ? contest.bounty
+  // Bounty preview, shown to contestants while a challenge is live: the
+  // server keeps challenge.bounty current as bets arrive
+  const bountyPreview = live && contestants.includes(playerId) && challenge.bounty > 0
+    ? challenge.bounty
     : null
 
   // Before the start, this same URL shows the lobby (the TV watches it
@@ -174,8 +174,8 @@ function GameBoard({ spectator = false }) {
   }
 
   // Every game runs from its saved schedule
-  const contestLabel = `Challenge ${live && contest.number
-    ? contest.number
+  const challengeLabel = `Challenge ${live && challenge.number
+    ? challenge.number
     : viewed
       ? viewed.number
       : schedule.length} of ${schedule.length}`
@@ -186,7 +186,7 @@ function GameBoard({ spectator = false }) {
   const amPlayer = players.includes(playerId)
 
   // Leaderboard order, ties broken the same way everywhere (lib/standings)
-  const standings = rankPlayers(
+  const standings = orderStandings(
     players.map(pid => ({
       id: pid,
       name: playerNames[pid] || 'Unknown Player',
@@ -210,7 +210,7 @@ function GameBoard({ spectator = false }) {
 
             {champions.length > 0 && (
               <div className="champ-banner">
-                <span className="champ-avatar">{champions.map((p, i) => <React.Fragment key={p.id}>{i > 0 && ' '}<Avatar pid={p.id} /></React.Fragment>)}</span>
+                <span className="champ-character">{champions.map((p, i) => <React.Fragment key={p.id}>{i > 0 && ' '}<Character pid={p.id} /></React.Fragment>)}</span>
                 <div className="champ-label">
                   {champions.length > 1 ? "Tonight's Champions" : "Tonight's Champion"}
                 </div>
@@ -223,7 +223,7 @@ function GameBoard({ spectator = false }) {
               <div className="podium">
                 {podium.map(p => (
                   <div key={p.id} className={`podium-step ${p.position === 2 ? 'second' : 'third'}`}>
-                    <span className="podium-avatar"><Avatar pid={p.id} /></span>
+                    <span className="podium-character"><Character pid={p.id} /></span>
                     <div className="podium-name">{p.name}</div>
                     <div className="podium-block">
                       <span className="podium-medal">{p.position === 2 ? '🥈' : '🥉'}</span>
@@ -238,35 +238,35 @@ function GameBoard({ spectator = false }) {
           </div>
         )}
 
-        {/* ---- Between contests: the host advances the show ---- */}
-        {!finished && !contest && (
-          <div className="contest-area">
-            <div className="round-strip">{contestLabel}</div>
+        {/* ---- Between challenges: the host advances the show ---- */}
+        {!finished && !challenge && (
+          <div className="challenge-area">
+            <div className="round-strip">{challengeLabel}</div>
             {isHost ? (
               viewed ? (
                 <>
-                  <div className="matchup-nav">
+                  <div className="challenge-nav">
                     <button
                       className="nav-arrow"
                       onClick={() => setViewPos(p => Math.max(0, p - 1))}
                       disabled={safePos === 0}
                       aria-label="Previous Challenge"
                     >‹</button>
-                    <div className="matchup-nav-body">
-                      <div className="category-title">{viewed.challenge || viewed.category}</div>
-                      {viewed.challenge ? <div className="category-sub">{viewed.category}</div> : null}
+                    <div className="challenge-nav-body">
+                      <div className="category-title">{viewed.name || viewed.category}</div>
+                      {viewed.name ? <div className="category-sub">{viewed.category}</div> : null}
                       <p className="next-teaser">
                         <b>{playerNames[viewed.highId] || '?'}</b>
-                        <span className="teaser-rank">Skill #{viewed.highRank}</span>
+                        <span className="teaser-skill">Skill #{viewed.highSkill}</span>
                         {' vs '}
                         <b>{playerNames[viewed.lowId] || '?'}</b>
-                        <span className="teaser-rank">Skill #{viewed.lowRank}</span>
+                        <span className="teaser-skill">Skill #{viewed.lowSkill}</span>
                       </p>
                     </div>
                     <button
                       className="nav-arrow"
-                      onClick={() => setViewPos(p => Math.min(openMatchups.length - 1, p + 1))}
-                      disabled={safePos >= openMatchups.length - 1}
+                      onClick={() => setViewPos(p => Math.min(openChallenges.length - 1, p + 1))}
+                      disabled={safePos >= openChallenges.length - 1}
                       aria-label="Next Challenge"
                     >›</button>
                   </div>
@@ -291,13 +291,13 @@ function GameBoard({ spectator = false }) {
                       Skill gap suggests {defaultDogOdds}× · {playerNames[viewed.highId] || 'Favorite'} pays 1×
                     </span>
                   </div>
-                  <button className="mega-btn" onClick={() => nextMatchup(viewed.number, nextDogOdds)}>
+                  <button className="mega-btn" onClick={() => startChallenge(viewed.number, nextDogOdds)}>
                     START THE CHALLENGE ★
                   </button>
-                  <div className="pre-contest-tools">
+                  <div className="pre-challenge-tools">
                     <button
                       onClick={() => {
-                        if (skipConfirm) { setSkipConfirm(false); skipMatchup(viewed.number) }
+                        if (skipConfirm) { setSkipConfirm(false); abandonChallenge(viewed.number) }
                         else setSkipConfirm(true)
                       }}
                       className={`cancel-btn ${skipConfirm ? 'danger' : ''}`}
@@ -324,12 +324,12 @@ function GameBoard({ spectator = false }) {
           </div>
         )}
 
-        {/* ---- Live contest: the duel ---- */}
+        {/* ---- Live challenge: the duel ---- */}
         {!finished && live && (() => {
           const odds0 = odds[0] || 1
           const odds1 = odds[1] || 1
-          const category = contest.category
-          const challenge = contest.challenge
+          const category = challenge.category
+          const challengeName = challenge.name
 
           // Lower odds on the left
           const sorted = [
@@ -337,16 +337,16 @@ function GameBoard({ spectator = false }) {
             { name: options[1], odds: odds1, idx: 1 }
           ].sort((a, b) => a.odds - b.odds)
 
-          const isPlayerInContest = contestants.includes(playerId)
-          const canBetOn = (idx) => !isPlayerInContest || contestants[idx] === playerId
+          const isPlayerInChallenge = contestants.includes(playerId)
+          const canBetOn = (idx) => !isPlayerInChallenge || contestants[idx] === playerId
 
           const tagFor = (f, other) =>
             f.odds === other.odds ? 'Even' : (f.odds < other.odds ? 'Favorite' : 'Underdog')
 
-          const rankFor = (idx) => {
-            if (!category || !playerRankings) return null
+          const skillFor = (idx) => {
+            if (!category || !playerSkillsets) return null
             const pid = contestants[idx]
-            return (pid && playerRankings[pid]?.[category]) || null
+            return (pid && playerSkillsets[pid]?.[category]) || null
           }
 
           const fighter = (f, other, side) => (
@@ -359,21 +359,21 @@ function GameBoard({ spectator = false }) {
               ].join(' ')}
               onClick={() => { if (amPlayer && !myBet && canBetOn(f.idx)) setSelectedOption(f.idx) }}
             >
-              <span className="avatar"><Avatar pid={contestants[f.idx] || f.name} /></span>
+              <span className="character"><Character pid={contestants[f.idx] || f.name} /></span>
               <span className="fighter-name">{f.name}</span>
               <span className={`fighter-tag ${f.odds === other.odds ? 'even' : (f.odds < other.odds ? 'favorite' : 'underdog')}`}>
                 {tagFor(f, other)}
               </span>
               <span className="fighter-odds">{f.odds}× <span className="odds-word">payout</span></span>
-              {rankFor(f.idx) ? <span className="fighter-rank">Skill #{rankFor(f.idx)}</span> : null}
+              {skillFor(f.idx) ? <span className="fighter-skill">Skill #{skillFor(f.idx)}</span> : null}
             </button>
           )
 
           return (
-            <div className="contest-area">
-              <div className="round-strip">{contestLabel}</div>
-              <div className="category-title">{challenge || category || 'Who Wins?'}</div>
-              {challenge && category ? (
+            <div className="challenge-area">
+              <div className="round-strip">{challengeLabel}</div>
+              <div className="category-title">{challengeName || category || 'Who Wins?'}</div>
+              {challengeName && category ? (
                 <div className="category-sub">{category}</div>
               ) : null}
 
@@ -388,7 +388,7 @@ function GameBoard({ spectator = false }) {
                   return (
                     <span key={p.id} className={`bet-chip ${c ? 'placed' : 'waiting'}`}>
                       {p.position === 1 ? <span className="bet-chip-crown">🏆</span> : null}
-                      <span className="bet-chip-avatar"><Avatar pid={p.id} /></span>
+                      <span className="bet-chip-character"><Character pid={p.id} /></span>
                       <span className="bet-chip-name">{p.name}</span>
                       <span className="bet-chip-points">{p.points}</span>
                       {c ? <span className="bet-chip-amount">▸ {secret ? '??' : (c.points || 0)}</span> : null}
@@ -419,10 +419,10 @@ function GameBoard({ spectator = false }) {
                 <ChipBetForm
                   selectedName={selectedOption !== null ? options[selectedOption] : null}
                   currentPoints={playerPoints[playerId] !== undefined ? playerPoints[playerId] : 0}
-                  minBalance={gameState?.minBalance || 0}
-                  maxBetSize={gameState?.maxBetSize}
+                  safetyNet={gameState?.safetyNet || 0}
+                  maxBet={gameState?.maxBet}
                   onSubmit={(points) => {
-                    makeChoice(selectedOption, points)
+                    placeBet(selectedOption, points)
                     setSelectedOption(null)
                   }}
                 />
@@ -446,7 +446,7 @@ function GameBoard({ spectator = false }) {
                 <div className="lock-status locked">🔒 Bets are locked</div>
               )}
 
-              {/* Host: lock betting first, then judge the contest */}
+              {/* Host: lock betting first, then judge the challenge */}
               {isHost && !betsLockAt && (
                 <div className="host-lock">
                   <button className="mega-btn lock-btn" onClick={lockBets}>
@@ -458,8 +458,8 @@ function GameBoard({ spectator = false }) {
               {isHost && betsLocked && (
                 <div className="host-resolve">
                   <div className="resolve-title">Who won?</div>
-                  <WagerResolutionForm
-                    onSubmit={resolveWager}
+                  <WinnerForm
+                    onSubmit={confirmWinner}
                     options={options}
                     onSelectionChange={setHasResolutionSelected}
                   />
@@ -481,7 +481,7 @@ function GameBoard({ spectator = false }) {
 
         {/* ---- Resolved: results, until the host moves on ---- */}
         {!finished && result && (
-          <div className="contest-area">
+          <div className="challenge-area">
             <div className="round-strip">Result</div>
             <div className="category-title winner-title">
               {playerNames[result.winnerPlayerId] || 'Winner'} WINS!
@@ -503,12 +503,12 @@ function GameBoard({ spectator = false }) {
               )
             })()}
 
-            {/* What this contest did for you (players only, not the TV or
+            {/* What this challenge did for you (players only, not the TV or
                 an emcee host) */}
             {amPlayer && (() => {
               const mine = result.results.find(r => r.playerId === playerId)
               // The bounty already shows under the winner title; it gets its
-              // own line only for a contest winner who didn't bet
+              // own line only for a challenge winner who didn't bet
               const bounty = playerId === result.winnerPlayerId && result.bountyAmount > 0
                 ? result.bountyAmount
                 : 0
@@ -526,15 +526,15 @@ function GameBoard({ spectator = false }) {
 
             <StandingsTable standings={standings} stats={gameState?.stats} roundResults={result} />
 
-            {/* Next scheduled matchup goes via the pre-contest odds screen;
+            {/* Next scheduled challenge goes via the pre-challenge odds screen;
                 an exhausted schedule ends the night with the Winner screen */}
             {isHost && (
-              openMatchups.length > 0 ? (
-                <button onClick={dismissResult} className="btn btn-primary next-contest-btn">
+              openChallenges.length > 0 ? (
+                <button onClick={dismissResult} className="btn btn-primary next-challenge-btn">
                   NEXT CHALLENGE ★
                 </button>
               ) : (
-                <button onClick={finishGame} className="btn btn-primary next-contest-btn">
+                <button onClick={finishGame} className="btn btn-primary next-challenge-btn">
                   FINISH GAME ★
                 </button>
               )
@@ -555,23 +555,23 @@ function GameBoard({ spectator = false }) {
         {/* ---- Collapsed game info ---- */}
         <details className="game-details">
           <summary>Game info & Skillsets</summary>
-          <RulesPanel
+          <SettingsPanel
             gameState={gameState}
-            playerWagerCount={playerWagerCount}
+            challengesPlayed={challengesPlayed}
             categories={categories}
           />
           {categories && categories.length > 0 && (
-            <div className="rankings-grid">
+            <div className="skillsets-grid">
               {players.map(pid => (
-                <div key={pid} className="player-ranking-card">
-                  <h4><Avatar pid={pid} /> {playerNames[pid] || 'Unknown Player'}</h4>
-                  <div className="ranking-items">
+                <div key={pid} className="player-skillset-card">
+                  <h4><Character pid={pid} /> {playerNames[pid] || 'Unknown Player'}</h4>
+                  <div className="skillset-items">
                     {categories
-                      .map(category => ({ category, rank: playerRankings[pid]?.[category] || 999 }))
-                      .sort((a, b) => a.rank - b.rank)
-                      .map(({ category, rank }) => (
-                        <div key={category} className="ranking-item">
-                          <span className="rank-value">#{rank === 999 ? '–' : rank}</span>
+                      .map(category => ({ category, skill: playerSkillsets[pid]?.[category] || 999 }))
+                      .sort((a, b) => a.skill - b.skill)
+                      .map(({ category, skill }) => (
+                        <div key={category} className="skillset-item">
+                          <span className="skill-value">#{skill === 999 ? '–' : skill}</span>
                           <span className="category-name"> {category}</span>
                         </div>
                       ))}
@@ -585,7 +585,7 @@ function GameBoard({ spectator = false }) {
         {isHost && (
           <div className="host-links">
             <a
-              className="show-matchups-link"
+              className="show-schedule-link"
               href={`/matchmaker?game=${gameId}`}
               target="_blank"
               rel="noopener noreferrer"
@@ -593,7 +593,7 @@ function GameBoard({ spectator = false }) {
               🎲 Saved Schedule
             </a>
             <a
-              className="show-matchups-link"
+              className="show-schedule-link"
               href={`/tv/${gameId}`}
               target="_blank"
               rel="noopener noreferrer"
@@ -614,7 +614,7 @@ function GameBoard({ spectator = false }) {
   )
 }
 
-// The one leaderboard: contest W-L, bet W-L, total wagered, score —
+// The one leaderboard: challenge W-L, bet W-L, total bet, score —
 // and, when roundResults is given (the Results screen), a Round ± column
 // leading the numbers. Same table, same visual language, everywhere.
 // A column header with a one-letter form for phone widths
@@ -627,7 +627,7 @@ function ColLabel({ full, short }) {
   )
 }
 
-// Leaderboard, in rankPlayers order with its positions (shared only when
+// Leaderboard, in orderStandings order with its positions (shared only when
 // every tiebreak is level). With roundResults (the Result screen) it also
 // shows this round's point change and how many places each player moved
 // because of it: the earlier positions are reconstructed from the result
@@ -666,16 +666,16 @@ function StandingsTable({ standings, stats, roundResults }) {
             <tr key={p.id} className={p.isMe ? 'me' : ''}>
               <td className="sum-name">
                 <span className="sum-place">
-                  <span className="sum-rank">{pos === 1 ? '🏆' : `#${pos}`}</span>
+                  <span className="sum-position">{pos === 1 ? '🏆' : `#${pos}`}</span>
                   {moved !== 0 && (
                     <span className={`sum-move ${moved > 0 ? 'up' : 'down'}`}>
                       {moved > 0 ? '▲' : '▼'}{Math.abs(moved)}
                     </span>
                   )}
                 </span>
-                {' '}<Avatar pid={p.id} /> {p.name}
+                {' '}<Character pid={p.id} /> {p.name}
               </td>
-              <td>{s.contestWins}–{s.contestLosses}</td>
+              <td>{s.challengeWins}–{s.challengeLosses}</td>
               <td>{s.betWins}–{s.betLosses}</td>
               <td>{s.totalBet}</td>
               {roundCell}
@@ -689,23 +689,23 @@ function StandingsTable({ standings, stats, roundResults }) {
 }
 
 // Additive chip betting: chips stack (5 then 10 = 15), clamped at the max
-function ChipBetForm({ selectedName, currentPoints, minBalance, maxBetSize, onSubmit }) {
+function ChipBetForm({ selectedName, currentPoints, safetyNet, maxBet, onSubmit }) {
   const [bet, setBet] = useState(0)
 
   // Players can never bet more than their balance (optionally clamped by the
   // game's maximum bet size)
-  let maxWager = currentPoints
-  if (maxBetSize !== null && maxBetSize !== undefined) {
-    maxWager = Math.min(maxWager, maxBetSize)
+  let betLimit = currentPoints
+  if (maxBet !== null && maxBet !== undefined) {
+    betLimit = Math.min(betLimit, maxBet)
   }
 
-  const addChip = (value) => setBet(b => Math.min(maxWager, b + value))
+  const addChip = (value) => setBet(b => Math.min(betLimit, b + value))
 
-  const canPlace = selectedName !== null && bet > 0 && bet <= maxWager
+  const canPlace = selectedName !== null && bet > 0 && bet <= betLimit
 
-  // Losses are clamped at the minimum balance floor, so only the part of the
+  // Losses are clamped at the Safety Net, so only the part of the
   // bet above the floor is actually at risk
-  const atRisk = bet > 0 ? Math.min(bet, Math.max(0, currentPoints - minBalance)) : null
+  const atRisk = bet > 0 ? Math.min(bet, Math.max(0, currentPoints - safetyNet)) : null
 
   const ctaLabel = selectedName === null
     ? 'PICK A SIDE'
@@ -720,13 +720,13 @@ function ChipBetForm({ selectedName, currentPoints, minBalance, maxBetSize, onSu
           <button
             key={v}
             className="chip"
-            disabled={bet >= maxWager}
+            disabled={bet >= betLimit}
             onClick={() => addChip(v)}
           >
             +{v}
           </button>
         ))}
-        <button className="chip all" disabled={maxWager === 0} onClick={() => setBet(maxWager)}>ALL</button>
+        <button className="chip all" disabled={betLimit === 0} onClick={() => setBet(betLimit)}>ALL</button>
         <button className="chip clear" disabled={bet === 0} onClick={() => setBet(0)}>✕</button>
       </div>
 
@@ -743,7 +743,7 @@ function ChipBetForm({ selectedName, currentPoints, minBalance, maxBetSize, onSu
           {atRisk === 0
             ? 'Risk-free: you\'re at the Safety Net, so a loss costs nothing'
             : atRisk < bet
-              ? `At risk: ${atRisk} of ${bet} (losses stop at the Safety Net of ${minBalance})`
+              ? `At risk: ${atRisk} of ${bet} (losses stop at the Safety Net of ${safetyNet})`
               : `At risk: ${bet} of your ${currentPoints} Points`}
         </div>
       )}
@@ -751,8 +751,8 @@ function ChipBetForm({ selectedName, currentPoints, minBalance, maxBetSize, onSu
   )
 }
 
-// Wager Resolution Form Component (host picks the winner)
-function WagerResolutionForm({ onSubmit, options, onSelectionChange }) {
+// Winner form (host picks the winner)
+function WinnerForm({ onSubmit, options, onSelectionChange }) {
   const [correctChoice, setCorrectChoice] = useState('')
 
   const handleSubmit = (e) => {

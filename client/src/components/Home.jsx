@@ -1,14 +1,14 @@
 import React, { useState, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useGame } from '../contexts/GameContext'
-import AvatarPicker, { takenBy, freeAvatar } from './AvatarPicker'
+import CharacterPicker, { takenBy, freeCharacter } from './CharacterPicker'
 import './Home.css'
 
 function Home() {
   const [gameId, setGameId] = useState('')
   const [playerName, setPlayerName] = useState('')
   const [codeError, setCodeError] = useState('')
-  const [avatar, setAvatar] = useState(null)
+  const [character, setCharacter] = useState(null)
   const [taken, setTaken] = useState(new Map())
 
   const navigate = useNavigate()
@@ -18,7 +18,7 @@ function Home() {
   const handleJoinGame = (e) => {
     e.preventDefault()
     if (gameId.trim() && playerName.trim()) {
-      joinGame(gameId.trim().toUpperCase(), playerName.trim(), avatar)
+      joinGame(gameId.trim().toUpperCase(), playerName.trim(), character)
     }
   }
 
@@ -65,7 +65,7 @@ function Home() {
 
   const hasGameParam = searchParams.get('game')
 
-  // The invite card: see which avatars this game's players already hold,
+  // The invite card: see which characters this game's players already hold,
   // and start on a random free one
   useEffect(() => {
     if (!hasGameParam) return
@@ -76,7 +76,7 @@ function Home() {
         if (cancelled) return
         const t = takenBy(game)
         setTaken(t)
-        setAvatar(prev => (prev && !t.has(prev) ? prev : freeAvatar(t)))
+        setCharacter(prev => (prev && !t.has(prev) ? prev : freeCharacter(t)))
       })
       .catch(() => {})
     return () => { cancelled = true }
@@ -104,7 +104,7 @@ function Home() {
               required
               autoFocus
             />
-            <AvatarPicker value={avatar} onChange={setAvatar} taken={taken} />
+            <CharacterPicker value={character} onChange={setCharacter} taken={taken} />
             <button type="submit" className="mega-btn">JOIN THE GAME ★</button>
           </form>
         </div>

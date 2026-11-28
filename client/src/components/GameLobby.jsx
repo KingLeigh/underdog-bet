@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useGame } from '../contexts/GameContext'
-import RulesPanel from './RulesPanel'
-import Avatar from './Avatar'
-import AvatarPicker, { takenBy } from './AvatarPicker'
+import SettingsPanel from './SettingsPanel'
+import Character from './Character'
+import CharacterPicker, { takenBy } from './CharacterPicker'
 import './GameLobby.css'
 
 // spectator: rendered inside the TV screen (GameBoard spectator) while the
@@ -19,26 +19,26 @@ function GameLobby({ spectator = false }) {
     sendGameAction,
     error,
     categories,
-    playerRankings,
-    submitRankings,
+    playerSkillsets,
+    saveSkillset,
     removePlayer
   } = useGame()
 
-  // Category ranking state
-  const [rankedCategories, setRankedCategories] = useState([])
-  const [nextRank, setNextRank] = useState(1)
+  // Skillset state
+  const [orderedCategories, setOrderedCategories] = useState([])
+  const [nextSkill, setNextSkill] = useState(1)
   const [copied, setCopied] = useState(false)
-  const [pickingAvatar, setPickingAvatar] = useState(false)
+  const [pickingCharacter, setPickingCharacter] = useState(false)
 
   // Initialize categories with random order
   useEffect(() => {
     const shuffledCategories = [...(categories || [])].sort(() => Math.random() - 0.5)
-    setRankedCategories(shuffledCategories.map((category) => ({
+    setOrderedCategories(shuffledCategories.map((category) => ({
       id: category,
       name: category,
-      rank: null
+      skill: null
     })))
-    setNextRank(1)
+    setNextSkill(1)
   }, [categories])
 
   const startGame = () => {
@@ -47,38 +47,38 @@ function GameLobby({ spectator = false }) {
     }
   }
 
-  // Category ranking: click to assign the next rank; click the latest to undo
+  // Skillset: click to assign the next skill; click the latest to undo
   const handleCategoryClick = (categoryId) => {
-    setRankedCategories(prevCategories => {
+    setOrderedCategories(prevCategories => {
       return prevCategories.map(category => {
         if (category.id === categoryId) {
-          if (category.rank === null) {
-            return { ...category, rank: nextRank }
-          } else if (category.rank === nextRank - 1) {
-            return { ...category, rank: null }
+          if (category.skill === null) {
+            return { ...category, skill: nextSkill }
+          } else if (category.skill === nextSkill - 1) {
+            return { ...category, skill: null }
           }
         }
         return category
       })
     })
 
-    const clickedCategory = rankedCategories.find(cat => cat.id === categoryId)
-    if (clickedCategory && clickedCategory.rank === null) {
-      setNextRank(prevRank => prevRank + 1)
-    } else if (clickedCategory && clickedCategory.rank === nextRank - 1) {
-      setNextRank(prevRank => prevRank - 1)
+    const clickedCategory = orderedCategories.find(cat => cat.id === categoryId)
+    if (clickedCategory && clickedCategory.skill === null) {
+      setNextSkill(prevSkill => prevSkill + 1)
+    } else if (clickedCategory && clickedCategory.skill === nextSkill - 1) {
+      setNextSkill(prevSkill => prevSkill - 1)
     }
   }
 
-  const allCategoriesRanked = rankedCategories.every(category => category.rank !== null)
+  const allCategoriesPlaced = orderedCategories.every(category => category.skill !== null)
 
   const handleSubmit = (e) => {
     e.preventDefault()
-    const rankings = {}
-    rankedCategories.forEach(item => {
-      rankings[item.name] = item.rank
+    const skillset = {}
+    orderedCategories.forEach(item => {
+      skillset[item.name] = item.skill
     })
-    submitRankings(rankings)
+    saveSkillset(skillset)
   }
 
   const copyGameId = () => {
@@ -105,18 +105,18 @@ function GameLobby({ spectator = false }) {
   const amPlayer = players.includes(playerId)
 
   // Every game runs from a Matchmaker schedule: Start unlocks only once
-  // saved matchups cover exactly the current set of ready (ranked) players.
+  // saved challenges cover exactly the current set of ready players.
   // A roster change (player removed, or someone newly ready) makes a saved
   // schedule stale.
-  const rankedIds = players.filter(pid => playerRankings[pid]).sort()
-  const rankedCount = rankedIds.length
-  const unrankedCount = players.length - rankedCount
-  const savedFor = [...(gameState?.matchupsFor || [])].sort()
-  const hasMatchups = Array.isArray(gameState?.matchups) && gameState.matchups.length > 0
-  const matchupsFresh = hasMatchups &&
-    rankedIds.length === savedFor.length &&
-    rankedIds.every((pid, i) => pid === savedFor[i])
-  const matchupsStale = hasMatchups && !matchupsFresh
+  const readyIds = players.filter(pid => playerSkillsets[pid]).sort()
+  const readyCount = readyIds.length
+  const notReadyCount = players.length - readyCount
+  const savedFor = [...(gameState?.scheduleFor || [])].sort()
+  const hasSchedule = Array.isArray(gameState?.schedule) && gameState.schedule.length > 0
+  const scheduleFresh = hasSchedule &&
+    readyIds.length === savedFor.length &&
+    readyIds.every((pid, i) => pid === savedFor[i])
+  const scheduleStale = hasSchedule && !scheduleFresh
 
   return (
     <div className="lobby">
@@ -144,25 +144,25 @@ function GameLobby({ spectator = false }) {
           {players.map((pid) => (
             <div
               key={pid}
-              className={`player-chip ${playerRankings[pid] ? 'ready' : 'waiting'}`}
+              className={`player-chip ${playerSkillsets[pid] ? 'ready' : 'waiting'}`}
             >
               {pid === playerId && !spectator ? (
                 <button
                   type="button"
-                  className="chip-avatar mine"
+                  className="chip-character mine"
                   title="Change your character"
-                  onClick={() => setPickingAvatar(p => !p)}
+                  onClick={() => setPickingCharacter(p => !p)}
                 >
-                  <Avatar pid={pid} />
+                  <Character pid={pid} />
                 </button>
               ) : (
-                <span className="chip-avatar"><Avatar pid={pid} /></span>
+                <span className="chip-character"><Character pid={pid} /></span>
               )}
               <span className="chip-name">
                 {playerNames[pid] || 'Unknown Player'}
               </span>
               <span className="chip-state">
-                {playerRankings[pid] ? '✓ ready' : 'not ready'}
+                {playerSkillsets[pid] ? '✓ ready' : 'not ready'}
               </span>
               {isHost && pid !== gameState.host && (
                 <button
@@ -177,51 +177,51 @@ function GameLobby({ spectator = false }) {
           ))}
         </div>
 
-        {/* Your avatar: tap your own chip's avatar (or this link) to swap
-            it for any avatar nobody else holds */}
+        {/* Your character: tap your own chip's character (or this link) to swap
+            it for any character nobody else holds */}
         {amPlayer && !spectator && (
-          <button type="button" className="copy-link avatar-link" onClick={() => setPickingAvatar(p => !p)}>
-            {pickingAvatar ? 'Done' : 'Change your character'}
+          <button type="button" className="copy-link character-link" onClick={() => setPickingCharacter(p => !p)}>
+            {pickingCharacter ? 'Done' : 'Change your character'}
           </button>
         )}
-        {amPlayer && !spectator && pickingAvatar && (
-          <div className="lobby-avatar-picker">
-            <AvatarPicker
+        {amPlayer && !spectator && pickingCharacter && (
+          <div className="lobby-character-picker">
+            <CharacterPicker
               label={null}
-              value={gameState.playerAvatars?.[playerId]}
+              value={gameState.playerCharacters?.[playerId]}
               taken={takenBy(gameState, playerId)}
               onChange={(id) => {
-                sendGameAction('setAvatar', { avatar: id })
-                setPickingAvatar(false)
+                sendGameAction('setCharacter', { character: id })
+                setPickingCharacter(false)
               }}
             />
           </div>
         )}
 
-        {/* Category ranking (players only — an emcee host doesn't rank) */}
-        {amPlayer && !playerRankings[playerId] && (
-          <div className="ranking-stage">
-            <div className="ranking-title">Your Skillset</div>
-            <p className="ranking-hint">
+        {/* Skillset (players only — an emcee host has no Skillset) */}
+        {amPlayer && !playerSkillsets[playerId] && (
+          <div className="skillset-stage">
+            <div className="skillset-title">Your Skillset</div>
+            <p className="skillset-hint">
               Rank your own ability in these Categories, from strongest (1) to weakest.
             </p>
 
             <form onSubmit={handleSubmit}>
-              <div className="rank-cards">
-                {rankedCategories.map((item) => {
-                  const isClickable = item.rank === null || item.rank === nextRank - 1
-                  const isLatest = item.rank === nextRank - 1
+              <div className="skill-cards">
+                {orderedCategories.map((item) => {
+                  const isClickable = item.skill === null || item.skill === nextSkill - 1
+                  const isLatest = item.skill === nextSkill - 1
 
                   return (
                     <button
                       type="button"
                       key={item.id}
-                      className={`rank-card ${item.rank ? 'ranked' : ''} ${isLatest ? 'latest' : ''}`}
+                      className={`skill-card ${item.skill ? 'placed' : ''} ${isLatest ? 'latest' : ''}`}
                       disabled={!isClickable}
                       onClick={() => isClickable && handleCategoryClick(item.id)}
                     >
-                      <span className="rank-num">{item.rank ? `#${item.rank}` : '·'}</span>
-                      <span className="rank-name">{item.name}</span>
+                      <span className="skill-num">{item.skill ? `#${item.skill}` : '·'}</span>
+                      <span className="skill-name">{item.name}</span>
                     </button>
                   )
                 })}
@@ -229,8 +229,8 @@ function GameLobby({ spectator = false }) {
 
               <button
                 type="submit"
-                className="mega-btn ranking-submit"
-                disabled={!allCategoriesRanked}
+                className="mega-btn skillset-submit"
+                disabled={!allCategoriesPlaced}
               >
                 SAVE MY SKILLSET ★
               </button>
@@ -238,26 +238,26 @@ function GameLobby({ spectator = false }) {
           </div>
         )}
 
-        {playerRankings[playerId] && (
-          <div className="ranked-done">
+        {playerSkillsets[playerId] && (
+          <div className="skillset-saved">
             ✓ Skillset saved:&nbsp;
             {categories
-              .map(category => ({ category, rank: playerRankings[playerId][category] }))
-              .sort((a, b) => a.rank - b.rank)
-              .map(({ category, rank }, i) => (
+              .map(category => ({ category, skill: playerSkillsets[playerId][category] }))
+              .sort((a, b) => a.skill - b.skill)
+              .map(({ category, skill }, i) => (
                 <span key={category}>
                   {i > 0 && ' · '}
-                  <b>#{rank}</b> {category}
+                  <b>#{skill}</b> {category}
                 </span>
               ))}
           </div>
         )}
 
-        <div className="ranking-progress">
-          {rankedCount} of {players.length} Players ready
+        <div className="ready-progress">
+          {readyCount} of {players.length} Players ready
         </div>
 
-        {isHost && rankedCount >= 2 && (
+        {isHost && readyCount >= 2 && (
           <a
             className="mega-btn violet matchmaker-btn"
             href={`/matchmaker?game=${gameId}`}
@@ -274,29 +274,29 @@ function GameLobby({ spectator = false }) {
             <button
               onClick={startGame}
               className="mega-btn start-btn"
-              disabled={rankedCount < 2 || !matchupsFresh}
+              disabled={readyCount < 2 || !scheduleFresh}
             >
               START THE GAME ★
             </button>
-            {rankedCount < 2 && (
+            {readyCount < 2 && (
               <p className="start-note">Waiting for at least 2 Players to save their Skillsets…</p>
             )}
-            {rankedCount >= 2 && !hasMatchups && (
+            {readyCount >= 2 && !hasSchedule && (
               <p className="start-note">Generate a schedule via the Matchmaker to begin</p>
             )}
-            {rankedCount >= 2 && matchupsStale && (
+            {readyCount >= 2 && scheduleStale && (
               <p className="start-note warn">
                 The roster changed since the last schedule was saved
               </p>
             )}
-            {matchupsFresh && (
+            {scheduleFresh && (
               <p className="start-note ready">
                 Challenge schedule is ready
               </p>
             )}
-            {rankedCount >= 2 && unrankedCount > 0 && (
+            {readyCount >= 2 && notReadyCount > 0 && (
               <p className="start-note warn">
-                Starting now will drop {unrankedCount} not ready Player{unrankedCount === 1 ? '' : 's'}
+                Starting now will drop {notReadyCount} not ready Player{notReadyCount === 1 ? '' : 's'}
               </p>
             )}
           </div>
@@ -314,9 +314,9 @@ function GameLobby({ spectator = false }) {
 
         <details className="game-details">
           <summary>Game settings</summary>
-          <RulesPanel
+          <SettingsPanel
             gameState={gameState}
-            playerWagerCount={null}
+            challengesPlayed={null}
             categories={categories}
           />
         </details>

@@ -3,10 +3,10 @@ import { assessPlayerCount, configSeed } from '../lib/matchmakerSafety'
 
 const MAX_METER_PLAYERS = 12
 
-// Live matchup-safety meter: for the current category configuration, shows a
+// Live schedule-safety meter: for the current category configuration, shows a
 // verdict pip per player count, computed by quietly running the real
-// feasibility check against randomly ranked players.
-function MatchupSafetyMeter({ cats }) {
+// feasibility check against random Skillsets.
+function ScheduleSafetyMeter({ cats }) {
   const [verdicts, setVerdicts] = useState({}) // n -> 'safe' | 'risky' | 'unsafe'
 
   const totalChallenges = cats.reduce((sum, c) => sum + c.count, 0)
@@ -79,4 +79,4 @@ function MatchupSafetyMeter({ cats }) {
   )
 }
 
-export default MatchupSafetyMeter
+export default ScheduleSafetyMeter

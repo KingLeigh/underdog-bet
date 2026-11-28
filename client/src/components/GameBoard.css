@@ -15,7 +15,7 @@
   padding: 0.5rem 0 1rem;
 }
 
-.contest-area {
+.challenge-area {
   width: 100%;
   display: flex;
   flex-direction: column;
@@ -109,7 +109,7 @@
   transform: perspective(900px) rotateY(-7deg);
 }
 
-.fighter .avatar {
+.fighter .character {
   font-size: 3.4rem;
   line-height: 1;
   filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.5));
@@ -169,7 +169,7 @@
   color: #fff;
 }
 
-.fighter .fighter-rank {
+.fighter .fighter-skill {
   font-family: 'Space Mono', monospace;
   font-size: 0.72rem;
   letter-spacing: 0.16em;
@@ -342,7 +342,7 @@
   box-shadow: 0 0 14px rgba(253, 224, 71, 0.25);
 }
 
-.bet-chip-avatar {
+.bet-chip-character {
   font-size: 1.1rem;
   line-height: 1;
 }
@@ -388,7 +388,7 @@
   box-shadow: 0 0 60px rgba(253, 224, 71, 0.25);
 }
 
-.champ-avatar {
+.champ-character {
   font-size: 4rem;
   line-height: 1;
   display: block;
@@ -434,7 +434,7 @@
   gap: 0.3rem;
 }
 
-.podium-avatar {
+.podium-character {
   font-size: 2rem;
   line-height: 1;
 }
@@ -538,7 +538,7 @@
   font-weight: 700;
 }
 
-.night-summary .sum-rank {
+.night-summary .sum-position {
   display: inline-block;
   min-width: 2rem;
   font-family: 'Space Mono', monospace;
@@ -588,7 +588,7 @@
   margin: -0.5rem 0 0.9rem;
 }
 
-/* ---- scheduled matchups ---- */
+/* ---- scheduled challenges ---- */
 .next-teaser {
   font-size: 1.2rem;
   color: rgba(255, 255, 255, 0.85);
@@ -625,7 +625,7 @@
   color: #fde047;
 }
 
-.next-teaser .teaser-rank {
+.next-teaser .teaser-skill {
   font-family: 'Space Mono', monospace;
   font-size: 0.72rem;
   letter-spacing: 0.12em;
@@ -634,7 +634,7 @@
   margin-left: 0.35rem;
 }
 
-.show-matchups-link {
+.show-schedule-link {
   margin-top: 1.4rem;
   display: inline-block;
   background: rgba(255, 255, 255, 0.1);
@@ -648,7 +648,7 @@
   transition: background 0.15s ease;
 }
 
-.show-matchups-link:hover {
+.show-schedule-link:hover {
   background: rgba(255, 255, 255, 0.18);
 }
 
@@ -659,26 +659,26 @@
   gap: 0.6rem;
 }
 
-.pre-contest-tools {
+.pre-challenge-tools {
   display: flex;
   align-items: center;
   gap: 0.9rem;
   margin-top: 0.9rem;
 }
 
-.pre-contest-tools .cancel-btn {
+.pre-challenge-tools .cancel-btn {
   margin-top: 0;
 }
 
-/* ‹ › browsing through unresolved matchups */
-.matchup-nav {
+/* ‹ › browsing through unresolved challenges */
+.challenge-nav {
   display: flex;
   align-items: center;
   gap: 0.6rem;
   width: min(560px, 100%);
 }
 
-.matchup-nav-body {
+.challenge-nav-body {
   flex: 1;
 }
 
@@ -913,7 +913,7 @@
   color: rgba(255, 255, 255, 0.55);
 }
 
-.next-contest-btn {
+.next-challenge-btn {
   margin-top: 1.6rem;
   font-family: 'Lilita One', 'Space Grotesk', sans-serif;
   font-size: 1.3rem;
@@ -1017,23 +1017,23 @@
   padding: 0.6rem 1.2rem 1.2rem;
 }
 
-.rankings-grid {
+.skillsets-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
   gap: 0.9rem;
   margin-top: 1rem;
 }
 
-.player-ranking-card h4 {
+.player-skillset-card h4 {
   margin-bottom: 0.3rem;
 }
 
-.ranking-item {
+.skillset-item {
   font-size: 0.9rem;
   color: rgba(255, 255, 255, 0.75);
 }
 
-.rank-value {
+.skill-value {
   font-family: 'Space Mono', monospace;
   font-weight: 700;
   color: #fde047;
@@ -1087,7 +1087,7 @@
     font-size: 1.4rem;
   }
 
-  .fighter .avatar {
+  .fighter .character {
     font-size: 2.4rem;
   }
 
@@ -1137,7 +1137,7 @@
     text-overflow: ellipsis;
   }
 
-  /* Places moved sit under the rank rather than beside it, leaving the
+  /* Places moved sit under the position rather than beside it, leaving the
      width for the name */
   .night-summary .sum-place {
     display: inline-flex;
@@ -1148,7 +1148,7 @@
     line-height: 1.1;
   }
 
-  .night-summary .sum-rank {
+  .night-summary .sum-position {
     min-width: 0;
   }
 
@@ -1166,7 +1166,7 @@
   }
 }
 
-.player-ranking-card h4 {
+.player-skillset-card h4 {
   text-transform: uppercase;
   font-family: 'Lilita One', 'Space Grotesk', sans-serif;
   font-weight: 400;

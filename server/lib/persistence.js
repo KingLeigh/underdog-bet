@@ -121,7 +121,7 @@ async function drainWrites(gameId, writer) {
 function writeSnapshot(gameId) {
   const game = gameSessions.get(gameId);
   if (!game || !pool) return Promise.resolve();
-  const snapshot = { game }; // the contest lives inside the game
+  const snapshot = { game }; // the challenge lives inside the game
   return pool
     .query(UPSERT_GAME, [gameId, JSON.stringify(snapshot)])
     .catch(err => console.error(`Persisting game ${gameId} failed:`, err.message));

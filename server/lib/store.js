@@ -1,7 +1,7 @@
 // In-memory game state: the synchronous source of truth, written through
 // to Postgres by persistence.js when DATABASE_URL is set. Each game object
-// carries everything about the game, its current contest included
-// (game.contest — see gameActions.js).
+// carries everything about the game, its current challenge included
+// (game.challenge — see gameActions.js).
 
 const gameSessions = new Map(); // gameId -> game state
 const playerRegistry = new Map(); // playerID -> { socketID, playerName, gameId, lastSeen }
@@ -98,7 +98,7 @@ function getPlayerID(socket) {
 }
 
 // Point management. Callers are responsible for clamping losses at the
-// game's minimum balance floor; balances never go negative through wagers.
+// game's Safety Net; balances never go negative through bets.
 function addPoints(game, playerId, points) {
   if (game.playerPoints[playerId] !== undefined) {
     game.playerPoints[playerId] += points;
@@ -128,15 +128,6 @@ function restoreGame(snapshot) {
   if (!game || !game.id) return false;
 
   gameSessions.set(game.id, game);
-
-  // Migration: older snapshots tracked schedule progress with a cursor
-  // (matchupIndex) instead of per-matchup played flags
-  if (Array.isArray(game.matchups) && typeof game.matchupIndex === 'number') {
-    game.matchups.forEach((m, i) => {
-      if (i < game.matchupIndex && !m.skipped) m.played = true;
-    });
-    delete game.matchupIndex;
-  }
 
   for (const [pid, name] of Object.entries(game.playerNames || {})) {
     ensurePlayerCounterAbove(pid);

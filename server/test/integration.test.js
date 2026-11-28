@@ -1,10 +1,10 @@
 // End-to-end integration test: spawns the real server on a test port and
-// drives a full game over Socket.IO — create, join, rankings, start, a
-// contest with odds and a bounty, resolution with exact point math,
+// drives a full game over Socket.IO — create, join, skillset, start, a
+// challenge with odds and a bounty, resolution with exact point math,
 // reconnection, cancellation, identity isolation, and error paths.
 //
 // The protocol is state, not events: every change broadcasts the whole game
-// ('gameStateUpdate'), current contest included, and every join answers
+// ('gameStateUpdate'), current challenge included, and every join answers
 // with the same state ('gameJoined'). So these tests wait for a state that
 // satisfies a predicate rather than for named events.
 //
@@ -57,8 +57,8 @@ function waitState(socket, pred, timeoutMs = 5000) {
   });
 }
 
-const isLive = (gs) => !!gs.contest && !gs.contest.result;
-const isResolved = (gs) => !!gs.contest && !!gs.contest.result;
+const isLive = (gs) => !!gs.challenge && !gs.challenge.result;
+const isResolved = (gs) => !!gs.challenge && !!gs.challenge.result;
 
 // Every game needs 2+ Categories (it runs from a Matchmaker schedule)
 const CATEGORIES = { categories: ['Trivia', 'Cardio'], challengesPerCategory: [2, 2] };
@@ -66,14 +66,14 @@ const CATEGORIES = { categories: ['Trivia', 'Cardio'], challengesPerCategory: [2
 // Each player saves a Skillset, the host saves a schedule of
 // [highId, lowId, category] Challenges, then starts the game. Resolves
 // with the first 'playing' state `watcher` sees.
-async function rankAndStart(host, gameId, players, pairs, watcher) {
-  const ranked = waitState(host, gs => players.every(([, id]) => gs.playerRankings[id]));
-  players.forEach(([socket], i) => socket.emit('gameAction', { gameId, action: 'submitRankings',
-    payload: { rankings: i % 2 ? { Trivia: 2, Cardio: 1 } : { Trivia: 1, Cardio: 2 } } }));
-  await ranked;
-  const saved = waitState(host, gs => Array.isArray(gs.matchups) && gs.matchups.length === pairs.length);
-  host.emit('gameAction', { gameId, action: 'saveMatchups', payload: { matchups: pairs.map(([highId, lowId, category]) =>
-    ({ category, highId, lowId, highRank: 1, lowRank: 2, gap: 1 })) } });
+async function saveSkillsetsAndStart(host, gameId, players, pairs, watcher) {
+  const ready = waitState(host, gs => players.every(([, id]) => gs.playerSkillsets[id]));
+  players.forEach(([socket], i) => socket.emit('gameAction', { gameId, action: 'saveSkillset',
+    payload: { skillset: i % 2 ? { Trivia: 2, Cardio: 1 } : { Trivia: 1, Cardio: 2 } } }));
+  await ready;
+  const saved = waitState(host, gs => Array.isArray(gs.schedule) && gs.schedule.length === pairs.length);
+  host.emit('gameAction', { gameId, action: 'saveSchedule', payload: { schedule: pairs.map(([highId, lowId, category]) =>
+    ({ category, highId, lowId, highSkill: 1, lowSkill: 2, gap: 1 })) } });
   await saved;
   const playing = waitState(watcher, gs => gs.status === 'playing');
   host.emit('gameAction', { gameId, action: 'startGame', payload: {} });
@@ -117,7 +117,7 @@ test('full game flow over the socket protocol', { timeout: 30000 }, async () => 
   host.emit('createGame', {
     playerName: 'Bob',
     startingPoints: 100,
-    maxBetSize: null,
+    maxBet: null,
     bounty: 'Max',
     bountyAmount: null,
     categories: ['Trivia', 'Cardio'],
@@ -127,7 +127,7 @@ test('full game flow over the socket protocol', { timeout: 30000 }, async () => 
   assert.ok(created.id, 'game has an id');
   assert.equal(created.host, created.playerID, 'creator is host');
   assert.equal(created.playerPoints[created.playerID], 100, 'host starting points');
-  assert.equal(created.contest, null, 'no contest yet');
+  assert.equal(created.challenge, null, 'no challenge yet');
   const gameId = created.id;
   const hostId = created.playerID;
 
@@ -138,16 +138,16 @@ test('full game flow over the socket protocol', { timeout: 30000 }, async () => 
   assert.equal(joined.isHost, false, 'joiner is not host');
   const aliceId = joined.playerID;
 
-  // 3. Both submit rankings
-  const rankingsDone = waitState(host, gs => gs.rankingsComplete);
-  host.emit('gameAction', { gameId, action: 'submitRankings', payload: { rankings: { Trivia: 1, Cardio: 2 } } });
-  alice.emit('gameAction', { gameId, action: 'submitRankings', payload: { rankings: { Trivia: 2, Cardio: 1 } } });
-  await rankingsDone;
+  // 3. Both submit skillset
+  const skillsetsDone = waitState(host, gs => gs.skillsetsComplete);
+  host.emit('gameAction', { gameId, action: 'saveSkillset', payload: { skillset: { Trivia: 1, Cardio: 2 } } });
+  alice.emit('gameAction', { gameId, action: 'saveSkillset', payload: { skillset: { Trivia: 2, Cardio: 1 } } });
+  await skillsetsDone;
 
   // 4. Host saves the schedule (mandatory) and starts the game
-  host.emit('gameAction', { gameId, action: 'saveMatchups', payload: { matchups: [
-    { category: 'Trivia', highId: hostId, lowId: aliceId, highRank: 1, lowRank: 2, gap: 1 },
-    { category: 'Cardio', highId: hostId, lowId: aliceId, highRank: 1, lowRank: 2, gap: 1 }
+  host.emit('gameAction', { gameId, action: 'saveSchedule', payload: { schedule: [
+    { category: 'Trivia', highId: hostId, lowId: aliceId, highSkill: 1, lowSkill: 2, gap: 1 },
+    { category: 'Cardio', highId: hostId, lowId: aliceId, highSkill: 1, lowSkill: 2, gap: 1 }
   ] } });
   const playing = waitState(alice, gs => gs.status === 'playing');
   host.emit('gameAction', { gameId, action: 'startGame', payload: {} });
@@ -155,32 +155,32 @@ test('full game flow over the socket protocol', { timeout: 30000 }, async () => 
 
   // 5. Host starts scheduled Challenge 1: Bob vs Alice at 1x / 2x
   const proposed = waitState(alice, isLive);
-  host.emit('gameAction', { gameId, action: 'nextMatchup', payload: { number: 1, dogOdds: 2 } });
-  const contest = (await proposed).contest;
-  assert.deepEqual(contest.options, ['Bob', 'Alice'], 'display names derived from IDs');
-  assert.deepEqual(contest.contestants, [hostId, aliceId], 'contest carries contestant IDs');
-  assert.deepEqual(contest.odds, [1, 2]);
+  host.emit('gameAction', { gameId, action: 'startChallenge', payload: { number: 1, dogOdds: 2 } });
+  const challenge = (await proposed).challenge;
+  assert.deepEqual(challenge.options, ['Bob', 'Alice'], 'display names derived from IDs');
+  assert.deepEqual(challenge.contestants, [hostId, aliceId], 'challenge carries contestant IDs');
+  assert.deepEqual(challenge.odds, [1, 2]);
 
   // 6. Self-bet rule: Bob (a contestant) betting on Alice is rejected
-  host.emit('gameAction', { gameId, action: 'makeChoice', payload: { choice: 1, points: 10 } });
+  host.emit('gameAction', { gameId, action: 'placeBet', payload: { choice: 1, points: 10 } });
   const afterIllegal = await waitState(alice, () => true);
-  assert.equal(afterIllegal.contest.bets[hostId], undefined, 'contestant cannot bet against themselves');
+  assert.equal(afterIllegal.challenge.bets[hostId], undefined, 'contestant cannot bet against themselves');
 
   // Both bet legally; every client sees the bets in state (the client
   // decides what to show)
-  const bothBet = waitState(alice, gs => Object.keys(gs.contest.bets).length === 2);
-  host.emit('gameAction', { gameId, action: 'makeChoice', payload: { choice: 0, points: 30 } }); // Bob on himself
-  alice.emit('gameAction', { gameId, action: 'makeChoice', payload: { choice: 1, points: 20 } }); // Alice on herself
-  assert.deepEqual((await bothBet).contest.bets[hostId], { choice: 0, points: 30 });
+  const bothBet = waitState(alice, gs => Object.keys(gs.challenge.bets).length === 2);
+  host.emit('gameAction', { gameId, action: 'placeBet', payload: { choice: 0, points: 30 } }); // Bob on himself
+  alice.emit('gameAction', { gameId, action: 'placeBet', payload: { choice: 1, points: 20 } }); // Alice on herself
+  assert.deepEqual((await bothBet).challenge.bets[hostId], { choice: 0, points: 30 });
 
   // 7. Host resolves: Alice (choice 1) wins.
   //    Alice bet 20 at 2x -> +40; Bob bet 30, wrong -> -30.
   //    Bounty Max = max(30, 20) = 30 -> Alice gets +30 more.
   const resolved = waitState(alice, isResolved);
-  host.emit('gameAction', { gameId, action: 'resolveWager', payload: { correctChoice: 1 } });
+  host.emit('gameAction', { gameId, action: 'confirmWinner', payload: { correctChoice: 1 } });
   const afterResolve = await resolved;
-  const result = afterResolve.contest.result;
-  assert.equal(result.winnerPlayerId, aliceId, 'contest winner identified by ID');
+  const result = afterResolve.challenge.result;
+  assert.equal(result.winnerPlayerId, aliceId, 'challenge winner identified by ID');
   assert.equal(result.bountyAmount, 30, 'Max bounty is the largest bet');
   assert.equal(result.results.find(r => r.playerId === aliceId).pointsChange, '+40');
   assert.equal(result.results.find(r => r.playerId === hostId).pointsChange, '-30');
@@ -191,16 +191,16 @@ test('full game flow over the socket protocol', { timeout: 30000 }, async () => 
   assert.equal(points.playerPoints[aliceId], 170);
   assert.equal(points.playerPoints[hostId], 70);
 
-  // 9. The host dismisses the result, then a second contest: alice bets,
-  //    disconnects mid-contest, rejoins → her bet is in the state she gets
-  const between = waitState(alice, gs => gs.contest === null);
+  // 9. The host dismisses the result, then a second challenge: alice bets,
+  //    disconnects mid-challenge, rejoins → her bet is in the state she gets
+  const between = waitState(alice, gs => gs.challenge === null);
   host.emit('gameAction', { gameId, action: 'dismissResult', payload: {} });
   await between;
   const proposed2 = waitState(alice, isLive);
-  host.emit('gameAction', { gameId, action: 'nextMatchup', payload: { number: 2, dogOdds: 1 } });
+  host.emit('gameAction', { gameId, action: 'startChallenge', payload: { number: 2, dogOdds: 1 } });
   await proposed2;
-  const aliceBet = waitState(host, gs => !!gs.contest.bets[aliceId]);
-  alice.emit('gameAction', { gameId, action: 'makeChoice', payload: { choice: 1, points: 10 } });
+  const aliceBet = waitState(host, gs => !!gs.challenge.bets[aliceId]);
+  alice.emit('gameAction', { gameId, action: 'placeBet', payload: { choice: 1, points: 10 } });
   await aliceBet;
   alice.disconnect();
 
@@ -210,12 +210,12 @@ test('full game flow over the socket protocol', { timeout: 30000 }, async () => 
   const rejoined = await once(alice2, 'gameJoined');
   assert.equal(rejoined.wasReconnection, true);
   assert.equal(rejoined.playerID, aliceId);
-  assert.deepEqual(rejoined.gameState.contest.bets[aliceId], { choice: 1, points: 10 }, 'own bet survives the rejoin');
+  assert.deepEqual(rejoined.gameState.challenge.bets[aliceId], { choice: 1, points: 10 }, 'own bet survives the rejoin');
 
-  const cancelled = waitState(alice2, gs => gs.contest === null);
-  host.emit('gameAction', { gameId, action: 'cancelWager', payload: {} });
+  const cancelled = waitState(alice2, gs => gs.challenge === null);
+  host.emit('gameAction', { gameId, action: 'cancelChallenge', payload: {} });
   const afterCancel = await cancelled;
-  assert.equal(afterCancel.playerPoints[aliceId], 170, 'points unchanged by the cancelled contest');
+  assert.equal(afterCancel.playerPoints[aliceId], 170, 'points unchanged by the cancelled challenge');
 
   // 10. Identity isolation: creating a different game with the name "alice"
   //     must NOT hijack game 1's Alice (and display names are capitalized).
@@ -283,30 +283,30 @@ test('spectator (TV screen) watches a game without a seat', { timeout: 30000 }, 
   assert.deepEqual(watched.gameState.players.sort(), [hostId, patId].sort());
 
   // It receives the game's broadcasts like everyone else
-  const started = await rankAndStart(host, gameId, [[host, hostId], [pat, patId]], [[hostId, patId, 'Trivia']], tv);
+  const started = await saveSkillsetsAndStart(host, gameId, [[host, hostId], [pat, patId]], [[hostId, patId, 'Trivia']], tv);
   assert.equal(started.players.length, 2, 'the TV never joins the roster');
 
   const proposed = waitState(tv, isLive);
-  host.emit('gameAction', { gameId, action: 'nextMatchup', payload: { number: 1, dogOdds: 2 } });
-  assert.deepEqual((await proposed).contest.contestants, [hostId, patId]);
+  host.emit('gameAction', { gameId, action: 'startChallenge', payload: { number: 1, dogOdds: 2 } });
+  assert.deepEqual((await proposed).challenge.contestants, [hostId, patId]);
 
   // The TV cannot act: its bet attempt is ignored, Pat's lands
-  tv.emit('gameAction', { gameId, action: 'makeChoice', payload: { choice: 0, points: 10 } });
-  const patBet = waitState(tv, gs => !!gs.contest.bets[patId]);
-  pat.emit('gameAction', { gameId, action: 'makeChoice', payload: { choice: 1, points: 25 } });
+  tv.emit('gameAction', { gameId, action: 'placeBet', payload: { choice: 0, points: 10 } });
+  const patBet = waitState(tv, gs => !!gs.challenge.bets[patId]);
+  pat.emit('gameAction', { gameId, action: 'placeBet', payload: { choice: 1, points: 25 } });
   const withBet = await patBet;
-  assert.deepEqual(Object.keys(withBet.contest.bets), [patId], 'only the real bet is in state');
+  assert.deepEqual(Object.keys(withBet.challenge.bets), [patId], 'only the real bet is in state');
 
-  // A TV joining mid-contest gets the contest and its bets in the join state
+  // A TV joining mid-challenge gets the challenge and its bets in the join state
   const tv2 = connect();
   tv2.emit('watchGame', { gameId });
   const midJoin = await once(tv2, 'gameJoined');
   assert.ok(isLive(midJoin.gameState));
-  assert.equal(midJoin.gameState.contest.bets[patId].points, 25);
+  assert.equal(midJoin.gameState.challenge.bets[patId].points, 25);
 
   const resolved = waitState(tv, isResolved);
-  host.emit('gameAction', { gameId, action: 'resolveWager', payload: { correctChoice: 1 } });
-  assert.equal((await resolved).contest.result.winnerPlayerId, patId);
+  host.emit('gameAction', { gameId, action: 'confirmWinner', payload: { correctChoice: 1 } });
+  assert.equal((await resolved).challenge.result.winnerPlayerId, patId);
 });
 
 test('a player who slept through a resolution wakes to the result', { timeout: 30000 }, async () => {
@@ -320,56 +320,56 @@ test('a player who slept through a resolution wakes to the result', { timeout: 3
   const kimId = (await once(kim, 'gameJoined')).playerID;
   lee.emit('joinGame', { gameId, playerName: 'Lee' });
   const leeId = (await once(lee, 'gameJoined')).playerID;
-  await rankAndStart(host, gameId, [[kim, kimId], [lee, leeId]],
+  await saveSkillsetsAndStart(host, gameId, [[kim, kimId], [lee, leeId]],
     [[kimId, leeId, 'Trivia'], [kimId, leeId, 'Cardio']], kim);
 
-  // A contest goes live; Kim bets
+  // A challenge goes live; Kim bets
   const proposed = waitState(kim, isLive);
-  host.emit('gameAction', { gameId, action: 'nextMatchup', payload: { number: 1, dogOdds: 3 } });
+  host.emit('gameAction', { gameId, action: 'startChallenge', payload: { number: 1, dogOdds: 3 } });
   await proposed;
-  const kimBet = waitState(kim, gs => !!gs.contest.bets[kimId]);
-  kim.emit('gameAction', { gameId, action: 'makeChoice', payload: { choice: 0, points: 20 } });
+  const kimBet = waitState(kim, gs => !!gs.challenge.bets[kimId]);
+  kim.emit('gameAction', { gameId, action: 'placeBet', payload: { choice: 0, points: 20 } });
   await kimBet;
 
   // Kim's phone locks (socket gone); the host resolves for Lee
   kim.disconnect();
   const resolved = waitState(lee, isResolved);
-  host.emit('gameAction', { gameId, action: 'resolveWager', payload: { correctChoice: 1 } });
-  const live = (await resolved).contest;
+  host.emit('gameAction', { gameId, action: 'confirmWinner', payload: { correctChoice: 1 } });
+  const live = (await resolved).challenge;
 
   // Kim wakes up and rejoins: the state she gets IS the result
   const kim2 = connect();
   kim2.emit('rejoinGame', { gameId, playerID: kimId });
   const wake = (await once(kim2, 'gameJoined')).gameState;
-  assert.equal(wake.contest.id, live.id, 'the same contest');
-  assert.equal(wake.contest.result.winnerPlayerId, leeId);
-  assert.deepEqual(wake.contest.odds, [1, 3]);
-  assert.equal(wake.contest.result.results.find(r => r.playerId === kimId).pointsChange, '-20');
+  assert.equal(wake.challenge.id, live.id, 'the same challenge');
+  assert.equal(wake.challenge.result.winnerPlayerId, leeId);
+  assert.deepEqual(wake.challenge.odds, [1, 3]);
+  assert.equal(wake.challenge.result.results.find(r => r.playerId === kimId).pointsChange, '-20');
   assert.equal(wake.playerPoints[kimId], 80);
 
   // A TV opened now also lands on the result
   const tv = connect();
   tv.emit('watchGame', { gameId });
-  assert.equal((await once(tv, 'gameJoined')).gameState.contest.id, live.id);
+  assert.equal((await once(tv, 'gameJoined')).gameState.challenge.id, live.id);
 
-  // Once the host moves on, a rejoin gets the next contest, not the old result
-  const next = waitState(lee, gs => isLive(gs) && gs.contest.id !== live.id);
+  // Once the host moves on, a rejoin gets the next challenge, not the old result
+  const next = waitState(lee, gs => isLive(gs) && gs.challenge.id !== live.id);
   host.emit('gameAction', { gameId, action: 'dismissResult', payload: {} });
-  host.emit('gameAction', { gameId, action: 'nextMatchup', payload: { number: 2, dogOdds: 2 } });
+  host.emit('gameAction', { gameId, action: 'startChallenge', payload: { number: 2, dogOdds: 2 } });
   await next;
   const kim3 = connect();
   kim3.emit('rejoinGame', { gameId, playerID: kimId });
   const later = (await once(kim3, 'gameJoined')).gameState;
   assert.ok(isLive(later));
-  assert.deepEqual(later.contest.odds, [1, 2]);
+  assert.deepEqual(later.challenge.odds, [1, 2]);
 
-  // ...and after that contest is cancelled, there is no contest at all
-  const cancelled = waitState(lee, gs => gs.contest === null);
-  host.emit('gameAction', { gameId, action: 'cancelWager', payload: {} });
+  // ...and after that challenge is cancelled, there is no challenge at all
+  const cancelled = waitState(lee, gs => gs.challenge === null);
+  host.emit('gameAction', { gameId, action: 'cancelChallenge', payload: {} });
   await cancelled;
   const kim4 = connect();
   kim4.emit('rejoinGame', { gameId, playerID: kimId });
-  assert.equal((await once(kim4, 'gameJoined')).gameState.contest, null);
+  assert.equal((await once(kim4, 'gameJoined')).gameState.challenge, null);
 });
 
 test('emcee mode: a non-player host runs the game',{ timeout: 30000 }, async () => {
@@ -395,22 +395,22 @@ test('emcee mode: a non-player host runs the game',{ timeout: 30000 }, async () 
   const franId = fj.playerID;
 
   // 3. The emcee host can start the game (authorized without being a player)
-  const started = await rankAndStart(emma, gameId, [[dave, daveId], [fran, franId]], [[daveId, franId, 'Trivia']], dave);
+  const started = await saveSkillsetsAndStart(emma, gameId, [[dave, daveId], [fran, franId]], [[daveId, franId, 'Trivia']], dave);
   assert.deepEqual(started.players.sort(), [daveId, franId].sort(), 'only the real players are in the game');
 
-  // 4. The emcee proposes and resolves a contest; her bet attempts are rejected
+  // 4. The emcee proposes and resolves a challenge; her bet attempts are rejected
   const proposed = waitState(dave, isLive);
-  emma.emit('gameAction', { gameId, action: 'nextMatchup', payload: { number: 1, dogOdds: 2 } });
+  emma.emit('gameAction', { gameId, action: 'startChallenge', payload: { number: 1, dogOdds: 2 } });
   await proposed;
 
-  emma.emit('gameAction', { gameId, action: 'makeChoice', payload: { choice: 0, points: 10 } });
-  const daveBet = waitState(dave, gs => !!gs.contest.bets[daveId]);
-  dave.emit('gameAction', { gameId, action: 'makeChoice', payload: { choice: 0, points: 10 } });
-  assert.equal((await daveBet).contest.bets[emmaId], undefined, 'the emcee host cannot bet');
+  emma.emit('gameAction', { gameId, action: 'placeBet', payload: { choice: 0, points: 10 } });
+  const daveBet = waitState(dave, gs => !!gs.challenge.bets[daveId]);
+  dave.emit('gameAction', { gameId, action: 'placeBet', payload: { choice: 0, points: 10 } });
+  assert.equal((await daveBet).challenge.bets[emmaId], undefined, 'the emcee host cannot bet');
 
   const resolved = waitState(dave, isResolved);
-  emma.emit('gameAction', { gameId, action: 'resolveWager', payload: { correctChoice: 0 } });
-  assert.equal((await resolved).contest.result.winnerPlayerId, daveId);
+  emma.emit('gameAction', { gameId, action: 'confirmWinner', payload: { correctChoice: 0 } });
+  assert.equal((await resolved).challenge.result.winnerPlayerId, daveId);
 
   const points = await fetch(`${URL}/api/games/${gameId}/points`).then(r => r.json());
   assert.deepEqual(Object.keys(points.playerPoints).sort(), [daveId, franId].sort(),

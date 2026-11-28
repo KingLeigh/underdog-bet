@@ -1,23 +1,23 @@
 /**
- * Matchup safety assessment: for a category configuration, estimate whether a
- * full matchup schedule is likely to exist for a given number of players.
+ * Challenge safety assessment: for a category configuration, estimate whether a
+ * full challenge schedule is likely to exist for a given number of players.
  *
- * There is no absolute guarantee — identical rankings from every player break
+ * There is no absolute guarantee — identical skillset from every player break
  * any configuration — so verdicts are probabilistic, measured by running the
- * real feasibility check against randomly ranked players. Timeouts count as
+ * real feasibility check against random Skillsets. Timeouts count as
  * failures, which makes the meter conservative.
  */
 
-import { rng, shuffle, checkFeasible, buildChallenges } from './matchmakerSolver'
+import { rng, shuffle, checkFeasible, buildSlots } from './matchmakerSolver'
 
-// Players with uniformly random self-rankings
-export function randomRankedPlayers(categoryNames, numPlayers, rand) {
+// Players with uniformly random self-skillset
+export function randomReadyPlayers(categoryNames, numPlayers, rand) {
   const M = categoryNames.length
   return Array.from({ length: numPlayers }, (_, i) => {
     const perm = shuffle(Array.from({ length: M }, (_, k) => k + 1), rand)
-    const ranks = {}
-    categoryNames.forEach((name, k) => { ranks[name] = perm[k] })
-    return { name: `P${i + 1}`, ranks }
+    const skills = {}
+    categoryNames.forEach((name, k) => { skills[name] = perm[k] })
+    return { name: `P${i + 1}`, skills }
   })
 }
 
@@ -37,14 +37,14 @@ export async function assessPlayerCount(cats, numPlayers, {
   isCancelled = () => false
 } = {}) {
   const names = cats.map(c => c.name)
-  const challenges = buildChallenges(cats)
+  const slots = buildSlots(cats)
   const rand = rng(seed)
 
   let infeasible = 0
   for (let t = 0; t < trials; t++) {
     if (isCancelled()) return null
-    const players = randomRankedPlayers(names, numPlayers, rand)
-    const ok = checkFeasible(players, names, challenges, {
+    const players = randomReadyPlayers(names, numPlayers, rand)
+    const ok = checkFeasible(players, names, slots, {
       selectN: numPlayers,
       requireCoverAll: false,
       timeLimitMs

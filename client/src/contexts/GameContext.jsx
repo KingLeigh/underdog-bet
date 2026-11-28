@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useReducer, useEffect, useRef } from 'react'
 
 // The client is a thin renderer of server state. The server sends the whole
-// game (current contest included) on every change and on every join, so
+// game (current challenge included) on every change and on every join, so
 // all this context keeps is who we are and the latest copy of the game;
 // every screen derives what it shows from that. A refresh, a reconnect or
 // a phone waking from sleep is just "ask for the state again".
@@ -176,9 +176,9 @@ export function GameProvider({ children, socket }) {
     }
   }
 
-  const joinGame = (gameId, playerName, avatar) => {
+  const joinGame = (gameId, playerName, character) => {
     if (socket) {
-      socket.emit('joinGame', { gameId, playerName, avatar })
+      socket.emit('joinGame', { gameId, playerName, character })
     }
   }
 
@@ -204,45 +204,45 @@ export function GameProvider({ children, socket }) {
     }
   }
 
-  // Wager system functions
-  const makeChoice = (choice, points) => {
-    sendGameAction('makeChoice', { choice, points })
+  // Betting and Challenge actions
+  const placeBet = (choice, points) => {
+    sendGameAction('placeBet', { choice, points })
   }
 
-  const resolveWager = (correctChoice) => {
-    sendGameAction('resolveWager', { correctChoice })
+  const confirmWinner = (correctChoice) => {
+    sendGameAction('confirmWinner', { correctChoice })
   }
 
-  const cancelWager = () => {
-    sendGameAction('cancelWager', {})
+  const cancelChallenge = () => {
+    sendGameAction('cancelChallenge', {})
   }
 
   const lockBets = () => {
     sendGameAction('lockBets', {})
   }
 
-  // Leave the Result screen (host): the game goes back to between contests
+  // Leave the Result screen (host): the game goes back to between challenges
   const dismissResult = () => {
     sendGameAction('dismissResult', {})
   }
 
-  const nextMatchup = (number, dogOdds) => {
+  const startChallenge = (number, dogOdds) => {
     const payload = {}
     if (Number.isFinite(number)) payload.number = number
     if (Number.isFinite(dogOdds)) payload.dogOdds = dogOdds
-    sendGameAction('nextMatchup', payload)
+    sendGameAction('startChallenge', payload)
   }
 
   const finishGame = () => {
     sendGameAction('finishGame', {})
   }
 
-  const skipMatchup = (number) => {
-    sendGameAction('skipMatchup', Number.isFinite(number) ? { number } : {})
+  const abandonChallenge = (number) => {
+    sendGameAction('abandonChallenge', Number.isFinite(number) ? { number } : {})
   }
 
-  const submitRankings = (rankings) => {
-    sendGameAction('submitRankings', { rankings })
+  const saveSkillset = (skillset) => {
+    sendGameAction('saveSkillset', { skillset })
   }
 
   const removePlayer = (playerId) => {
@@ -261,25 +261,25 @@ export function GameProvider({ children, socket }) {
     players: gs?.players || [],
     playerPoints: gs?.playerPoints || {},
     playerNames: gs?.playerNames || {},
-    playerWagerCount: gs?.playerWagerCount || {},
+    challengesPlayed: gs?.challengesPlayed || {},
     categories: gs?.categories || [],
     challengesPerCategory: gs?.challengesPerCategory || [],
-    playerRankings: gs?.playerRankings || {},
-    rankingsComplete: !!gs?.rankingsComplete,
+    playerSkillsets: gs?.playerSkillsets || {},
+    skillsetsComplete: !!gs?.skillsetsComplete,
     socket,
     createGame,
     joinGame,
     rejoinGame,
     sendGameAction,
-    makeChoice,
-    resolveWager,
-    cancelWager,
+    placeBet,
+    confirmWinner,
+    cancelChallenge,
     lockBets,
     dismissResult,
-    nextMatchup,
+    startChallenge,
     finishGame,
-    skipMatchup,
-    submitRankings,
+    abandonChallenge,
+    saveSkillset,
     removePlayer,
     clearError
   }

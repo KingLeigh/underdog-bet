@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { Navigate } from 'react-router-dom'
 import { generateSeed } from '../lib/matchmakerSolver'
 import { runSolveSchedule } from '../lib/matchmakerRunner'
-import Avatar from './Avatar'
+import Character from './Character'
 import './Matchmaker.css'
 
 // The Matchmaker loads a game's real Players and Skillsets (?game=CODE) and
@@ -17,11 +17,11 @@ function Matchmaker() {
   // Every schedule shown this visit, oldest first, and which one is on
   // screen: ‹ › step through them, and each RESHUFFLE adds one as far from
   // all the others as the solver can find. Each schedule is
-  // [{ number, category, high, low, matchup, highRank, lowRank, gap, challenge }]
+  // [{ number, category, high, low, challenge, highSkill, lowSkill, gap, challenge }]
   const [schedules, setSchedules] = useState({ list: [], pos: -1 })
-  const matchups = schedules.list[schedules.pos] || null
+  const challenges = schedules.list[schedules.pos] || null
   // Change the schedule on screen (or start the list with one)
-  const setMatchups = (next) => setSchedules(s => {
+  const setChallenges = (next) => setSchedules(s => {
     const value = typeof next === 'function' ? next(s.list[s.pos]) : next
     if (s.pos < 0) return { list: [value], pos: 0 }
     const list = s.list.slice()
@@ -53,11 +53,11 @@ function Matchmaker() {
         }
 
         const players = game.players
-          .filter(pid => game.playerRankings[pid])
+          .filter(pid => game.playerSkillsets[pid])
           .map(pid => ({
             pid,
             name: game.playerNames[pid] || 'Unknown Player',
-            ranks: game.playerRankings[pid]
+            skills: game.playerSkillsets[pid]
           }))
 
         const cats = game.categories.map((name, i) => ({
@@ -71,21 +71,21 @@ function Matchmaker() {
           categories: game.categories,
           cats,
           status: game.status,
-          playerAvatars: game.playerAvatars || {}
+          playerCharacters: game.playerCharacters || {}
         })
 
         // A schedule already saved into the game is the starting display
-        if (Array.isArray(game.matchups) && game.matchups.length > 0) {
-          setMatchups(game.matchups.map(m => ({
+        if (Array.isArray(game.schedule) && game.schedule.length > 0) {
+          setChallenges(game.schedule.map(m => ({
             number: m.number,
             category: m.category,
             high: game.playerNames[m.highId] || 'Unknown',
             low: game.playerNames[m.lowId] || 'Unknown',
-            matchup: `${m.highRank} vs ${m.lowRank}`,
-            highRank: m.highRank,
-            lowRank: m.lowRank,
+            skills: `${m.highSkill} vs ${m.lowSkill}`,
+            highSkill: m.highSkill,
+            lowSkill: m.lowSkill,
             gap: m.gap,
-            challenge: m.challenge || '',
+            name: m.name || '',
             played: !!m.played,
             skipped: !!m.skipped
           })))
@@ -100,9 +100,9 @@ function Matchmaker() {
   }, [gameCode])
 
   // A lobby-stage game with no saved schedule solves itself on open — the
-  // first set of matchups is one click fewer for the host
+  // first set of challenges is one click fewer for the host
   useEffect(() => {
-    if (gameInfo && gameInfo.status !== 'playing' && !matchups && !solveStatus && !solveError) {
+    if (gameInfo && gameInfo.status !== 'playing' && !challenges && !solveStatus && !solveError) {
       makeMatches()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -114,7 +114,7 @@ function Matchmaker() {
     setSolveError('')
     setSolveStatus('Scheduling…')
     const result = await runSolveSchedule({
-      players: players.map(p => ({ name: p.name, ranks: p.ranks })),
+      players: players.map(p => ({ name: p.name, skills: p.skills })),
       categories,
       cats,
       seed: generateSeed(),
@@ -125,29 +125,29 @@ function Matchmaker() {
       setSolveError(result.error)
       return
     }
-    setSchedules(s => ({ list: [...s.list, result.matchups], pos: s.list.length }))
+    setSchedules(s => ({ list: [...s.list, result.schedule], pos: s.list.length }))
   }
 
   // Save the schedule into the game itself: it becomes the running order of
   // the night, and unlocks Start Game in the lobby
-  const saveMatchups = async () => {
-    if (!matchups || matchups.length === 0 || !gameInfo) return
+  const saveSchedule = async () => {
+    if (!challenges || challenges.length === 0 || !gameInfo) return
     const nameToPid = {}
     gameInfo.players.forEach(p => { nameToPid[p.name] = p.pid })
-    const payload = matchups.map(m => ({
+    const payload = challenges.map(m => ({
       category: m.category,
-      challenge: m.challenge || '',
+      name: m.name || '',
       highId: nameToPid[m.high],
       lowId: nameToPid[m.low],
-      highRank: m.highRank,
-      lowRank: m.lowRank,
+      highSkill: m.highSkill,
+      lowSkill: m.lowSkill,
       gap: m.gap
     }))
     try {
-      const res = await fetch(`/api/games/${gameInfo.gameId}/matchups`, {
+      const res = await fetch(`/api/games/${gameInfo.gameId}/schedule`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ matchups: payload })
+        body: JSON.stringify({ schedule: payload })
       })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
@@ -162,14 +162,14 @@ function Matchmaker() {
   }
 
   // Schedule report card: challenges used per category, gap spread as a
-  // small histogram, and which ranks appear anywhere in the schedule
-  const reportCard = matchups && matchups.length > 0 && (() => {
+  // small histogram, and which skills appear anywhere in the schedule
+  const reportCard = challenges && challenges.length > 0 && (() => {
     const used = {}
-    for (const m of matchups) used[m.category] = (used[m.category] || 0) + 1
+    for (const m of challenges) used[m.category] = (used[m.category] || 0) + 1
 
     const catEntries = gameInfo.cats.map(c => ({ name: c.name, used: used[c.name] || 0, total: c.count }))
 
-    const entries = matchups.filter(m => Number.isFinite(m.gap) && m.gap > 0)
+    const entries = challenges.filter(m => Number.isFinite(m.gap) && m.gap > 0)
 
     // Skill scale: #1 to the number of Categories
     const M = gameInfo.categories.length
@@ -179,7 +179,7 @@ function Matchmaker() {
     for (const m of entries) gapCounts[m.gap] = (gapCounts[m.gap] || 0) + 1
     const tallest = Math.max(1, ...Object.values(gapCounts))
 
-    const ranksUsed = new Set(entries.flatMap(m => [m.highRank, m.lowRank]))
+    const skillsUsed = new Set(entries.flatMap(m => [m.highSkill, m.lowSkill]))
 
     return (
       <div className="mm-report">
@@ -236,9 +236,9 @@ function Matchmaker() {
               className="report-value"
               title="Which Skills (#1 to last) appear somewhere in the schedule — using both #1 and the last makes a more interesting night"
             >
-              <span className="mm-rank-pips">
+              <span className="mm-skill-pips">
                 {Array.from({ length: M }, (_, i) => (
-                  <span key={i} className={`mm-rank-pip ${ranksUsed.has(i + 1) ? 'on' : ''}`}>{i + 1}</span>
+                  <span key={i} className={`mm-skill-pip ${skillsUsed.has(i + 1) ? 'on' : ''}`}>{i + 1}</span>
                 ))}
               </span>
             </div>
@@ -249,27 +249,27 @@ function Matchmaker() {
   })()
 
   // In a running game, the table shows progress: played rows dim (✕ for a
-  // no-contest), the earliest unresolved one gets the ▶ marker
+  // no-challenge), the earliest unresolved one gets the ▶ marker
   const playing = gameInfo && gameInfo.status === 'playing'
-  const nextNumber = playing && matchups
-    ? (matchups.find(m => !m.played && !m.skipped) || {}).number
+  const nextNumber = playing && challenges
+    ? (challenges.find(m => !m.played && !m.skipped) || {}).number
     : null
 
   // Before the start, the challenge column is the page's one editable
-  // field: name the actual challenge and it becomes the contest's title
+  // field: name the actual challenge and it becomes the challenge's title
   const editableNames = gameInfo && !playing
   const setChallenge = (number, value) => {
-    setMatchups(rows => rows.map(r => r.number === number ? { ...r, challenge: value } : r))
+    setChallenges(rows => rows.map(r => r.number === number ? { ...r, name: value } : r))
     if (saved) setSavedPos(null) // the saved copy no longer matches
   }
 
-  const matchupsTable = matchups && matchups.length > 0 && (
+  const challengesTable = challenges && challenges.length > 0 && (
     <table className="mm-table">
       <thead>
         <tr><th>#</th><th>Category</th><th>Favorite</th><th>Underdog</th><th>Skill</th><th>Name</th></tr>
       </thead>
       <tbody>
-        {matchups.map((m) => {
+        {challenges.map((m) => {
           const done = playing && (m.played || m.skipped)
           const next = playing && m.number === nextNumber
           return (
@@ -278,7 +278,7 @@ function Matchmaker() {
               <td>{m.category}</td>
               <td className="mm-fav">{m.high}</td>
               <td>{m.low}</td>
-              <td>{m.matchup}</td>
+              <td>{m.skills}</td>
               <td>
                 {editableNames ? (
                   <input
@@ -286,11 +286,11 @@ function Matchmaker() {
                     type="text"
                     maxLength={80}
                     placeholder="name it…"
-                    value={m.challenge || ''}
+                    value={m.name || ''}
                     onChange={e => setChallenge(m.number, e.target.value)}
                   />
                 ) : (
-                  <span className="mm-challenge">{m.challenge || '–'}</span>
+                  <span className="mm-challenge">{m.name || '–'}</span>
                 )}
               </td>
             </tr>
@@ -320,7 +320,7 @@ function Matchmaker() {
             <h1 className="mm-title">{playing ? 'Saved Schedule' : `Game ${gameInfo.gameId}`}</h1>
             <p className="mm-note">
               {playing
-                ? `Game ${gameInfo.gameId} · ${matchups ? matchups.filter(m => m.played || m.skipped).length : 0} of ${matchups ? matchups.length : 0} played · reload to see progress`
+                ? `Game ${gameInfo.gameId} · ${challenges ? challenges.filter(m => m.played || m.skipped).length : 0} of ${challenges ? challenges.length : 0} played · reload to see progress`
                 : `${gameInfo.players.length} ready Player${gameInfo.players.length === 1 ? '' : 's'} · ${gameInfo.cats.reduce((s, c) => s + c.count, 0)} Challenges · reload to pick up new Skillsets`}
             </p>
 
@@ -357,11 +357,11 @@ function Matchmaker() {
             {solveError && <div className="mm-error">{solveError}</div>}
 
             {reportCard}
-            {matchupsTable}
+            {challengesTable}
 
-            {!playing && matchups && matchups.length > 0 && (
+            {!playing && challenges && challenges.length > 0 && (
               <div className="mm-share">
-                <button className="mega-btn" onClick={saveMatchups} disabled={saved}>
+                <button className="mega-btn" onClick={saveSchedule} disabled={saved}>
                   {saved ? 'SCHEDULE SAVED ✓' : 'SAVE SCHEDULE ★'}
                 </button>
                 {shareStatus && <div className="mm-share-status">{shareStatus}</div>}
@@ -384,11 +384,11 @@ function Matchmaker() {
                   <tbody>
                     {gameInfo.players.map(p => (
                       <tr key={p.pid}>
-                        <td className="mx-player"><Avatar pid={p.pid} playerAvatars={gameInfo.playerAvatars} /> {p.name}</td>
+                        <td className="mx-player"><Character pid={p.pid} playerCharacters={gameInfo.playerCharacters} /> {p.name}</td>
                         {gameInfo.categories.map(c => {
-                          const r = p.ranks[c]
+                          const r = p.skills[c]
                           const cls = r === 1 ? 'top' : r === gameInfo.categories.length ? 'bottom' : ''
-                          return <td key={c} className={`mx-rank ${cls}`}>{r}</td>
+                          return <td key={c} className={`mx-skill ${cls}`}>{r}</td>
                         })}
                       </tr>
                     ))}

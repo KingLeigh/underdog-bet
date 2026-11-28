@@ -2,7 +2,7 @@
 // dispatching game actions.
 //
 // The protocol is state, not events: whenever a game changes, everyone in
-// it receives the whole game ('gameStateUpdate'), current contest included.
+// it receives the whole game ('gameStateUpdate'), current challenge included.
 // Joining, rejoining and watching all answer with the same full state
 // ('gameJoined', plus who you are), so a refreshed page or a phone waking
 // from sleep is simply up to date — there is nothing to replay.
@@ -19,13 +19,13 @@ const {
 } = require('./store');
 const { processGameAction } = require('./gameActions');
 const persistence = require('./persistence');
-const avatars = require('./avatars');
+const characters = require('./characters');
 
 function registerSocketHandlers(io) {
   io.on('connection', (socket) => {
     // Join a game session
     socket.on('joinGame', (data) => {
-      const { gameId, playerName, avatar } = data;
+      const { gameId, playerName, character } = data;
 
       if (gameSessions.has(gameId)) {
         const game = gameSessions.get(gameId);
@@ -65,7 +65,7 @@ function registerSocketHandlers(io) {
           game.players.push(playerID);
           game.playerPoints[playerID] = game.startingPoints || 100;
           game.playerNames[playerID] = displayName(playerName) || `Player${game.players.length}`;
-          avatars.setAvatar(game, playerID, avatar);
+          characters.setCharacter(game, playerID, character);
 
           socket.join(gameId);
           socket.emit('gameJoined', { gameId, gameState: game, wasReconnection: false, playerID, isHost: game.host === playerID });
@@ -110,9 +110,9 @@ function registerSocketHandlers(io) {
       const startingPoints = gameConfig.startingPoints || 100;
       // Minimum balance floor: losses are clamped so no player ever drops
       // below it (0 allows busting). Clamped into [0, startingPoints].
-      const requestedMinBalance = Number.isFinite(gameConfig.minBalance) ? gameConfig.minBalance : 10;
-      const minBalance = Math.max(0, Math.min(requestedMinBalance, startingPoints));
-      const maxBetSize = gameConfig.maxBetSize || null;
+      const requestedSafetyNet = Number.isFinite(gameConfig.safetyNet) ? gameConfig.safetyNet : 10;
+      const safetyNet = Math.max(0, Math.min(requestedSafetyNet, startingPoints));
+      const maxBet = gameConfig.maxBet || null;
       const bounty = gameConfig.bounty || 'None';
       const bountyAmount = gameConfig.bountyAmount || null;
 
@@ -123,8 +123,8 @@ function registerSocketHandlers(io) {
         status: 'waiting',
         createdAt: new Date().toISOString(),
         startingPoints: startingPoints,
-        minBalance: minBalance,
-        maxBetSize: maxBetSize,
+        safetyNet: safetyNet,
+        maxBet: maxBet,
         bounty: bounty,
         bountyAmount: bountyAmount,
         playerPoints: hostPlays ? { [playerID]: startingPoints } : {},
@@ -134,12 +134,12 @@ function registerSocketHandlers(io) {
         },
         categories,
         challengesPerCategory: counts,
-        playerRankings: {},
-        rankingsComplete: false,
-        playerAvatars: {},
-        contest: null
+        playerSkillsets: {},
+        skillsetsComplete: false,
+        playerCharacters: {},
+        challenge: null
       };
-      if (hostPlays) avatars.setAvatar(gameState, playerID, gameConfig.avatar);
+      if (hostPlays) characters.setCharacter(gameState, playerID, gameConfig.character);
 
       gameSessions.set(gameId, gameState);
       socket.join(gameId);
@@ -172,10 +172,10 @@ function registerSocketHandlers(io) {
         io.to(gameId).emit('gameStateUpdate', updatedState);
 
         // Write through to the database. Every action is logged generically;
-        // resolveWager also logs a richer contestResolved event (with the
+        // confirmWinner also logs a richer challengeResolved event (with the
         // computed payouts) from inside gameActions.
         persistence.saveGame(gameId);
-        if (action !== 'resolveWager') {
+        if (action !== 'confirmWinner') {
           persistence.logEvent(gameId, action, { playerID, ...payload });
         }
       }

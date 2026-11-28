@@ -1,5 +1,5 @@
 // The safety meter's verdicts should match the measured feasibility law:
-// two categories are never safe, four with spare challenges are.
+// two categories are never safe, four with spare slots are.
 
 import { describe, test, expect } from 'vitest'
 import { assessPlayerCount, configSeed } from './matchmakerSafety'
@@ -12,7 +12,7 @@ describe('assessPlayerCount', () => {
     expect(res.ran).toBeLessThan(50) // early-stopped once clearly unsafe
   })
 
-  test('four categories with spare challenges are safe', async () => {
+  test('four categories with spare slots are safe', async () => {
     const cats = ['A', 'B', 'C', 'D'].map(name => ({ name, count: 3 }))
     const res = await assessPlayerCount(cats, 8, { seed: configSeed(cats, 8) })
     expect(res.verdict).toBe('safe')

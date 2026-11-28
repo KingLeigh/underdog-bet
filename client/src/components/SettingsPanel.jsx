@@ -1,7 +1,7 @@
 import React from 'react'
-import './RulesPanel.css'
+import './SettingsPanel.css'
 
-function RulesPanel({ gameState, playerWagerCount, categories }) {
+function SettingsPanel({ gameState, challengesPlayed, categories }) {
   return (
     <div className="game-info-panel standard-panel">
       <h2>Settings</h2>
@@ -14,15 +14,15 @@ function RulesPanel({ gameState, playerWagerCount, categories }) {
           <tr>
             <td className="info-label">Safety Net</td>
             <td className="info-value">
-              {(gameState?.minBalance || 0) > 0
-                ? `${gameState.minBalance} Points (losses stop here)`
+              {(gameState?.safetyNet || 0) > 0
+                ? `${gameState.safetyNet} Points (losses stop here)`
                 : 'None (Players can bust)'}
             </td>
           </tr>
           <tr>
             <td className="info-label">Max Bet</td>
             <td className="info-value">
-              {gameState?.maxBetSize ? `${gameState.maxBetSize} Points` : 'No limit'}
+              {gameState?.maxBet ? `${gameState.maxBet} Points` : 'No limit'}
             </td>
           </tr>
           <tr>
@@ -38,7 +38,7 @@ function RulesPanel({ gameState, playerWagerCount, categories }) {
             <td className="info-label">Challenges Played</td>
             <td className="info-value">
               {/* each Challenge counts once per contestant */}
-              {playerWagerCount ? Math.floor(Object.values(playerWagerCount).reduce((sum, count) => sum + count, 0) / 2) : 0}
+              {challengesPlayed ? Math.floor(Object.values(challengesPlayed).reduce((sum, count) => sum + count, 0) / 2) : 0}
             </td>
           </tr>
           {categories && categories.length > 0 && (
@@ -55,4 +55,4 @@ function RulesPanel({ gameState, playerWagerCount, categories }) {
   )
 }
 
-export default RulesPanel
+export default SettingsPanel

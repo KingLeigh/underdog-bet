@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useGame } from '../contexts/GameContext'
-import MatchupSafetyMeter from './MatchupSafetyMeter'
-import AvatarPicker, { freeAvatar } from './AvatarPicker'
+import ScheduleSafetyMeter from './ScheduleSafetyMeter'
+import CharacterPicker, { freeCharacter } from './CharacterPicker'
 import './CreateGame.css'
 
 // Chunky -/+ control used for all the numeric game settings.
@@ -27,11 +27,11 @@ function CreateGame() {
   const [searchParams] = useSearchParams()
   const [createPlayerName, setCreatePlayerName] = useState('')
   const [hostPlays, setHostPlays] = useState(false) // host-only by default
-  const [avatar, setAvatar] = useState(() => freeAvatar(new Map()))
+  const [character, setCharacter] = useState(() => freeCharacter(new Map()))
   const [categories, setCategories] = useState('')
   const [challengeCounts, setChallengeCounts] = useState({}) // category name -> count
   const [startingPoints, setStartingPoints] = useState(100)
-  const [minBalance, setMinBalance] = useState(10)
+  const [safetyNet, setSafetyNet] = useState(10)
   const [maxBet, setMaxBet] = useState(0) // 0 = no limit
   const [bounty, setBounty] = useState('None')
   const [bountyAmount, setBountyAmount] = useState(25)
@@ -42,7 +42,7 @@ function CreateGame() {
 
   // The minimum balance can never exceed the starting points
   useEffect(() => {
-    setMinBalance(m => Math.min(m, startingPoints))
+    setSafetyNet(m => Math.min(m, startingPoints))
   }, [startingPoints])
 
   // Parse URL parameters and pre-fill the category fields (Challenge List flow)
@@ -95,12 +95,12 @@ function CreateGame() {
     createGame({
       playerName: hostPlays ? createPlayerName : 'Host',
       hostPlays: hostPlays,
-      avatar: hostPlays ? avatar : undefined,
+      character: hostPlays ? character : undefined,
       categories: catList,
       challengesPerCategory: catList.map(name => countFor(name)),
       startingPoints: startingPoints,
-      minBalance: minBalance,
-      maxBetSize: maxBet === 0 ? null : maxBet,
+      safetyNet: safetyNet,
+      maxBet: maxBet === 0 ? null : maxBet,
       bounty: bounty,
       bountyAmount: bounty === 'Fixed' ? bountyAmount : null
     })
@@ -148,7 +148,7 @@ function CreateGame() {
                 className="stage-input"
                 required
               />
-              <AvatarPicker value={avatar} onChange={setAvatar} />
+              <CharacterPicker value={character} onChange={setCharacter} />
             </>
           )}
         </section>
@@ -166,12 +166,12 @@ function CreateGame() {
             />
             <Stepper
               label="Safety Net"
-              value={minBalance}
-              display={minBalance === 0 ? 'Bust!' : minBalance}
+              value={safetyNet}
+              display={safetyNet === 0 ? 'Bust!' : safetyNet}
               step={5}
               min={0}
               max={startingPoints}
-              onStep={(d) => setMinBalance(m => clamp(m + d, 0, startingPoints))}
+              onStep={(d) => setSafetyNet(m => clamp(m + d, 0, startingPoints))}
             />
             <Stepper
               label="Max Bet"
@@ -256,7 +256,7 @@ function CreateGame() {
           )}
 
           {dupes.isValid && catList.length > 0 && (
-            <MatchupSafetyMeter cats={catList.map(name => ({ name, count: countFor(name) }))} />
+            <ScheduleSafetyMeter cats={catList.map(name => ({ name, count: countFor(name) }))} />
           )}
         </section>
 

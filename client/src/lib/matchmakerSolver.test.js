@@ -1,6 +1,6 @@
 // Invariant tests for the matchmaker solver.
 //
-// These assert the *properties* a valid matchup assignment must have, not any
+// These assert the *properties* a valid challenge assignment must have, not any
 // particular output, so they survive changes to cost functions, ordering
 // heuristics, and performance work — and only fail when the solver is
 // genuinely wrong.
@@ -10,7 +10,7 @@ import {
   rng,
   shuffle,
   createCostFunction,
-  buildChallenges,
+  buildSlots,
   solveMatchmaking,
   checkFeasible,
   optimizeMatchOrdering,
@@ -18,11 +18,11 @@ import {
 } from './matchmakerSolver'
 
 // A known-feasible setup: 2 categories, 8 players split 4/4 between
-// rank 1 and rank 2 in each category (verified feasible by construction:
-// every category needs its matchups to pair a rank-1 against a rank-2).
+// Skill #1 and Skill #2 in each category (verified feasible by construction:
+// every category needs its challenges to pair a Skill #1 against a Skill #2).
 function feasibleSetup() {
   const categories = ['Trivia', 'Cardio']
-  const challenges = buildChallenges([
+  const slots = buildSlots([
     { name: 'Trivia', count: 4 },
     { name: 'Cardio', count: 4 }
   ])
@@ -31,32 +31,32 @@ function feasibleSetup() {
     const first = i < 4
     players.push({
       name: `P${i + 1}`,
-      ranks: { Trivia: first ? 1 : 2, Cardio: first ? 2 : 1 }
+      skills: { Trivia: first ? 1 : 2, Cardio: first ? 2 : 1 }
     })
   }
-  return { players, categories, challenges }
+  return { players, categories, slots }
 }
 
-// The same shape but 6/2 instead of 4/4: four Trivia matchups are impossible
-// with only two rank-2 Trivia players.
+// The same shape but 6/2 instead of 4/4: four Trivia challenges are impossible
+// with only two Skill #2 Trivia players.
 function infeasibleSetup() {
-  const { categories, challenges } = feasibleSetup()
+  const { categories, slots } = feasibleSetup()
   const players = []
   for (let i = 0; i < 8; i++) {
     const first = i < 6
     players.push({
       name: `P${i + 1}`,
-      ranks: { Trivia: first ? 1 : 2, Cardio: first ? 2 : 1 }
+      skills: { Trivia: first ? 1 : 2, Cardio: first ? 2 : 1 }
     })
   }
-  return { players, categories, challenges }
+  return { players, categories, slots }
 }
 
 function assertValidAssignment(res, players, categories, numPlayers) {
   expect(res.ok).toBe(true)
   const { assignments } = res
 
-  // Exactly one matchup per player slot
+  // Exactly one challenge per player slot
   expect(assignments.length).toBe(numPlayers)
 
   // Every player appears exactly once as favorite and exactly once as underdog
@@ -70,15 +70,15 @@ function assertValidAssignment(res, players, categories, numPlayers) {
     expect(lows).toContain(name)
   }
 
-  const rankOf = (name, category) => players.find(p => p.name === name).ranks[category]
+  const skillOf = (name, category) => players.find(p => p.name === name).skills[category]
 
   const playedCategories = new Map() // name -> Set of categories
   for (const a of assignments) {
-    // The favorite genuinely outranks the underdog in that category
-    expect(a.highRank).toBe(rankOf(a.high, a.category))
-    expect(a.lowRank).toBe(rankOf(a.low, a.category))
-    expect(a.highRank).toBeLessThan(a.lowRank)
-    expect(a.gap).toBe(a.lowRank - a.highRank)
+    // The favorite genuinely has the better Skill than the underdog in that category
+    expect(a.highSkill).toBe(skillOf(a.high, a.category))
+    expect(a.lowSkill).toBe(skillOf(a.low, a.category))
+    expect(a.highSkill).toBeLessThan(a.lowSkill)
+    expect(a.gap).toBe(a.lowSkill - a.highSkill)
     expect(categories).toContain(a.category)
 
     // No player plays the same category twice
@@ -92,8 +92,8 @@ function assertValidAssignment(res, players, categories, numPlayers) {
 
 describe('solveMatchmaking', () => {
   test('produces a valid assignment for a feasible setup', () => {
-    const { players, categories, challenges } = feasibleSetup()
-    const res = solveMatchmaking(players, categories, challenges, {
+    const { players, categories, slots } = feasibleSetup()
+    const res = solveMatchmaking(players, categories, slots, {
       targetGap: 1,
       selectN: players.length,
       randomSeed: 42
@@ -102,9 +102,9 @@ describe('solveMatchmaking', () => {
   })
 
   test('holds its invariants across many seeds', () => {
-    const { players, categories, challenges } = feasibleSetup()
+    const { players, categories, slots } = feasibleSetup()
     for (const seed of [1, 7, 1234, 99999, 2147483646]) {
-      const res = solveMatchmaking(players, categories, challenges, {
+      const res = solveMatchmaking(players, categories, slots, {
         targetGap: 1,
         selectN: players.length,
         randomSeed: seed
@@ -113,20 +113,20 @@ describe('solveMatchmaking', () => {
     }
   })
 
-  test('holds its invariants with more categories than matchups per player', () => {
-    // 4 categories × 2 challenges = 8 challenges for 4 players: the solver
+  test('holds its invariants with more categories than challenges per player', () => {
+    // 4 categories × 2 slots = 8 slots for 4 players: the solver
     // must pick the best 4 and still satisfy every invariant.
     const categories = ['A', 'B', 'C', 'D']
-    const challenges = buildChallenges(categories.map(name => ({ name, count: 2 })))
+    const slots = buildSlots(categories.map(name => ({ name, count: 2 })))
     const rand = rng(7)
     const players = Array.from({ length: 4 }, (_, i) => {
       const perm = shuffle([1, 2, 3, 4], rand)
-      const ranks = {}
-      categories.forEach((c, j) => { ranks[c] = perm[j] })
-      return { name: `P${i + 1}`, ranks }
+      const skills = {}
+      categories.forEach((c, j) => { skills[c] = perm[j] })
+      return { name: `P${i + 1}`, skills }
     })
 
-    const res = solveMatchmaking(players, categories, challenges, {
+    const res = solveMatchmaking(players, categories, slots, {
       selectN: players.length,
       randomSeed: 7
     })
@@ -140,8 +140,8 @@ describe('solveMatchmaking', () => {
   })
 
   test('reports an impossible setup as infeasible', () => {
-    const { players, categories, challenges } = infeasibleSetup()
-    const res = solveMatchmaking(players, categories, challenges, {
+    const { players, categories, slots } = infeasibleSetup()
+    const res = solveMatchmaking(players, categories, slots, {
       targetGap: 1,
       selectN: players.length,
       randomSeed: 42
@@ -150,39 +150,39 @@ describe('solveMatchmaking', () => {
     expect(res.reason).toBeTruthy()
   })
 
-  test('rejects missing or non-numeric ranks with a reason', () => {
-    const { players, categories, challenges } = feasibleSetup()
-    const broken = players.map((p, i) => i === 0 ? { name: p.name, ranks: { Trivia: 1 } } : p)
-    const res = solveMatchmaking(broken, categories, challenges, { selectN: players.length })
+  test('rejects missing or non-numeric skills with a reason', () => {
+    const { players, categories, slots } = feasibleSetup()
+    const broken = players.map((p, i) => i === 0 ? { name: p.name, skills: { Trivia: 1 } } : p)
+    const res = solveMatchmaking(broken, categories, slots, { selectN: players.length })
     expect(res.ok).toBe(false)
-    expect(res.reason).toMatch(/rank/i)
+    expect(res.reason).toMatch(/skill/i)
   })
 
-  test('refuses when there are fewer challenges than players', () => {
+  test('refuses when there are fewer slots than players', () => {
     const { players, categories } = feasibleSetup()
-    const challenges = buildChallenges([{ name: 'Trivia', count: 3 }])
-    const res = solveMatchmaking(players, categories, challenges, { selectN: players.length })
+    const slots = buildSlots([{ name: 'Trivia', count: 3 }])
+    const res = solveMatchmaking(players, categories, slots, { selectN: players.length })
     expect(res.ok).toBe(false)
   })
 })
 
 describe('category coverage preference', () => {
   test('a schedule covers every category when possible, even with zero gap preference', () => {
-    // 4 players, 3 categories x2 challenges: only 4 of 6 challenges get
+    // 4 players, 3 categories x2 slots: only 4 of 6 slots get
     // used, so the solver could double up on two categories and skip one —
     // the coverage penalty must prevent that whenever full coverage exists.
     const categories = ['A', 'B', 'C']
-    const challenges = buildChallenges(categories.map(name => ({ name, count: 2 })))
+    const slots = buildSlots(categories.map(name => ({ name, count: 2 })))
     const rand = rng(11)
     const players = Array.from({ length: 4 }, (_, i) => {
       const perm = shuffle([1, 2, 3], rand)
-      const ranks = {}
-      categories.forEach((c, j) => { ranks[c] = perm[j] })
-      return { name: `P${i + 1}`, ranks }
+      const skills = {}
+      categories.forEach((c, j) => { skills[c] = perm[j] })
+      return { name: `P${i + 1}`, skills }
     })
 
     for (const seed of [1, 42, 777, 31337]) {
-      const res = solveMatchmaking(players, categories, challenges, {
+      const res = solveMatchmaking(players, categories, slots, {
         costFn: () => 0, // no gap preference, like the live matchmaker
         selectN: players.length,
         coverPenaltyPerMissing: 10,
@@ -199,17 +199,17 @@ describe('category coverage preference', () => {
 describe('checkFeasible', () => {
   test('agrees with the solver on feasibility', () => {
     const feasible = feasibleSetup()
-    expect(checkFeasible(feasible.players, feasible.categories, feasible.challenges, { selectN: 8 })).toBe(true)
+    expect(checkFeasible(feasible.players, feasible.categories, feasible.slots, { selectN: 8 })).toBe(true)
 
     const infeasible = infeasibleSetup()
-    expect(checkFeasible(infeasible.players, infeasible.categories, infeasible.challenges, { selectN: 8 })).toBe(false)
+    expect(checkFeasible(infeasible.players, infeasible.categories, infeasible.slots, { selectN: 8 })).toBe(false)
   })
 })
 
 describe('optimizeMatchOrdering', () => {
   test('returns a permutation of its input', () => {
-    const { players, categories, challenges } = feasibleSetup()
-    const res = solveMatchmaking(players, categories, challenges, {
+    const { players, categories, slots } = feasibleSetup()
+    const res = solveMatchmaking(players, categories, slots, {
       targetGap: 1,
       selectN: players.length,
       randomSeed: 42
@@ -222,7 +222,7 @@ describe('optimizeMatchOrdering', () => {
 
   test('avoids back-to-back appearances when an ordering without them exists', () => {
     // M4 shares a player with M1 (A) and M2 (C), but M3 is fully disjoint,
-    // so e.g. M1, M2, M3, M4 has no adjacent matchups sharing a player.
+    // so e.g. M1, M2, M3, M4 has no adjacent challenges sharing a player.
     const assignments = [
       { high: 'A', low: 'B', category: 'Trivia', gap: 1 },
       { high: 'C', low: 'D', category: 'Cardio', gap: 1 },
@@ -239,7 +239,7 @@ describe('optimizeMatchOrdering', () => {
     }
   })
 
-  test('puts a biggest-gap matchup last when the ordering is unconstrained', () => {
+  test('puts a biggest-gap challenge last when the ordering is unconstrained', () => {
     // All players and categories distinct: rest and alternation put no
     // pressure on the order, so the finale bonus decides the closer.
     const assignments = [
@@ -255,8 +255,8 @@ describe('optimizeMatchOrdering', () => {
   })
 
   test('is deterministic for a given seed', () => {
-    const { players, categories, challenges } = feasibleSetup()
-    const res = solveMatchmaking(players, categories, challenges, {
+    const { players, categories, slots } = feasibleSetup()
+    const res = solveMatchmaking(players, categories, slots, {
       targetGap: 1,
       selectN: players.length,
       randomSeed: 42
@@ -304,13 +304,13 @@ describe('rng', () => {
 })
 
 describe('solveSchedule (MAKE MATCHES / RESHUFFLE)', () => {
-  // Each player ranks the 4 categories 1-4, as in the app
+  // Each player orders the 4 categories 1-4, as in the app
   function appSetup() {
     const categories = ['A', 'B', 'C', 'D']
     const r = rng(42)
     const players = Array.from({ length: 8 }, (_, i) => ({
       name: `P${i}`,
-      ranks: Object.fromEntries(shuffle([1, 2, 3, 4], r).map((rank, j) => [categories[j], rank]))
+      skills: Object.fromEntries(shuffle([1, 2, 3, 4], r).map((skill, j) => [categories[j], skill]))
     }))
     return { players, categories, cats: categories.map(name => ({ name, count: 2 })) }
   }
@@ -322,11 +322,11 @@ describe('solveSchedule (MAKE MATCHES / RESHUFFLE)', () => {
     expect(first.ok).toBe(true)
     expect(first.repeats).toBe(0)
 
-    const second = solveSchedule({ ...setup, seed: 2, history: [first.matchups] })
+    const second = solveSchedule({ ...setup, seed: 2, history: [first.schedule] })
     expect(second.ok).toBe(true)
     expect(second.repeats).toBe(0)
-    const before = new Set(first.matchups.map(pairKey))
-    expect(second.matchups.some(m => before.has(pairKey(m)))).toBe(false)
+    const before = new Set(first.schedule.map(pairKey))
+    expect(second.schedule.some(m => before.has(pairKey(m)))).toBe(false)
   })
 
   test('once repeats are unavoidable, it still returns a full schedule', () => {
@@ -335,8 +335,8 @@ describe('solveSchedule (MAKE MATCHES / RESHUFFLE)', () => {
     for (let seed = 1; seed <= 6; seed++) {
       const res = solveSchedule({ ...setup, seed, history })
       expect(res.ok).toBe(true)
-      expect(res.matchups).toHaveLength(setup.players.length)
-      history.push(res.matchups)
+      expect(res.schedule).toHaveLength(setup.players.length)
+      history.push(res.schedule)
     }
   })
 
@@ -344,6 +344,6 @@ describe('solveSchedule (MAKE MATCHES / RESHUFFLE)', () => {
     const setup = appSetup()
     const res = solveSchedule({ ...setup, cats: [{ name: 'A', count: 2 }], seed: 1 })
     expect(res.ok).toBe(false)
-    expect(res.error).toMatch(/challenges/i)
+    expect(res.error).toMatch(/Challenges/)
   })
 })

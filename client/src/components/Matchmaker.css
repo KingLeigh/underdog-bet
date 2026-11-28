@@ -36,12 +36,12 @@
 
 
 
-.mm-rank-pips {
+.mm-skill-pips {
   display: flex;
   gap: 0.25rem;
 }
 
-.mm-rank-pip {
+.mm-skill-pip {
   width: 20px;
   height: 20px;
   border-radius: 50%;
@@ -55,7 +55,7 @@
   color: rgba(255, 255, 255, 0.35);
 }
 
-.mm-rank-pip.on {
+.mm-skill-pip.on {
   background: #fde047;
   border-color: #fde047;
   color: #111;
@@ -346,7 +346,7 @@
   }
 }
 
-/* ---- rankings matrix (collapsible, info-dense) ---- */
+/* ---- Skillset matrix (collapsible, info-dense) ---- */
 .mm-matrix-wrap {
   overflow-x: auto;
   margin-top: 0.6rem;
@@ -382,7 +382,7 @@
   white-space: nowrap;
 }
 
-.mx-rank {
+.mx-skill {
   text-align: center;
   font-family: 'Space Mono', monospace;
   font-weight: 700;
@@ -390,10 +390,10 @@
   color: rgba(255, 255, 255, 0.75);
 }
 
-.mx-rank.top {
+.mx-skill.top {
   color: #fde047;
 }
 
-.mx-rank.bottom {
+.mx-skill.bottom {
   color: rgba(255, 255, 255, 0.35);
 }

@@ -1,10 +1,10 @@
-/* An avatar sits in text like a character: an image is 1em square */
-.avatar-glyph {
+/* A character sits in text like a character: an image is 1em square */
+.character-glyph {
   display: inline-block;
   line-height: 1;
 }
 
-.avatar-img {
+.character-img {
   width: 1em;
   height: 1em;
   object-fit: cover;
@@ -13,19 +13,19 @@
 }
 
 /* ---- picker: join screen, Create, lobby ---- */
-.avatar-picker-wrap {
+.character-picker-wrap {
   width: 100%;
   max-width: 420px;
 }
 
-.avatar-picker {
+.character-picker {
   width: 100%;
   display: grid;
   grid-template-columns: repeat(6, 1fr);
   gap: 0.4rem;
 }
 
-.avatar-option {
+.character-option {
   position: relative;
   aspect-ratio: 1;
   display: flex;
@@ -40,12 +40,12 @@
   padding: 0;
 }
 
-.avatar-option:hover:not(:disabled) {
+.character-option:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.12);
   transform: translateY(-2px);
 }
 
-.avatar-option.picked {
+.character-option.picked {
   background: rgba(253, 224, 71, 0.16);
   border-color: #fde047;
   box-shadow: 0 0 18px rgba(253, 224, 71, 0.35);
@@ -53,22 +53,22 @@
 }
 
 /* A tap picks; the keyboard focus ring stays for keyboard users only */
-.avatar-option:focus:not(:focus-visible) {
+.character-option:focus:not(:focus-visible) {
   outline: none;
 }
-.avatar-option:focus-visible {
+.character-option:focus-visible {
   outline: 2px solid #fde047;
   outline-offset: 2px;
 }
 
 /* Someone else has it */
-.avatar-option:disabled {
+.character-option:disabled {
   cursor: not-allowed;
   opacity: 0.22;
   filter: grayscale(1);
 }
 
-.avatar-picker-label {
+.character-picker-label {
   font-family: 'Space Mono', monospace;
   font-size: 0.72rem;
   font-weight: 700;

@@ -1,10 +1,10 @@
 /**
  * Matchmaker solver: pure functions, no React.
  *
- * Given players with per-category self-ranks and a pool of challenges,
- * finds an assignment of matchups (favorite vs underdog per challenge)
+ * Given players with per-category self-skills and a pool of slots,
+ * finds an assignment of challenges (favorite vs underdog per challenge)
  * where every player appears exactly once as favorite and once as underdog,
- * never plays the same category twice, and rank gaps are as close to the
+ * never plays the same category twice, and Skill gaps are as close to the
  * target as the chosen cost function demands.
  */
 
@@ -53,8 +53,8 @@ export function createCostFunction(targetGap, mode, rand) {
   }
 }
 
-// Expand [{ name, count }] categories into individual challenges
-export function buildChallenges(cats) {
+// Expand [{ name, count }] categories into individual slots
+export function buildSlots(cats) {
   const arr = []
   for (const c of cats) {
     for (let i = 0; i < c.count; i++) {
@@ -94,18 +94,18 @@ function overlapCost(history) {
   }
 }
 
-export function solveMatchmaking(players, categories, challenges, { targetGap, timeLimitMs = 5000, costFn, selectN, coverPenaltyPerMissing = 0, requireCoverAll = false, randomSeed = null, history = null } = {}) {
+export function solveMatchmaking(players, categories, slots, { targetGap, timeLimitMs = 5000, costFn, selectN, coverPenaltyPerMissing = 0, requireCoverAll = false, randomSeed = null, history = null } = {}) {
   const N = players.length
   const M = categories.length
-  const C = challenges.length
+  const C = slots.length
   const need = selectN ?? N
 
-  if (C < need) return { ok: false, reason: `Need at least ${need} challenges; got ${C}.` }
+  if (C < need) return { ok: false, reason: `Need at least ${need} slots; got ${C}.` }
 
-  // Validate ranks
+  // Validate skills
   for (const p of players) {
-    if (!p.ranks) return { ok: false, reason: `Missing ranks for player ${p.name}` }
-    for (const c of categories) if (typeof p.ranks[c] !== 'number') return { ok: false, reason: `Missing numeric rank for ${p.name} in ${c}` }
+    if (!p.skills) return { ok: false, reason: `Missing skills for player ${p.name}` }
+    for (const c of categories) if (typeof p.skills[c] !== 'number') return { ok: false, reason: `Missing numeric skill for ${p.name} in ${c}` }
   }
 
   const _target = Number.isFinite(targetGap) ? targetGap : Math.max(1, Math.ceil(M/2))
@@ -124,11 +124,11 @@ export function solveMatchmaking(players, categories, challenges, { targetGap, t
 
   const catIndex = new Map(categories.map((c,i)=>[c,i]))
 
-  const chans = challenges.map((ch, idx) => {
+  const chans = slots.map((ch, idx) => {
     const pairs = []
     for (let i=0;i<N;i++) for (let j=0;j<N;j++) if (i!==j) {
-      const rHi = players[i].ranks[ch.category]
-      const rLo = players[j].ranks[ch.category]
+      const rHi = players[i].skills[ch.category]
+      const rLo = players[j].skills[ch.category]
       if (rHi < rLo) {
         const gap = Math.abs(rHi-rLo)
         const cost = _cost(gap) + repeats(players[i].name, players[j].name, ch.category)
@@ -146,9 +146,9 @@ export function solveMatchmaking(players, categories, challenges, { targetGap, t
   })
 
   const zeroes = chans.filter(ch=>ch.pairs.length===0).length
-  if (C - zeroes < need) return { ok: false, reason: 'Too many challenges have no valid pairs.' }
+  if (C - zeroes < need) return { ok: false, reason: 'Too many slots have no valid pairs.' }
 
-  // Order challenges by number of pairs (fewest first)
+  // Order slots by number of pairs (fewest first)
   const order = [...chans].map((ch,i)=>({i,len:ch.pairs.length})).sort((a,b)=>{
     const lenDiff = a.len - b.len
     if (lenDiff === 0) {
@@ -279,19 +279,19 @@ export function solveMatchmaking(players, categories, challenges, { targetGap, t
   const assignments = []
   for (let i=0;i<C;i++) {
     if (!useMap.has(i)) continue
-    const ch = challenges[i]
+    const ch = slots[i]
     const pr = useMap.get(i)
     const highPlayer = players[pr.hiIdx]
     const lowPlayer = players[pr.loIdx]
-    const highRank = highPlayer.ranks[ch.category]
-    const lowRank = lowPlayer.ranks[ch.category]
+    const highSkill = highPlayer.skills[ch.category]
+    const lowSkill = lowPlayer.skills[ch.category]
     assignments.push({
-      challengeId: ch.id,
+      slotId: ch.id,
       category: ch.category,
       high: highPlayer.name,
       low: lowPlayer.name,
-      highRank: highRank,
-      lowRank: lowRank,
+      highSkill: highSkill,
+      lowSkill: lowSkill,
       gap: pr.gap,
       cost: _cost(pr.gap)
     })
@@ -309,17 +309,17 @@ export function solveMatchmaking(players, categories, challenges, { targetGap, t
   }
 }
 
-export function checkFeasible(players, categories, challenges, { timeLimitMs = 2000, selectN, requireCoverAll = false } = {}) {
-  const res = solveMatchmaking(players, categories, challenges, { targetGap: 1, timeLimitMs, costFn: () => 0, selectN, coverPenaltyPerMissing: 0, requireCoverAll })
+export function checkFeasible(players, categories, slots, { timeLimitMs = 2000, selectN, requireCoverAll = false } = {}) {
+  const res = solveMatchmaking(players, categories, slots, { targetGap: 1, timeLimitMs, costFn: () => 0, selectN, coverPenaltyPerMissing: 0, requireCoverAll })
   return res.ok
 }
 
-// Order matchups into a play order for the evening. Whole orderings are
+// Order challenges into a play order for the evening. Whole orderings are
 // scored globally (party-sized schedules make this cheap):
-//   1. rest  - maximize the minimum number of matchups between any player's
-//              two appearances (no back-to-back contests, dominant term)
-//   2. flow  - penalize consecutive matchups in the same category
-//   3. finale - bonus when a maximum-gap matchup closes the show
+//   1. rest  - maximize the minimum number of challenges between any player's
+//              two appearances (no back-to-back challenges, dominant term)
+//   2. flow  - penalize consecutive challenges in the same category
+//   3. finale - bonus when a maximum-gap challenge closes the show
 // Seeded random sampling plus swap hill-climbing; deterministic per seed.
 export function optimizeMatchOrdering(assignments, seedValue = null) {
   const n = assignments.length
@@ -399,21 +399,21 @@ export function optimizeMatchOrdering(assignments, seedValue = null) {
 // schedules in `history` costs more (see overlapCost): the first schedule is
 // just the first one the seeded search finds, and each reshuffle is the one
 // furthest from all those before it.
-//   players: [{ name, ranks }], cats: [{ name, count }]
-//   returns { ok: true, matchups, repeats } or { ok: false, error }
+//   players: [{ name, skills }], cats: [{ name, count }]
+//   returns { ok: true, challenges, repeats } or { ok: false, error }
 // A reshuffle stops after 1.5s with the best schedule found so far: once
 // some repeats can't be avoided, proving the fewest possible can take the
 // full 10s, and the extra time almost never finds a better schedule.
 export function solveSchedule({ players, categories, cats, seed, history = [], timeLimitMs = history.length > 0 ? 1500 : 10000 }) {
-  const challenges = buildChallenges(cats)
+  const slots = buildSlots(cats)
   const N = players.length
   if (N < 2) {
     return { ok: false, error: 'Need at least 2 ready Players.' }
   }
-  if (challenges.length < N) {
-    return { ok: false, error: `Not enough Challenges: this game has ${challenges.length} for ${N} Players. Remove a Player, or start a new game with more Challenges.` }
+  if (slots.length < N) {
+    return { ok: false, error: `Not enough Challenges: this game has ${slots.length} for ${N} Players. Remove a Player, or start a new game with more Challenges.` }
   }
-  const res = solveMatchmaking(players, categories, challenges, {
+  const res = solveMatchmaking(players, categories, slots, {
     targetGap: 1,
     timeLimitMs,
     costFn: () => 0,
@@ -437,16 +437,16 @@ export function solveSchedule({ players, categories, cats, seed, history = [], t
     ok: true,
     // Pairings this schedule shares with earlier ones (0: all new)
     repeats: ordered.reduce((n, a) => n + (repeats(a.high, a.low, a.category) > 0 ? 1 : 0), 0),
-    matchups: ordered.map((a, i) => ({
+    schedule: ordered.map((a, i) => ({
       number: i + 1,
       category: a.category,
       high: a.high,
       low: a.low,
-      matchup: `${a.highRank} vs ${a.lowRank}`,
-      highRank: a.highRank,
-      lowRank: a.lowRank,
+      skills: `${a.highSkill} vs ${a.lowSkill}`,
+      highSkill: a.highSkill,
+      lowSkill: a.lowSkill,
       gap: a.gap,
-      challenge: ''
+      name: ''
     }))
   }
 }
