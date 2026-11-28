@@ -194,7 +194,8 @@ function processGameAction(io, game, action, payload, playerID) {
       // A player bets on the live challenge
       const challenge = liveChallenge(game);
       const { choice, points } = payload || {};
-      if (!challenge || !(choice === 0 || choice === 1) || !Number.isFinite(points)) {
+      // Whole points only: the betting chips never make a fraction
+      if (!challenge || !(choice === 0 || choice === 1) || !Number.isInteger(points)) {
         return game;
       }
       // No bets once the lock deadline has passed

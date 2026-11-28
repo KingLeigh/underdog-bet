@@ -252,6 +252,9 @@ test('placeBet rejects non-positive bets and bets above the balance', () => {
   processGameAction(io, game, 'placeBet', { choice: 0, points: -5 }, 'p3');
   // p3 has 100 points: a bet can never exceed the balance
   processGameAction(io, game, 'placeBet', { choice: 0, points: 101 }, 'p3');
+  // Whole points only
+  processGameAction(io, game, 'placeBet', { choice: 0, points: 2.5 }, 'p3');
+  processGameAction(io, game, 'placeBet', { choice: 0, points: 0.001 }, 'p3');
 
   assert.equal(betOf(game, 'p3'), undefined);
 
