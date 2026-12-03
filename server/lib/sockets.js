@@ -115,10 +115,11 @@ function registerSocketHandlers(io) {
       // not a player (no points, no betting, not on the leaderboard)
       const hostPlays = gameConfig.hostPlays !== false;
       const startingPoints = gameConfig.startingPoints || 100;
-      // Minimum balance floor: losses are clamped so no player ever drops
-      // below it (0 allows busting). Clamped into [0, startingPoints].
-      const requestedSafetyNet = Number.isFinite(gameConfig.safetyNet) ? gameConfig.safetyNet : 10;
-      const safetyNet = Math.max(0, Math.min(requestedSafetyNet, startingPoints));
+      // Stipend: Points dealt to every player as each Challenge's betting
+      // opens (0 = none). Replaces the Safety Net: losses are never clamped,
+      // a player can bust, and the stipend puts them back in the game.
+      const requestedStipend = Number.isFinite(gameConfig.stipend) ? Math.floor(gameConfig.stipend) : 10;
+      const stipend = Math.max(0, Math.min(requestedStipend, 1000));
       const maxBet = gameConfig.maxBet || null;
       const bounty = gameConfig.bounty || 'None';
       const bountyAmount = gameConfig.bountyAmount || null;
@@ -130,7 +131,7 @@ function registerSocketHandlers(io) {
         status: 'waiting',
         createdAt: new Date().toISOString(),
         startingPoints: startingPoints,
-        safetyNet: safetyNet,
+        stipend: stipend,
         maxBet: maxBet,
         bounty: bounty,
         bountyAmount: bountyAmount,

@@ -30,7 +30,7 @@ function betOf(game, pid) {
   return game.challenge ? game.challenge.bets[pid] : undefined;
 }
 
-// A 3-player game: p1 hosts, all at 100 points, Safety Net 10
+// A 3-player game: p1 hosts, all at 100 points, no stipend
 function makeGame(overrides = {}) {
   return {
     id: 'TEST01',
@@ -38,7 +38,7 @@ function makeGame(overrides = {}) {
     players: ['p1', 'p2', 'p3'],
     status: 'playing',
     startingPoints: 100,
-    safetyNet: 10,
+    stipend: 0,
     maxBet: null,
     bounty: 'None',
     bountyAmount: null,
@@ -384,45 +384,22 @@ test('the result stays in game state until the host dismisses it', () => {
   assert.equal(game.challenge, null, 'between challenges');
 });
 
-// ---- Safety Net --------------------------------------------------
+// ---- Losses and the Stipend --------------------------------------------
 
-test('losses are clamped at the Safety Net', () => {
-  const game = makeGame({ safetyNet: 10 });
-  propose(io, game);
-
-  processGameAction(io, game, 'placeBet', { choice: 0, points: 100 }, 'p3'); // all-in
-  processGameAction(io, game, 'confirmWinner', { correctChoice: 1 }, 'p1');
-
-  assert.equal(game.playerPoints.p3, 10, 'balance stops at the floor');
-  const emitted = game.challenge.result;
-  assert.equal(emitted.results.find(r => r.playerId === 'p3').pointsChange, '-90',
-    'reported change is the actual clamped loss');
-});
-
-test('a losing bet placed from the floor costs nothing', () => {
-  const game = makeGame({ safetyNet: 10, playerPoints: { p1: 100, p2: 100, p3: 10 } });
-  propose(io, game);
-
-  processGameAction(io, game, 'placeBet', { choice: 0, points: 10 }, 'p3');
-  processGameAction(io, game, 'confirmWinner', { correctChoice: 1 }, 'p1');
-
-  assert.equal(game.playerPoints.p3, 10, 'floor player keeps their balance');
-  const emitted = game.challenge.result;
-  assert.equal(emitted.results.find(r => r.playerId === 'p3').pointsChange, '-0');
-});
-
-test('losses comfortably above the floor are not clamped', () => {
-  const game = makeGame({ safetyNet: 10 });
+test('a lost bet costs the full stake', () => {
+  const game = makeGame();
   propose(io, game);
 
   processGameAction(io, game, 'placeBet', { choice: 0, points: 30 }, 'p3');
   processGameAction(io, game, 'confirmWinner', { correctChoice: 1 }, 'p1');
 
-  assert.equal(game.playerPoints.p3, 70, 'full stake lost away from the floor');
+  assert.equal(game.playerPoints.p3, 70, 'full stake lost');
+  const emitted = game.challenge.result;
+  assert.equal(emitted.results.find(r => r.playerId === 'p3').pointsChange, '-30');
 });
 
-test('with minimum balance 0 a player can bust and can no longer bet', () => {
-  const game = makeGame({ safetyNet: 0, playerPoints: { p1: 100, p2: 100, p3: 40 } });
+test('an all-in loss busts the player to zero, and without a stipend they cannot bet again', () => {
+  const game = makeGame({ playerPoints: { p1: 100, p2: 100, p3: 40 } });
   propose(io, game);
   processGameAction(io, game, 'placeBet', { choice: 0, points: 40 }, 'p3');
   processGameAction(io, game, 'confirmWinner', { correctChoice: 1 }, 'p1');
@@ -434,6 +411,36 @@ test('with minimum balance 0 a player can bust and can no longer bet', () => {
   propose(io, game);
   processGameAction(io, game, 'placeBet', { choice: 0, points: 1 }, 'p3');
   assert.equal(betOf(game, 'p3'), undefined);
+});
+
+test('the stipend is dealt to every player when betting opens', () => {
+  const game = makeGame({ stipend: 10 });
+  propose(io, game);
+
+  assert.deepEqual(game.playerPoints, { p1: 110, p2: 110, p3: 110 },
+    'everyone is dealt the stipend, contestants included');
+});
+
+test('a cancelled challenge restarts without dealing the stipend again', () => {
+  const game = makeGame({ stipend: 10 });
+  propose(io, game);
+  assert.equal(game.playerPoints.p1, 110);
+
+  processGameAction(io, game, 'cancelChallenge', {}, 'p1');
+  processGameAction(io, game, 'startChallenge', { number: 1 }, 'p1');
+
+  assert.ok(game.challenge, 'the challenge restarted');
+  assert.deepEqual(game.playerPoints, { p1: 110, p2: 110, p3: 110 },
+    'no second stipend for the same challenge');
+});
+
+test('the stipend puts a busted player back in the game', () => {
+  const game = makeGame({ stipend: 10, playerPoints: { p1: 100, p2: 100, p3: 0 } });
+  propose(io, game);
+
+  assert.equal(game.playerPoints.p3, 10, 'dealt back in');
+  processGameAction(io, game, 'placeBet', { choice: 0, points: 10 }, 'p3');
+  assert.deepEqual(betOf(game, 'p3'), { choice: 0, points: 10 });
 });
 
 // ---- bounty rules -----------------------------------------------------------

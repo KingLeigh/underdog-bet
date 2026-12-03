@@ -12,11 +12,11 @@ function SettingsPanel({ gameState, challengesPlayed, categories }) {
             <td className="info-value">{gameState?.startingPoints || 100} Points</td>
           </tr>
           <tr>
-            <td className="info-label">Safety Net</td>
+            <td className="info-label">Stipend</td>
             <td className="info-value">
-              {(gameState?.safetyNet || 0) > 0
-                ? `${gameState.safetyNet} Points (losses stop here)`
-                : 'None (Players can bust)'}
+              {(gameState?.stipend || 0) > 0
+                ? `${gameState.stipend} Points dealt each Challenge`
+                : 'None'}
             </td>
           </tr>
           <tr>

@@ -425,7 +425,6 @@ function GameBoard({ spectator = false }) {
                 <ChipBetForm
                   selectedName={selectedOption !== null ? options[selectedOption] : null}
                   currentPoints={playerPoints[playerId] !== undefined ? playerPoints[playerId] : 0}
-                  safetyNet={gameState?.safetyNet || 0}
                   maxBet={gameState?.maxBet}
                   onSubmit={(points) => {
                     placeBet(selectedOption, points)
@@ -442,6 +441,10 @@ function GameBoard({ spectator = false }) {
 
               {bountyPreview ? (
                 <div className="bounty-line">💰 Bounty for the winner: <b>{bountyPreview}</b> Points</div>
+              ) : null}
+
+              {(gameState?.stipend || 0) > 0 ? (
+                <div className="bounty-line">💵 Stipend: everyone was dealt <b>{gameState.stipend}</b> Points</div>
               ) : null}
 
               {/* Status line for everyone who isn't facing the big countdown */}
@@ -701,7 +704,7 @@ function StandingsTable({ standings, stats, roundResults }) {
 }
 
 // Additive chip betting: chips stack (5 then 10 = 15), clamped at the max
-function ChipBetForm({ selectedName, currentPoints, safetyNet, maxBet, onSubmit }) {
+function ChipBetForm({ selectedName, currentPoints, maxBet, onSubmit }) {
   const [bet, setBet] = useState(0)
 
   // Players can never bet more than their balance (optionally clamped by the
@@ -714,10 +717,6 @@ function ChipBetForm({ selectedName, currentPoints, safetyNet, maxBet, onSubmit 
   const addChip = (value) => setBet(b => Math.min(betLimit, b + value))
 
   const canPlace = selectedName !== null && bet > 0 && bet <= betLimit
-
-  // Losses are clamped at the Safety Net, so only the part of the
-  // bet above the floor is actually at risk
-  const atRisk = bet > 0 ? Math.min(bet, Math.max(0, currentPoints - safetyNet)) : null
 
   const ctaLabel = selectedName === null
     ? 'PICK A SIDE'
@@ -749,16 +748,6 @@ function ChipBetForm({ selectedName, currentPoints, safetyNet, maxBet, onSubmit 
       >
         {ctaLabel}
       </button>
-
-      {atRisk !== null && (
-        <div className="risk-line">
-          {atRisk === 0
-            ? 'Risk-free: you\'re at the Safety Net, so a loss costs nothing'
-            : atRisk < bet
-              ? `At risk: ${atRisk} of ${bet} (losses stop at the Safety Net of ${safetyNet})`
-              : `At risk: ${bet} of your ${currentPoints} Points`}
-        </div>
-      )}
     </div>
   )
 }

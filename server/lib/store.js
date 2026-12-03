@@ -35,8 +35,9 @@ function nameKey(name) {
 // Display form of a player name: trimmed, cut to MAX_NAME, first letter
 // upper-cased
 function displayName(name) {
+  // TEMPORARY visual experiment: arcade-style all-caps names. ROLL BACK.
   const trimmed = cleanName(name);
-  return trimmed ? trimmed.charAt(0).toUpperCase() + trimmed.slice(1) : trimmed;
+  return trimmed ? trimmed.toUpperCase() : trimmed;
 }
 
 // Point a player at their current socket (a join, a rejoin, a new player).
@@ -105,8 +106,8 @@ function getPlayerID(socket) {
   return playerID && playerRegistry.get(playerID)?.socketID === socket.id ? playerID : null;
 }
 
-// Point management. Callers are responsible for clamping losses at the
-// game's Safety Net; balances never go negative through bets.
+// Point management. Bets are validated against the balance when placed,
+// so balances never go negative through bets.
 function addPoints(game, playerId, points) {
   if (game.playerPoints[playerId] !== undefined) {
     game.playerPoints[playerId] += points;

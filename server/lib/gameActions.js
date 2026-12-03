@@ -327,6 +327,19 @@ function processGameAction(io, game, action, payload, playerID) {
       const dogOdds = validOdds
         ? requested
         : Math.min(4, 1 + 0.5 * Math.max(1, m.gap || 1));
+      // The Stipend is dealt to every player as betting opens, once per
+      // scheduled Challenge: a cancelled Challenge restarts without paying
+      // again. The Result screen stays pre-stipend (it shows only what the
+      // Challenge itself did); the credit lands with the next betting screen.
+      const stipend = game.stipend || 0;
+      if (!game.stipendPaidFor) game.stipendPaidFor = {};
+      if (stipend > 0 && !game.stipendPaidFor[m.number]) {
+        game.stipendPaidFor[m.number] = true;
+        for (const pid of game.players) {
+          addPoints(game, pid, stipend);
+        }
+        console.log(`Game ${game.id}: stipend of ${stipend} dealt to ${game.players.length} players`);
+      }
       game.challenge = newChallenge(game, {
         number: m.number,
         category: m.category,
@@ -428,11 +441,10 @@ function processGameAction(io, game, action, payload, playerID) {
           addPoints(game, pid, pointsAwarded);
           results.push({ ...base, correct: true, pointsAwarded, pointsChange: `+${pointsAwarded}`, isWinner: isContestant });
         } else {
-          // Wrong: the stake is lost (unaffected by odds), clamped so the
-          // balance never drops below the game's Safety Net
+          // Wrong: the full stake is lost (unaffected by odds). A bet can
+          // never exceed the balance, so the min only guards zero.
           statFor(pid).betLosses++;
-          const safetyNet = game.safetyNet || 0;
-          const loss = Math.min(points, Math.max(0, (game.playerPoints[pid] || 0) - safetyNet));
+          const loss = Math.min(points, game.playerPoints[pid] || 0);
           addPoints(game, pid, -loss);
           results.push({ ...base, correct: false, pointsAwarded: 0, pointsChange: `-${loss}`, isWinner: false });
         }

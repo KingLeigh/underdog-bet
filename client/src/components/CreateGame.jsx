@@ -31,7 +31,7 @@ function CreateGame() {
   const [categories, setCategories] = useState('')
   const [challengeCounts, setChallengeCounts] = useState({}) // category name -> count
   const [startingPoints, setStartingPoints] = useState(100)
-  const [safetyNet, setSafetyNet] = useState(10)
+  const [stipend, setStipend] = useState(10)
   const [maxBet, setMaxBet] = useState(0) // 0 = no limit
   const [bounty, setBounty] = useState('None')
   const [bountyAmount, setBountyAmount] = useState(25)
@@ -39,11 +39,6 @@ function CreateGame() {
 
   const navigate = useNavigate()
   const { createGame, currentGame, playerId, gameState, error, clearError } = useGame()
-
-  // The minimum balance can never exceed the starting points
-  useEffect(() => {
-    setSafetyNet(m => Math.min(m, startingPoints))
-  }, [startingPoints])
 
   // Parse URL parameters and pre-fill the category fields (Challenge List flow)
   useEffect(() => {
@@ -99,7 +94,7 @@ function CreateGame() {
       categories: catList,
       challengesPerCategory: catList.map(name => countFor(name)),
       startingPoints: startingPoints,
-      safetyNet: safetyNet,
+      stipend: stipend,
       maxBet: maxBet === 0 ? null : maxBet,
       bounty: bounty,
       bountyAmount: bounty === 'Fixed' ? bountyAmount : null
@@ -166,13 +161,13 @@ function CreateGame() {
               onStep={(d) => setStartingPoints(s => clamp(s + d, 25, 1000))}
             />
             <Stepper
-              label="Safety Net"
-              value={safetyNet}
-              display={safetyNet === 0 ? 'Bust!' : safetyNet}
+              label="Stipend"
+              value={stipend}
+              display={stipend === 0 ? 'None' : stipend}
               step={5}
               min={0}
-              max={startingPoints}
-              onStep={(d) => setSafetyNet(m => clamp(m + d, 0, startingPoints))}
+              max={100}
+              onStep={(d) => setStipend(s => clamp(s + d, 0, 100))}
             />
             <Stepper
               label="Max Bet"
