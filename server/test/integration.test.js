@@ -256,7 +256,7 @@ test('full game flow over the socket protocol', { timeout: 30000 }, async () => 
   const err2 = once(stranger, 'error');
   stranger.emit('joinGame', { gameId, playerName: 'Latecomer' });
   const e2 = await err2;
-  assert.equal(e2.message, 'Cannot join game that has already started');
+  assert.equal(e2.message, 'No Player called “Latecomer” is in this game — type the name you joined with');
 });
 
 test('a finished game refuses new players', { timeout: 30000 }, async () => {

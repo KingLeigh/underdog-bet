@@ -55,11 +55,16 @@ function registerSocketHandlers(io) {
           socket.to(gameId).emit('gameStateUpdate', game);
           console.log(`Player ${playerName} (${playerID}) rejoined game ${gameId}`);
         } else {
-          // New player trying to join - check if game has already started
+          // New player trying to join - check if game has already started.
+          // Mid-game the only valid join is a returning player, so a name
+          // that matches nobody is most likely a typo: say so.
           if (game.status !== 'waiting') {
+            const who = displayName(playerName);
             socket.emit('error', { message: game.status === 'finished'
               ? 'That game has already finished'
-              : 'Cannot join game that has already started' });
+              : who
+                ? `No Player called “${who}” is in this game — type the name you joined with`
+                : 'Cannot join game that has already started' });
             return;
           }
 

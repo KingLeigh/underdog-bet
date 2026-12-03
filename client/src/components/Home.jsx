@@ -10,6 +10,7 @@ function Home() {
   const [codeError, setCodeError] = useState('')
   const [character, setCharacter] = useState(null)
   const [taken, setTaken] = useState(new Map())
+  const [inviteGame, setInviteGame] = useState(null)
 
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
@@ -23,7 +24,8 @@ function Home() {
       return
     }
     if (gameId.trim()) {
-      joinGame(gameId.trim().toUpperCase(), playerName.trim(), character)
+      // A returning player keeps their existing character: don't send one
+      joinGame(gameId.trim().toUpperCase(), playerName.trim(), rejoining ? null : character)
     }
   }
 
@@ -80,6 +82,7 @@ function Home() {
       .then(res => (res.ok ? res.json() : null))
       .then(game => {
         if (cancelled) return
+        setInviteGame(game)
         const t = takenBy(game)
         setTaken(t)
         setCharacter(prev => (prev && !t.has(prev) ? prev : freeCharacter(t)))
@@ -87,6 +90,26 @@ function Home() {
       .catch(() => {})
     return () => { cancelled = true }
   }, [hasGameParam])
+
+  // The server matches a joiner to an existing player by name (trimmed, cut
+  // to 20 characters, case-insensitive), ignoring their character pick.
+  // Mirror that match here so a returning player sees it as they type.
+  const nameMatchKey = (name) =>
+    Array.from(String(name || '').trim()).slice(0, 20).join('').trim().toLowerCase()
+  const typedKey = nameMatchKey(playerName)
+  const matchedId = typedKey && inviteGame
+    ? Object.keys(inviteGame.playerNames || {}).find(
+        pid => nameMatchKey(inviteGame.playerNames[pid]) === typedKey
+      )
+    : undefined
+  const matchedName = matchedId ? inviteGame.playerNames[matchedId] : null
+  const matchedIsHost = !!matchedId && matchedId === inviteGame.host &&
+    !(inviteGame.players || []).includes(matchedId)
+  // Once the game has started only returning players can connect, so the
+  // invite card asks for a name alone — no character picker
+  const gameStarted = !!inviteGame && inviteGame.status !== 'waiting'
+  const gameFinished = inviteGame?.status === 'finished'
+  const rejoining = gameStarted || !!matchedId
 
   return (
     <div className="home">
@@ -98,8 +121,14 @@ function Home() {
       {hasGameParam ? (
         <div className="join-card">
           <div className="invite-line">
-            You're invited to game <b>{gameId}</b>
+            {gameStarted ? <>Rejoin game <b>{gameId}</b></> : <>You're invited to game <b>{gameId}</b></>}
           </div>
+          {gameStarted && (
+            <p className="join-note">
+              {gameFinished ? 'This game has finished' : 'This game is in progress'} —
+              type the name you joined with to rejoin.
+            </p>
+          )}
           <form onSubmit={handleJoinGame} className="join-form">
             <input
               type="text"
@@ -111,8 +140,18 @@ function Home() {
               required
               autoFocus
             />
-            <CharacterPicker value={character} onChange={setCharacter} taken={taken} />
-            <button type="submit" className="mega-btn">JOIN THE GAME ★</button>
+            {!gameStarted && !matchedId && (
+              <CharacterPicker value={character} onChange={setCharacter} taken={taken} />
+            )}
+            {matchedId && (
+              <p className="welcome-back">
+                Welcome back, <b>{matchedName}</b> — you'll rejoin as{' '}
+                {matchedIsHost ? 'the Host' : 'your existing character'}.
+              </p>
+            )}
+            <button type="submit" className="mega-btn">
+              {rejoining ? 'REJOIN THE GAME ★' : 'JOIN THE GAME ★'}
+            </button>
             {joinError && <div className="code-error">{joinError}</div>}
           </form>
         </div>
