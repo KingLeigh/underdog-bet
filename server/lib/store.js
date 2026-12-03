@@ -35,9 +35,8 @@ function nameKey(name) {
 // Display form of a player name: trimmed, cut to MAX_NAME, first letter
 // upper-cased
 function displayName(name) {
-  // TEMPORARY visual experiment: arcade-style all-caps names. ROLL BACK.
   const trimmed = cleanName(name);
-  return trimmed ? trimmed.toUpperCase() : trimmed;
+  return trimmed ? trimmed.charAt(0).toUpperCase() + trimmed.slice(1) : trimmed;
 }
 
 // Point a player at their current socket (a join, a rejoin, a new player).
