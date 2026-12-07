@@ -27,6 +27,7 @@ function GameBoard({ spectator = false }) {
     placeBet,
     confirmWinner,
     cancelChallenge,
+    openBetting,
     lockBets,
     dismissResult,
     startChallenge,
@@ -50,6 +51,10 @@ function GameBoard({ spectator = false }) {
   const options = challenge?.options || []
   const odds = challenge?.odds || [1, 1]
   const betsLockAt = live ? challenge.betsLockAt : null
+  // A live challenge starts on the VERSES screen: the matchup on show, no
+  // betting until the host opens it. (A challenge restored from an older
+  // save has no flag and counts as open.)
+  const bettingOpen = live && challenge.bettingOpen !== false
 
   // Tick while a bet-lock countdown is running so the remaining seconds
   // (and the flip to "locked") render without any server round trip
@@ -151,11 +156,9 @@ function GameBoard({ spectator = false }) {
     return () => clearTimeout(t)
   }, [skipConfirm])
 
-  // Bounty preview, shown to contestants while a challenge is live: the
-  // server keeps challenge.bounty current as bets arrive
-  const bountyPreview = live && contestants.includes(playerId) && challenge.bounty > 0
-    ? challenge.bounty
-    : null
+  // Bounty on show for everyone while a challenge is live: the server keeps
+  // challenge.bounty current as bets arrive
+  const bountyPreview = live && challenge.bounty > 0 ? challenge.bounty : null
 
   // Before the start, this same URL shows the lobby (the TV watches it
   // without a seat): one link per player for the whole night
@@ -359,9 +362,9 @@ function GameBoard({ spectator = false }) {
               className={[
                 'fighter', side,
                 selectedOption === f.idx || (myBet && myBet.choice === f.idx) ? 'picked' : '',
-                !amPlayer ? 'spectator' : (!canBetOn(f.idx) || myBet ? 'locked' : '')
+                !amPlayer || !bettingOpen ? 'spectator' : (!canBetOn(f.idx) || myBet ? 'locked' : '')
               ].join(' ')}
-              onClick={() => { if (amPlayer && !myBet && canBetOn(f.idx)) setSelectedOption(f.idx) }}
+              onClick={() => { if (amPlayer && bettingOpen && !myBet && canBetOn(f.idx)) setSelectedOption(f.idx) }}
             >
               <span className="character"><Character pid={contestants[f.idx] || f.name} /></span>
               <span className="fighter-name">{f.name}</span>
@@ -380,10 +383,14 @@ function GameBoard({ spectator = false }) {
               {challengeName && category ? (
                 <div className="category-sub">{category}</div>
               ) : null}
+              {bountyPreview ? (
+                <div className="bounty-banner">💰 {bountyPreview} Point Bounty</div>
+              ) : null}
 
               {/* One chip per player, leader first: who's bet, who's still
-                  deciding — betting progress at the top of the stage */}
-              <div className="bet-chips">
+                  deciding — betting progress at the top of the stage.
+                  Not on the VERSES screen: nobody can bet yet. */}
+              {bettingOpen && <div className="bet-chips">
                 {standings.map((p) => {
                   // Everyone receives every bet; contestants' amounts are
                   // hidden here, by design, to keep the tension
@@ -399,7 +406,7 @@ function GameBoard({ spectator = false }) {
                     </span>
                   )
                 })}
-              </div>
+              </div>}
 
               <div className="duel">
                 {fighter(sorted[0], sorted[1], 'left')}
@@ -421,7 +428,7 @@ function GameBoard({ spectator = false }) {
                 </div>
               )}
 
-              {amPlayer && !myBet && !betsLocked && (
+              {amPlayer && bettingOpen && !myBet && !betsLocked && (
                 <ChipBetForm
                   selectedName={selectedOption !== null ? options[selectedOption] : null}
                   currentPoints={playerPoints[playerId] !== undefined ? playerPoints[playerId] : 0}
@@ -439,11 +446,9 @@ function GameBoard({ spectator = false }) {
                 </div>
               )}
 
-              {bountyPreview ? (
-                <div className="bounty-line">💰 Bounty for the winner: <b>{bountyPreview}</b> Points</div>
-              ) : null}
-
-              {(gameState?.stipend || 0) > 0 ? (
+              {/* The stipend lands when betting opens, so the VERSES screen
+                  stays quiet about it */}
+              {bettingOpen && (gameState?.stipend || 0) > 0 ? (
                 <div className="bounty-line">💵 Stipend: everyone was dealt <b>{gameState.stipend}</b> Points</div>
               ) : null}
 
@@ -455,8 +460,17 @@ function GameBoard({ spectator = false }) {
                 <div className="lock-status locked">🔒 Bets are locked</div>
               )}
 
-              {/* Host: lock betting first, then judge the challenge */}
-              {isHost && !betsLockAt && (
+              {/* Host: introduce the matchup, open betting, lock it, then
+                  judge the challenge */}
+              {isHost && !bettingOpen && (
+                <div className="host-lock">
+                  <button className="mega-btn" onClick={openBetting}>
+                    🎲 OPEN BETTING ★
+                  </button>
+                </div>
+              )}
+
+              {isHost && bettingOpen && !betsLockAt && (
                 <div className="host-lock">
                   <button className="mega-btn lock-btn" onClick={lockBets}>
                     🔒 LOCK BETS

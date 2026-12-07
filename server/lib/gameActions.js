@@ -4,7 +4,11 @@
 // the whole game to everyone in it. The current challenge lives inside the
 // game as `game.challenge` — null between challenges, otherwise:
 //   { id, number, category, challenge, options, contestants, odds,
-//     bets: { playerId: { choice, points } }, bounty, betsLockAt, result }
+//     bets: { playerId: { choice, points } }, bounty, bettingOpen,
+//     betsLockAt, result }
+// A challenge starts on the VERSES screen (`bettingOpen: false`): the
+// contestants, labels and payouts are on show while the host introduces
+// them, and no bet is accepted until the host opens betting (openBetting).
 // `bounty` is what the winner would collect right now (kept current as bets
 // arrive, so clients never redo the math), with `result` null while betting
 // is open and set once the host resolves
@@ -21,7 +25,7 @@ function liveChallenge(game) {
 }
 
 function newChallenge(game, fields) {
-  const challenge = { id: Date.now(), ...fields, bets: {}, bounty: 0, betsLockAt: null, result: null };
+  const challenge = { id: Date.now(), ...fields, bets: {}, bounty: 0, bettingOpen: false, betsLockAt: null, result: null };
   challenge.bounty = calculateBountyAmount(game, challenge) || 0;
   return challenge;
 }
@@ -198,6 +202,11 @@ function processGameAction(io, game, action, payload, playerID) {
       if (!challenge || !(choice === 0 || choice === 1) || !Number.isInteger(points)) {
         return game;
       }
+      // No bets on the VERSES screen, before the host opens betting. (A
+      // challenge restored from an older save has no flag and counts as open.)
+      if (challenge.bettingOpen === false) {
+        return game;
+      }
       // No bets once the lock deadline has passed
       if (challenge.betsLockAt && Date.now() >= challenge.betsLockAt) {
         return game;
@@ -327,19 +336,9 @@ function processGameAction(io, game, action, payload, playerID) {
       const dogOdds = validOdds
         ? requested
         : Math.min(4, 1 + 0.5 * Math.max(1, m.gap || 1));
-      // The Stipend is dealt to every player as betting opens, once per
-      // scheduled Challenge: a cancelled Challenge restarts without paying
-      // again. The Result screen stays pre-stipend (it shows only what the
-      // Challenge itself did); the credit lands with the next betting screen.
-      const stipend = game.stipend || 0;
-      if (!game.stipendPaidFor) game.stipendPaidFor = {};
-      if (stipend > 0 && !game.stipendPaidFor[m.number]) {
-        game.stipendPaidFor[m.number] = true;
-        for (const pid of game.players) {
-          addPoints(game, pid, stipend);
-        }
-        console.log(`Game ${game.id}: stipend of ${stipend} dealt to ${game.players.length} players`);
-      }
+      // The challenge opens on the VERSES screen: contestants, labels and
+      // payouts on show while the host introduces them. Bets (and the
+      // Stipend) wait for openBetting.
       game.challenge = newChallenge(game, {
         number: m.number,
         category: m.category,
@@ -376,11 +375,39 @@ function processGameAction(io, game, action, payload, playerID) {
       return game;
     }
 
+    case 'openBetting': {
+      // Host opens betting after the VERSES screen (contestants on stage,
+      // rules explained). The Stipend is dealt to every player as betting
+      // opens, once per scheduled Challenge: a cancelled Challenge reopens
+      // without paying again. The Result screen stays pre-stipend (it shows
+      // only what the Challenge itself did); the credit lands with the next
+      // betting screen.
+      const challenge = liveChallenge(game);
+      if (game.host !== playerID || !challenge || challenge.bettingOpen !== false) {
+        return game;
+      }
+      challenge.bettingOpen = true;
+      const stipend = game.stipend || 0;
+      if (!game.stipendPaidFor) game.stipendPaidFor = {};
+      if (stipend > 0 && challenge.number && !game.stipendPaidFor[challenge.number]) {
+        game.stipendPaidFor[challenge.number] = true;
+        for (const pid of game.players) {
+          addPoints(game, pid, stipend);
+        }
+        console.log(`Game ${game.id}: stipend of ${stipend} dealt to ${game.players.length} players`);
+      }
+      console.log(`Game ${game.id}: betting open on challenge ${challenge.number}`);
+      return game;
+    }
+
     case 'lockBets': {
       // Host locks betting: a 10-second countdown starts, after which no
-      // further bets are accepted (enforced in placeBet by the deadline)
+      // further bets are accepted (enforced in placeBet by the deadline).
+      // Only once betting has actually opened: the VERSES screen has
+      // nothing to lock.
       const challenge = liveChallenge(game);
-      if (game.host === playerID && challenge && !challenge.betsLockAt) {
+      if (game.host === playerID && challenge &&
+          challenge.bettingOpen !== false && !challenge.betsLockAt) {
         challenge.betsLockAt = Date.now() + 10000;
         console.log(`Game ${game.id}: bets locking at ${new Date(challenge.betsLockAt).toISOString()}`);
       }

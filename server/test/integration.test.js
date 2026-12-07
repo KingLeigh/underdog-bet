@@ -165,6 +165,12 @@ test('full game flow over the socket protocol', { timeout: 30000 }, async () => 
   assert.deepEqual(challenge.options, ['Bob', 'Alice'], 'display names derived from IDs');
   assert.deepEqual(challenge.contestants, [hostId, aliceId], 'challenge carries contestant IDs');
   assert.deepEqual(challenge.odds, [1, 2]);
+  assert.equal(challenge.bettingOpen, false, 'a new challenge starts on the VERSES screen');
+
+  // The VERSES screen precedes betting: the host opens it
+  const bettingOpen1 = waitState(alice, gs => gs.challenge && gs.challenge.bettingOpen === true);
+  host.emit('gameAction', { gameId, action: 'openBetting', payload: {} });
+  await bettingOpen1;
 
   // 6. Self-bet rule: Bob (a contestant) betting on Alice is rejected
   host.emit('gameAction', { gameId, action: 'placeBet', payload: { choice: 1, points: 10 } });
@@ -204,6 +210,9 @@ test('full game flow over the socket protocol', { timeout: 30000 }, async () => 
   const proposed2 = waitState(alice, isLive);
   host.emit('gameAction', { gameId, action: 'startChallenge', payload: { number: 2, dogOdds: 1 } });
   await proposed2;
+  const bettingOpen2 = waitState(alice, gs => gs.challenge && gs.challenge.bettingOpen === true);
+  host.emit('gameAction', { gameId, action: 'openBetting', payload: {} });
+  await bettingOpen2;
   const aliceBet = waitState(host, gs => !!gs.challenge.bets[aliceId]);
   alice.emit('gameAction', { gameId, action: 'placeBet', payload: { choice: 1, points: 10 } });
   await aliceBet;
@@ -351,6 +360,9 @@ test('spectator (TV screen) watches a game without a seat', { timeout: 30000 }, 
   const proposed = waitState(tv, isLive);
   host.emit('gameAction', { gameId, action: 'startChallenge', payload: { number: 1, dogOdds: 2 } });
   assert.deepEqual((await proposed).challenge.contestants, [hostId, patId]);
+  const bettingOpen = waitState(tv, gs => gs.challenge && gs.challenge.bettingOpen === true);
+  host.emit('gameAction', { gameId, action: 'openBetting', payload: {} });
+  await bettingOpen;
 
   // The TV cannot act: its bet attempt is ignored, Pat's lands
   tv.emit('gameAction', { gameId, action: 'placeBet', payload: { choice: 0, points: 10 } });
@@ -389,6 +401,9 @@ test('a player who slept through a resolution wakes to the result', { timeout: 3
   const proposed = waitState(kim, isLive);
   host.emit('gameAction', { gameId, action: 'startChallenge', payload: { number: 1, dogOdds: 3 } });
   await proposed;
+  const bettingOpen = waitState(kim, gs => gs.challenge && gs.challenge.bettingOpen === true);
+  host.emit('gameAction', { gameId, action: 'openBetting', payload: {} });
+  await bettingOpen;
   const kimBet = waitState(kim, gs => !!gs.challenge.bets[kimId]);
   kim.emit('gameAction', { gameId, action: 'placeBet', payload: { choice: 0, points: 20 } });
   await kimBet;
@@ -464,6 +479,9 @@ test('emcee mode: a non-player host runs the game',{ timeout: 30000 }, async () 
   const proposed = waitState(dave, isLive);
   emma.emit('gameAction', { gameId, action: 'startChallenge', payload: { number: 1, dogOdds: 2 } });
   await proposed;
+  const bettingOpen = waitState(dave, gs => gs.challenge && gs.challenge.bettingOpen === true);
+  emma.emit('gameAction', { gameId, action: 'openBetting', payload: {} });
+  await bettingOpen;
 
   emma.emit('gameAction', { gameId, action: 'placeBet', payload: { choice: 0, points: 10 } });
   const daveBet = waitState(dave, gs => !!gs.challenge.bets[daveId]);

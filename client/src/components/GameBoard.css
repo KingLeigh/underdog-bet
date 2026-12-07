@@ -296,6 +296,18 @@
   color: #fde047;
 }
 
+/* The Bounty, under the Challenge title: prize money is a headline,
+   in the title's own display type, gold and glowing */
+.bounty-banner {
+  margin-top: 0.2rem;
+  font-family: 'Lilita One', 'Space Grotesk', sans-serif;
+  font-size: clamp(1.4rem, 3.5vw, 2.2rem);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #fde047;
+  text-shadow: 0 6px 30px rgba(253, 224, 71, 0.5);
+}
+
 .bounty-line {
   margin-top: 0.9rem;
   font-size: 1rem;

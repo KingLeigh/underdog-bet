@@ -232,6 +232,12 @@ export function GameProvider({ children, socket }) {
     sendGameAction('cancelChallenge', {})
   }
 
+  // Open betting on the VERSES screen (host): the challenge is introduced
+  // first; bets only flow once the host says so
+  const openBetting = () => {
+    sendGameAction('openBetting', {})
+  }
+
   const lockBets = () => {
     sendGameAction('lockBets', {})
   }
@@ -289,6 +295,7 @@ export function GameProvider({ children, socket }) {
     placeBet,
     confirmWinner,
     cancelChallenge,
+    openBetting,
     lockBets,
     dismissResult,
     startChallenge,
