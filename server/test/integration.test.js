@@ -515,3 +515,50 @@ test('emcee mode: a non-player host runs the game',{ timeout: 30000 }, async () 
   assert.equal(rejoined2.isHost, true);
   assert.equal(rejoined2.gameState.players.length, 2);
 });
+
+test('dynamic mode: createGame validates and reshapes the config', { timeout: 30000 }, async () => {
+  // A Dynamic game: Max Bet dies, the Bounty becomes Fixed-or-House, the
+  // Free Bet (the ante) must exist, and the per-player House Bet appears
+  const host = connect();
+  host.emit('createGame', {
+    playerName: 'Host', ...CATEGORIES,
+    bettingMode: 'dynamic',
+    freeBet: 0,          // floored to 1: the ante can't be nothing
+    maxBet: 50,          // ignored: the market self-caps
+    bounty: 'Average',   // not a Dynamic option: becomes House
+    bountyAmount: 25,
+    houseBet: 999        // clamped to 20
+  });
+  const g = await once(host, 'gameCreated');
+  assert.equal(g.bettingMode, 'dynamic');
+  assert.equal(g.freeBet, 1);
+  assert.equal(g.maxBet, null);
+  assert.equal(g.bounty, 'House');
+  assert.equal(g.bountyAmount, null);
+  assert.equal(g.houseBet, 20);
+
+  // Defaults: no houseBet sent → 5; Fixed keeps its amount
+  const host2 = connect();
+  host2.emit('createGame', {
+    playerName: 'Host', ...CATEGORIES,
+    bettingMode: 'dynamic', freeBet: 10, bounty: 'Fixed', bountyAmount: 25
+  });
+  const g2 = await once(host2, 'gameCreated');
+  assert.equal(g2.houseBet, 5);
+  assert.equal(g2.bounty, 'Fixed');
+  assert.equal(g2.bountyAmount, 25);
+
+  // A fixed game is untouched by the new fields
+  const host3 = connect();
+  host3.emit('createGame', { playerName: 'Host', ...CATEGORIES, maxBet: 50 });
+  const g3 = await once(host3, 'gameCreated');
+  assert.equal(g3.bettingMode, 'fixed');
+  assert.equal(g3.houseBet, null);
+  assert.equal(g3.maxBet, 50);
+
+  // A junk mode is refused outright, like a bad Categories config
+  const host4 = connect();
+  const err = once(host4, 'error');
+  host4.emit('createGame', { playerName: 'Host', ...CATEGORIES, bettingMode: 'parimutuel' });
+  assert.match((await err).message, /betting mode/i);
+});

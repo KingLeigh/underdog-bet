@@ -119,13 +119,31 @@ function registerSocketHandlers(io) {
       // opens (0 = none). Losses are never clamped and a player can bust;
       // the Free Bet puts them back in the game.
       const requestedFreeBet = Number.isFinite(gameConfig.freeBet) ? Math.floor(gameConfig.freeBet) : 10;
-      const freeBet = Math.max(0, Math.min(requestedFreeBet, 1000));
-      const maxBet = gameConfig.maxBet || null;
-      const bounty = gameConfig.bounty || 'None';
-      const bountyAmount = gameConfig.bountyAmount || null;
-      // How betting works for the night. 'fixed' is the only mode today;
-      // it keys into FLOWS (lib/flow.js), where pari-mutuel will plug in.
-      const bettingMode = 'fixed';
+      let freeBet = Math.max(0, Math.min(requestedFreeBet, 1000));
+      let maxBet = gameConfig.maxBet || null;
+      let bounty = gameConfig.bounty || 'None';
+      let bountyAmount = gameConfig.bountyAmount || null;
+      // How betting works for the night: 'fixed' (Host-set odds, the
+      // default) or 'dynamic' (one pot, pari-mutuel prices). Keys into
+      // FLOWS (lib/flow.js).
+      const bettingMode = gameConfig.bettingMode === undefined ? 'fixed' : gameConfig.bettingMode;
+      if (bettingMode !== 'fixed' && bettingMode !== 'dynamic') {
+        socket.emit('error', { message: 'Unknown betting mode' });
+        return;
+      }
+      // Dynamic mode: the Free Bet is the mandatory ante, so it must exist;
+      // the market self-caps so Max Bet doesn't apply; the Bounty is Fixed
+      // or House (the house's winning ticket); the House Bet is the
+      // per-player seed behind the opening line.
+      let houseBet = null;
+      if (bettingMode === 'dynamic') {
+        freeBet = Math.max(1, freeBet);
+        maxBet = null;
+        bounty = bounty === 'Fixed' ? 'Fixed' : 'House';
+        if (bounty !== 'Fixed') bountyAmount = null;
+        const requestedHouseBet = Number.isFinite(gameConfig.houseBet) ? Math.floor(gameConfig.houseBet) : 5;
+        houseBet = Math.max(1, Math.min(requestedHouseBet, 20));
+      }
 
       const gameState = {
         id: gameId,
@@ -139,6 +157,7 @@ function registerSocketHandlers(io) {
         maxBet: maxBet,
         bounty: bounty,
         bountyAmount: bountyAmount,
+        houseBet: houseBet,
         playerPoints: hostPlays ? { [playerID]: startingPoints } : {},
         playerNames: {
           // The host always has a display name, player or not
