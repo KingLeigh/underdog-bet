@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "underdog",
+      "runtimeExecutable": "env",
+      "runtimeArgs": ["NODE_ENV=production", "DATABASE_URL=", "node", "server/index.js"],
+      "port": 3001
+    }
+  ]
+}
