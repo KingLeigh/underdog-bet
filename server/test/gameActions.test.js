@@ -1107,7 +1107,7 @@ test('dynamic resolved from VERSES: the pot is the seed and the Bounty is all of
 
 test('dynamic cancel leaves every balance untouched', () => {
   const game = eightPlayerDynamic();
-  processGameAction(io, game, 'placeBet', { choice: 0, points: 50 }, 'p3');
+  processGameAction(io, game, 'placeBet', { choice: 0, points: 10 }, 'p3');
   const before = { ...game.playerPoints };
   processGameAction(io, game, 'cancelChallenge', {}, 'p1');
   assert.deepEqual(game.playerPoints, before, 'no escrow, nothing to refund');

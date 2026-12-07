@@ -287,14 +287,19 @@ function processGameAction(io, game, action, payload, playerID) {
           challenge.bets[playerID] = { choice, points };
           maybeAdvanceAnte(game);
         } else {
-          // Raising: additive, on the side already taken, forever. The only
-          // size rule is solvency — the cumulative stake can never exceed
-          // the balance (stakes stay in balances until resolution; no
-          // Max Bet in this mode, the market self-caps).
+          // Raising: one-press Free Bet increments, on the side already
+          // taken, forever. Every raise is exactly one Free Bet (the ante
+          // and the raise are the same button, and every stake sits on the
+          // Free Bet lattice, so batched totals can't be amount-
+          // fingerprinted). The only size rule is solvency — the cumulative
+          // stake can never exceed the balance (stakes stay in balances
+          // until resolution; no Max Bet in this mode, the market
+          // self-caps, and a sub-ante remainder is deliberately
+          // unstakeable: no all-in).
           if (!existing || choice !== existing.choice) {
             return game;
           }
-          if (points <= 0 || existing.points + points > balance) {
+          if (points !== (game.freeBet || 0) || existing.points + points > balance) {
             return game;
           }
           existing.points += points;

@@ -242,18 +242,29 @@ test('dynamic: the ante opens with the contestants already in, and the last ante
   assert.equal(challengePhase(game), 'raising', 'the last ante opens the market');
 });
 
-test('dynamic: raises are additive, same side forever, capped by the balance', () => {
+test('dynamic: raises are one-press Free Bet increments, same side forever', () => {
   const game = gameInPhase('raising', 'dynamic');
   // p3 anted 10 on side 0 with a balance of 110 (100 + the Free Bet)
   processGameAction(io, game, 'placeBet', { choice: 1, points: 10 }, 'p3');
   assert.equal(game.challenge.bets.p3.points, 10, 'switching sides is refused');
   processGameAction(io, game, 'placeBet', { choice: 0, points: 25 }, 'p3');
-  assert.equal(game.challenge.bets.p3.points, 35, 'a raise stacks onto the stake');
-  processGameAction(io, game, 'placeBet', { choice: 0, points: 76 }, 'p3');
-  assert.equal(game.challenge.bets.p3.points, 35, 'a raise past the balance is refused');
-  processGameAction(io, game, 'placeBet', { choice: 0, points: 75 }, 'p3');
-  assert.equal(game.challenge.bets.p3.points, 110, 'the cumulative stake may reach the whole balance');
+  assert.equal(game.challenge.bets.p3.points, 10, 'a raise is exactly one Free Bet, nothing else');
+  processGameAction(io, game, 'placeBet', { choice: 0, points: 10 }, 'p3');
+  processGameAction(io, game, 'placeBet', { choice: 0, points: 10 }, 'p3');
+  assert.equal(game.challenge.bets.p3.points, 30, 'each press stacks one Free Bet');
+  // Press down to the last full increment: 110 balance holds 11 antes
+  for (let i = 0; i < 20; i++) {
+    processGameAction(io, game, 'placeBet', { choice: 0, points: 10 }, 'p3');
+  }
+  assert.equal(game.challenge.bets.p3.points, 110, 'presses stop at the last full Free Bet');
   assert.equal(game.playerPoints.p3, 110, 'stakes never leave the balance before resolution');
+
+  // A sub-ante remainder is unstakeable: 5 + the dealt 10 = a 15 balance,
+  // which holds the ante but not one more full Free Bet
+  const poor = gameInPhase('raising', 'dynamic', { playerPoints: { p1: 100, p2: 100, p3: 5 } });
+  assert.equal(poor.challenge.bets.p3.points, 10);
+  processGameAction(io, poor, 'placeBet', { choice: 0, points: 10 }, 'p3');
+  assert.equal(poor.challenge.bets.p3.points, 10, 'headroom under a Free Bet refuses the press');
 });
 
 // ---- The lazy ante settlement ----------------------------------------------
