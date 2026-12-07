@@ -770,6 +770,40 @@
   cursor: default;
 }
 
+/* ---- the tote (Dynamic): side totals and the pot, batched ----
+   The quiet layer under the fighter cards: mono, uppercase, dim. The live
+   prices are already on the cards; this strip is the money behind them. */
+.tote-strip {
+  margin-top: 1.1rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 0.4rem 1.4rem;
+  font-family: 'Space Mono', monospace;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.tote-strip .tote-pot {
+  color: #fde047;
+  font-size: 0.95rem;
+}
+
+/* A player whose balance can't cover another one-Free-Bet press */
+.raise-dry {
+  margin-top: 1.2rem;
+  font-family: 'Space Mono', monospace;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.45);
+}
+
 /* ---- bet locking ---- */
 .lock-countdown {
   margin-top: 1.6rem;

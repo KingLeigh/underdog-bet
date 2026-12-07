@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { useGame } from '../../contexts/GameContext'
+import { splitSeed } from '../../lib/pool'
 
 // Between Challenges (game.challenge is null): the host browses the
 // unresolved schedule with ‹ ›, sets the Underdog's odds and starts the
@@ -26,14 +27,12 @@ function BetweenScreen({ label, viewed, pos, maxPos, setPos }) {
   const [nextDogOdds, setNextDogOdds] = useState(defaultDogOdds)
 
   // Dynamic: the same stepper is also the allocator — the line splits the
-  // house's seed between the sides (mirrors pool.splitSeed), and under a
-  // House Bounty the seed on a side is that winner's expected prize.
+  // house's seed between the sides, and under a House Bounty the seed on a
+  // side is that winner's expected prize.
   const dynamic = gameState?.bettingMode === 'dynamic'
-  const seedTotal = dynamic
-    ? (gameState?.houseBet || 0) * (gameState?.players?.length || 0)
-    : 0
-  const seedDog = dynamic ? Math.max(1, Math.round(seedTotal / (nextDogOdds + 1))) : 0
-  const seedFav = Math.max(1, seedTotal - seedDog)
+  const [seedFav, seedDog] = dynamic
+    ? splitSeed((gameState?.houseBet || 0) * (gameState?.players?.length || 0), nextDogOdds)
+    : [0, 0]
   const [skipConfirm, setSkipConfirm] = useState(false)
   const viewedKey = viewed ? viewed.number : 'none'
   useEffect(() => {

@@ -10,6 +10,7 @@ import WinnerScreen from './board/WinnerScreen'
 import BetweenScreen from './board/BetweenScreen'
 import VersesScreen from './board/VersesScreen'
 import BettingScreen from './board/BettingScreen'
+import DynamicBettingScreen from './board/DynamicBettingScreen'
 import ResultScreen from './board/ResultScreen'
 import './GameBoard.css'
 
@@ -21,7 +22,10 @@ import './GameBoard.css'
 //   no challenge        → BetweenScreen (host picks the next Challenge)
 //   phase 'verses'      → VersesScreen (introductions, betting closed)
 //   phase 'betting' /
-//         'locking'     → BettingScreen (the market, then the countdown)
+//         'locking'     → BettingScreen (fixed odds: the market, then the
+//                         countdown) — in Dynamic mode the live phases
+//                         ('ante'/'raising'/'locking') go to
+//                         DynamicBettingScreen instead
 //   phase 'resolved'    → ResultScreen (until the host moves on)
 // Everything below the screen (standings, game info, footer) is the frame.
 //
@@ -135,6 +139,8 @@ function GameBoard({ spectator = false }) {
     <VersesScreen key={challenge.id} label={challengeLabel} />
   ) : phase === 'resolved' ? (
     <ResultScreen key={challenge.id} standings={standings} openCount={openChallenges.length} />
+  ) : gameState.bettingMode === 'dynamic' ? (
+    <DynamicBettingScreen key={challenge.id} label={challengeLabel} standings={standings} spectator={spectator} />
   ) : (
     <BettingScreen key={challenge.id} label={challengeLabel} standings={standings} spectator={spectator} />
   )

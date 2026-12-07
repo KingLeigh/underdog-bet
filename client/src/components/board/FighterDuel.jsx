@@ -7,8 +7,11 @@ import Character from '../Character'
 // are labels on things, not information of their own). `interactive` says
 // whether picking a side is possible right now (a player, betting open);
 // otherwise the cards render as spectator views — the VERSES screen and
-// the TV both pass false.
-function FighterDuel({ challenge, interactive = false, selectedOption = null, myBet = null, onPick = () => {} }) {
+// the TV both pass false. In Dynamic mode `prices` carries the tote's
+// gross multipliers into the odds slot (the opening line during the ante,
+// the live batched price once raising opens); the FAVORITE/UNDERDOG tags
+// and the card order stay with the opening line either way.
+function FighterDuel({ challenge, interactive = false, selectedOption = null, myBet = null, onPick = () => {}, prices = null }) {
   const { playerId, playerSkillsets } = useGame()
 
   const options = challenge.options || []
@@ -52,7 +55,7 @@ function FighterDuel({ challenge, interactive = false, selectedOption = null, my
       <span className={`fighter-tag ${f.odds === other.odds ? 'even' : (f.odds < other.odds ? 'favorite' : 'underdog')}`}>
         {tagFor(f, other)}
       </span>
-      <span className="fighter-odds">{f.odds}× <span className="odds-word">payout</span></span>
+      <span className="fighter-odds">{prices ? prices[f.idx] : f.odds}× <span className="odds-word">payout</span></span>
       {skillFor(f.idx) ? <span className="fighter-skill">Skill #{skillFor(f.idx)}</span> : null}
     </button>
   )
