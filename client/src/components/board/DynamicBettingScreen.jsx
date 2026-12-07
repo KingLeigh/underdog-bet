@@ -144,7 +144,10 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
       {!anteOpen && (
         <div className="tote-strip">
           <span className="tote-side">{options[0]} {market.sides[0]} · {market.counts[0]} in</span>
-          <span className="tote-pot">Pot {market.pot}</span>
+          {/* Keyed by value: a batch tick remounts the pot so its bump
+              animation runs — anonymous heat, never a face (TV theatre
+              follows the disclosure levels; see TODO.md, visibility) */}
+          <span className="tote-pot" key={market.pot}>Pot {market.pot}</span>
           <span className="tote-side">{options[1]} {market.sides[1]} · {market.counts[1]} in</span>
         </div>
       )}
@@ -197,9 +200,12 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
       {/* During the ante: who's in, who's still deciding — participation
           only. No amounts, no sides; the chips retire at the reveal. */}
       {anteOpen && (
-        <div className="bet-chips">
+        <div className="bet-chips ante-chips">
           {standings.map((p) => {
             const anted = !!bets[p.id]
+            // The 'placed' class landing on the chip runs the ante pop —
+            // the roll-call flourish (participation is already public;
+            // side hidden, amount fixed, so the pop leaks nothing)
             return (
               <span key={p.id} className={`bet-chip ${anted ? 'placed' : 'waiting'}`}>
                 {p.position === 1 ? <span className="bet-chip-crown">🏆</span> : null}

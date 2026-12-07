@@ -791,6 +791,27 @@
 .tote-strip .tote-pot {
   color: #fde047;
   font-size: 0.95rem;
+  display: inline-block;
+  animation: pot-tick 0.6s ease;
+}
+
+/* Anonymous heat: the pot bumps when a batch tick lands money (the span
+   is keyed by value, so each change re-runs this) — no faces, no sides */
+@keyframes pot-tick {
+  0% { transform: scale(1.35); text-shadow: 0 0 24px rgba(253, 224, 71, 0.9); }
+  100% { transform: scale(1); }
+}
+
+/* The ante roll-call: a chip pops as its Player's ante lands (Dynamic
+   only — fixed mode's chips carry amounts and stay still) */
+.ante-chips .bet-chip.placed {
+  animation: ante-pop 0.5s ease;
+}
+
+@keyframes ante-pop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.18); }
+  100% { transform: scale(1); }
 }
 
 /* A player whose balance can't cover another one-Free-Bet press */
