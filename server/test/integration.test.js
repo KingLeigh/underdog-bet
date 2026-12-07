@@ -562,3 +562,97 @@ test('dynamic mode: createGame validates and reshapes the config', { timeout: 30
   host4.emit('createGame', { playerName: 'Host', ...CATEGORIES, bettingMode: 'parimutuel' });
   assert.match((await err).message, /betting mode/i);
 });
+
+test('dynamic mode: a full market over the socket protocol', { timeout: 30000 }, async () => {
+  // Bob (host, favorite) vs Alice, with Carol and Dana betting: ante,
+  // auto-advance, a one-press raise, lock, and the pot settling with the
+  // House ticket — exact balances all the way down.
+  const host = connect();
+  host.emit('createGame', {
+    playerName: 'Bob', startingPoints: 100,
+    categories: ['Trivia', 'Cardio'], challengesPerCategory: [1, 1],
+    bettingMode: 'dynamic', freeBet: 10, houseBet: 5, bounty: 'House'
+  });
+  const created = await once(host, 'gameCreated');
+  const gameId = created.id;
+  const hostId = created.playerID;
+
+  const others = [];
+  for (const name of ['Alice', 'Carol', 'Dana']) {
+    const s = connect();
+    s.emit('joinGame', { gameId, playerName: name });
+    others.push([s, (await once(s, 'gameJoined')).playerID]);
+  }
+  const [[alice, aliceId], [carol, carolId], [dana, danaId]] = others;
+
+  await saveSkillsetsAndStart(host, gameId, [[host, hostId], ...others],
+    [[hostId, aliceId, 'Trivia'], [danaId, carolId, 'Cardio']], host);
+
+  // Challenge 1 at a 4× line: 4 players × House Bet 5 = 20, split 16/4
+  const proposed = waitState(host, isLive);
+  host.emit('gameAction', { gameId, action: 'startChallenge', payload: { number: 1, dogOdds: 4 } });
+  const versus = (await proposed).challenge;
+  assert.equal(versus.phase, 'verses');
+  assert.deepEqual(versus.seed, [16, 4], 'the opening line split the seed');
+
+  // openBetting enters the ante with both contestants already in
+  const anteOpen = waitState(carol, gs => gs.challenge && gs.challenge.phase === 'ante');
+  host.emit('gameAction', { gameId, action: 'openBetting', payload: {} });
+  const ante = (await anteOpen).challenge;
+  assert.deepEqual(ante.bets[hostId], { choice: 0, points: 10 }, 'the favorite is auto-anted on themselves');
+  assert.deepEqual(ante.bets[aliceId], { choice: 1, points: 10 }, 'the dog is auto-anted on themselves');
+
+  // Carol antes; the market stays dark (still 'ante')
+  const carolIn = waitState(host, gs => !!gs.challenge.bets[carolId]);
+  carol.emit('gameAction', { gameId, action: 'placeBet', payload: { choice: 0, points: 10 } });
+  assert.equal((await carolIn).challenge.phase, 'ante', 'one ante still owed');
+
+  // Dana's ante is the last: the tote reveals (raising opens)
+  const revealed = waitState(host, gs => gs.challenge.phase === 'raising');
+  dana.emit('gameAction', { gameId, action: 'placeBet', payload: { choice: 0, points: 10 } });
+  await revealed;
+
+  // Carol presses once more: +1 Free Bet on her side, nothing else accepted
+  const raised = waitState(host, gs => gs.challenge.bets[carolId].points === 20);
+  carol.emit('gameAction', { gameId, action: 'placeBet', payload: { choice: 0, points: 25 } });
+  carol.emit('gameAction', { gameId, action: 'placeBet', payload: { choice: 0, points: 10 } });
+  await raised;
+
+  // Lock, then the favorite wins. Sides [56, 14], pot 70, m = 1.25:
+  // Bob +2 bet +20 House ticket, Carol +5, Dana +2, Alice −10.
+  const locking = waitState(host, gs => gs.challenge.phase === 'locking');
+  host.emit('gameAction', { gameId, action: 'lockBets', payload: {} });
+  await locking;
+  const resolved = waitState(host, isResolved);
+  host.emit('gameAction', { gameId, action: 'confirmWinner', payload: { correctChoice: 0 } });
+  const after = await resolved;
+  assert.equal(after.challenge.result.bountyAmount, 20, 'the House ticket pays the Challenge winner');
+  assert.equal(after.challenge.result.multiplier, 1.25, 'the settled price rides in the result');
+  assert.deepEqual(after.challenge.result.pool, { sides: [56, 14], pot: 70 });
+  assert.equal(after.playerPoints[hostId], 132, 'Bob: 110 + 2 bet + 20 Bounty');
+  assert.equal(after.playerPoints[carolId], 115, 'Carol: 110 + 5 on a doubled stake');
+  assert.equal(after.playerPoints[danaId], 112, 'Dana: 110 + 2');
+  assert.equal(after.playerPoints[aliceId], 100, 'Alice: the ante, gone');
+
+  // Challenge 2: the host's ante countdown is a clock deadline, not a flip
+  const between = waitState(host, gs => gs.challenge === null);
+  host.emit('gameAction', { gameId, action: 'dismissResult', payload: {} });
+  await between;
+  const proposed2 = waitState(host, isLive);
+  host.emit('gameAction', { gameId, action: 'startChallenge', payload: { number: 2, dogOdds: 4 } });
+  await proposed2;
+  const anteOpen2 = waitState(host, gs => gs.challenge && gs.challenge.phase === 'ante');
+  host.emit('gameAction', { gameId, action: 'openBetting', payload: {} });
+  await anteOpen2;
+  const deadlineSet = waitState(host, gs => !!gs.challenge.anteLockAt);
+  host.emit('gameAction', { gameId, action: 'lockAntes', payload: {} });
+  const withDeadline = await deadlineSet;
+  assert.equal(withDeadline.challenge.phase, 'ante', 'the deadline alone flips nothing');
+  assert.ok(withDeadline.challenge.anteLockAt > Date.now());
+
+  // Cancelling a dynamic challenge touches no balances (no escrow)
+  const cancelled = waitState(host, gs => gs.challenge === null);
+  host.emit('gameAction', { gameId, action: 'cancelChallenge', payload: {} });
+  const final = await cancelled;
+  assert.equal(final.playerPoints[carolId], 125, 'Carol holds her resolved winnings + this round deal');
+});
