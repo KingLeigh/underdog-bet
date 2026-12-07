@@ -29,6 +29,7 @@ const persistence = require('./persistence');
 const characters = require('./characters');
 const { actionAllowed } = require('./flow');
 const ledger = require('./ledger');
+const pool = require('./pool');
 
 // The challenge still taking bets or awaiting a winner (not yet resolved)
 function liveChallenge(game) {
@@ -37,8 +38,8 @@ function liveChallenge(game) {
 
 function newChallenge(game, fields) {
   const challenge = {
-    id: Date.now(), ...fields, phase: 'verses', bets: {}, escrow: {},
-    bounty: 0, betsLockAt: null, anteLockAt: null, seed: null, result: null
+    id: Date.now(), seed: null, ...fields, phase: 'verses', bets: {},
+    escrow: {}, bounty: 0, betsLockAt: null, anteLockAt: null, result: null
   };
   challenge.bounty = calculateBountyAmount(game, challenge) || 0;
   return challenge;
@@ -410,14 +411,18 @@ function processGameAction(io, game, action, payload, playerID) {
         : Math.min(4, 1 + 0.5 * Math.max(1, m.gap || 1));
       // The challenge opens on the VERSES screen: contestants, labels and
       // payouts on show while the host introduces them. Bets (and the
-      // Free Bet) wait for openBetting.
+      // Free Bet) wait for openBetting. In dynamic mode the same dogOdds
+      // number becomes the opening line instead of a payout: the house's
+      // seed (House Bet × players) splits across the sides by it, and the
+      // market takes over from there.
       game.challenge = newChallenge(game, {
         number: m.number,
         category: m.category,
         name: m.name || '',
         options,
         contestants: [m.highId, m.lowId],
-        odds: [1, dogOdds]
+        odds: [1, dogOdds],
+        seed: isDynamic(game) ? pool.splitSeed((game.houseBet || 0) * game.players.length, dogOdds) : null
       });
       console.log(`Game ${game.id}: challenge ${m.number}/${list.length} proposed - "${options[0]}" vs "${options[1]}" (${m.category}, ${dogOdds}x)`);
       return game;

@@ -987,3 +987,19 @@ test('skillsetsComplete flips only when every player has submitted', () => {
   processGameAction(io, game, 'saveSkillset', { skillset: { A: 1, B: 2 } }, 'p3');
   assert.equal(game.skillsetsComplete, true);
 });
+
+// ---- Dynamic mode: the opening line becomes the seed ------------------------
+
+test('dynamic startChallenge seeds the pot by the opening line', () => {
+  const game = makeGame({ bettingMode: 'dynamic', houseBet: 5, freeBet: 10, bounty: 'House' });
+  propose(io, game, { odds2: 4, open: false });
+  // 3 players × House Bet 5 = 15, split 4:1 → 12/3
+  assert.deepEqual(game.challenge.seed, [12, 3]);
+  assert.deepEqual(game.challenge.odds, [1, 4], 'the line number itself still rides along');
+});
+
+test('fixed startChallenge carries no seed', () => {
+  const game = makeGame();
+  propose(io, game, { odds2: 4, open: false });
+  assert.equal(game.challenge.seed, null);
+});
