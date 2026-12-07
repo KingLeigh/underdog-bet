@@ -9,10 +9,11 @@
 //     never change the total, so any abort path that calls releaseEscrow is
 //     money-correct by construction.
 //
-// Fixed-odds mode never escrows (a bet is only a recorded intention until
-// confirmWinner moves the money), so its releaseEscrow calls are no-ops —
-// but the abort paths are already correct for a mode that does escrow
-// stakes, which pari-mutuel will.
+// NEITHER mode escrows today: in both, a bet is only a recorded intention
+// until confirmWinner moves the money (dynamic's pot is computed from the
+// recorded bets, decided 2026-12-06), so every releaseEscrow call is a
+// no-op. The ops stay as abort-path insurance: any future mode that does
+// hold stakes in flight inherits money-correct cancel/remove for free.
 
 const { addPoints } = require('./store');
 

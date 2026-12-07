@@ -1003,3 +1003,113 @@ test('fixed startChallenge carries no seed', () => {
   propose(io, game, { odds2: 4, open: false });
   assert.equal(game.challenge.seed, null);
 });
+
+// ---- Dynamic mode: resolution against the pot -------------------------------
+// Fixtures are the design spec's worked numbers (TODO.md's Dynamic bullet):
+// 8 players, House Bet 5 (seed 40 split 32/8 at a 4x line), antes of 10,
+// six bystanders on the favorite, the dog forced onto themselves.
+
+function eightPlayerDynamic(overrides = {}) {
+  const players = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8'];
+  const game = makeGame({
+    bettingMode: 'dynamic', houseBet: 5, freeBet: 10, bounty: 'House', bountyAmount: null,
+    players,
+    playerPoints: Object.fromEntries(players.map(p => [p, 100])),
+    playerNames: Object.fromEntries(players.map((p, i) => [p, `P${i + 1}`])),
+    ...overrides
+  });
+  // p1 (favorite) vs p2 (dog) at a 4x line; openBetting deals the Free Bet
+  // and auto-antes both contestants, then the six bystanders ante the favorite
+  propose(io, game, { odds2: 4 });
+  for (const p of ['p3', 'p4', 'p5', 'p6', 'p7', 'p8']) {
+    processGameAction(io, game, 'placeBet', { choice: 0, points: 10 }, p);
+  }
+  return game;
+}
+
+test('dynamic resolution, the consensus favorite wins: +1 a backer, Bounty 37', () => {
+  const game = eightPlayerDynamic();
+  assert.equal(game.challenge.phase, 'raising', 'all antes in');
+  assert.deepEqual(game.challenge.seed, [32, 8]);
+
+  processGameAction(io, game, 'confirmWinner', { correctChoice: 0 }, 'p1');
+  const r = game.challenge.result;
+  // Balances: everyone started 100 and was dealt 10. Favorite backers net
+  // +1 each (floor(10*120/102) - 10); the winner adds the House ticket 37;
+  // the dog forfeits their ante.
+  assert.equal(game.playerPoints.p1, 148, 'winner: 110 + 1 bet + 37 Bounty');
+  assert.equal(game.playerPoints.p3, 111, 'a backer nets +1');
+  assert.equal(game.playerPoints.p2, 100, 'the dog loses the ante');
+  assert.equal(r.bountyAmount, 37);
+  assert.equal(r.multiplier, 1.18, 'the winning side settled at 120/102');
+  assert.deepEqual(r.pool, { sides: [102, 18], pot: 120 });
+  // Net injection = seed minus dust: 7 x +1 + 37 - 10 = 34 = 40 - 6
+  const total = Object.values(game.playerPoints).reduce((a, b) => a + b, 0);
+  assert.equal(total, 8 * 110 + 34);
+});
+
+test('dynamic resolution, the doubted dog upsets: self-ante +56, Bounty 53', () => {
+  const game = eightPlayerDynamic();
+  processGameAction(io, game, 'confirmWinner', { correctChoice: 1 }, 'p1');
+  const r = game.challenge.result;
+  assert.equal(game.playerPoints.p2, 219, 'the dog: 110 + 56 bet + 53 Bounty');
+  assert.equal(game.playerPoints.p1, 100, 'the favorite loses the ante');
+  assert.equal(game.playerPoints.p3, 100, 'a backer loses the ante');
+  assert.equal(r.bountyAmount, 53);
+  assert.equal(r.multiplier, 6.67);
+});
+
+test('dynamic with a Fixed Bounty: flat amount, the house ticket burns', () => {
+  const game = eightPlayerDynamic({ bounty: 'Fixed', bountyAmount: 25 });
+  processGameAction(io, game, 'confirmWinner', { correctChoice: 0 }, 'p1');
+  assert.equal(game.playerPoints.p1, 136, 'winner: 110 + 1 bet + 25 flat Bounty');
+  assert.equal(game.challenge.result.bountyAmount, 25);
+  // The house ticket (37) was never minted: injection is 7 - 10 + 25 = 22
+  const total = Object.values(game.playerPoints).reduce((a, b) => a + b, 0);
+  assert.equal(total, 8 * 110 + 22);
+});
+
+test('dynamic crowd-vs-line: the deserted favorite pays 138, the agreed dog 29', () => {
+  // Seed 64/16 (House Bet 10 at 4x); the six bystanders all back the dog
+  const build = () => {
+    const players = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8'];
+    const game = makeGame({
+      bettingMode: 'dynamic', houseBet: 10, freeBet: 10, bounty: 'House',
+      players,
+      playerPoints: Object.fromEntries(players.map(p => [p, 100])),
+      playerNames: Object.fromEntries(players.map((p, i) => [p, `P${i + 1}`]))
+    });
+    propose(io, game, { odds2: 4 });
+    for (const p of ['p3', 'p4', 'p5', 'p6', 'p7', 'p8']) {
+      processGameAction(io, game, 'placeBet', { choice: 1, points: 10 }, p);
+    }
+    return game;
+  };
+  const favWins = build();
+  assert.deepEqual(favWins.challenge.seed, [64, 16]);
+  processGameAction(io, favWins, 'confirmWinner', { correctChoice: 0 }, 'p1');
+  assert.equal(favWins.challenge.result.bountyAmount, 138, 'the house ticket on an unbacked winner');
+
+  const dogWins = build();
+  processGameAction(io, dogWins, 'confirmWinner', { correctChoice: 1 }, 'p1');
+  assert.equal(dogWins.challenge.result.bountyAmount, 29, 'the crowd-diluted ticket');
+});
+
+test('dynamic resolved from VERSES: the pot is the seed and the Bounty is all of it', () => {
+  const game = makeGame({ bettingMode: 'dynamic', houseBet: 5, freeBet: 10, bounty: 'House' });
+  propose(io, game, { odds2: 4, open: false });
+  assert.deepEqual(game.challenge.seed, [12, 3]);
+  processGameAction(io, game, 'confirmWinner', { correctChoice: 0 }, 'p1');
+  // No bets: the house's winning ticket is the entire seed
+  assert.equal(game.challenge.result.bountyAmount, 15);
+  assert.equal(game.playerPoints.p1, 115, 'no deal happened; just the Bounty');
+});
+
+test('dynamic cancel leaves every balance untouched', () => {
+  const game = eightPlayerDynamic();
+  processGameAction(io, game, 'placeBet', { choice: 0, points: 50 }, 'p3');
+  const before = { ...game.playerPoints };
+  processGameAction(io, game, 'cancelChallenge', {}, 'p1');
+  assert.deepEqual(game.playerPoints, before, 'no escrow, nothing to refund');
+  assert.equal(game.challenge, null);
+});

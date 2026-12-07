@@ -538,6 +538,13 @@ function processGameAction(io, game, action, payload, playerID) {
         else statFor(cid).challengeLosses++;
       }
 
+      // Dynamic mode settles against the pot: the winning side splits
+      // seed + stakes pro rata, integer-exact. A winner's balance delta is
+      // their gross ticket minus the stake (which never left the balance);
+      // under a House bounty the house's own winning ticket goes to the
+      // Challenge winner, and under Fixed it simply never mints (burns).
+      const market = isDynamic(game) ? pool.poolMath(challenge, game.bounty) : null;
+
       const results = [];
       for (const [pid, { choice, points }] of Object.entries(challenge.bets)) {
         const isContestant = challenge.contestants.includes(pid);
@@ -545,13 +552,20 @@ function processGameAction(io, game, action, payload, playerID) {
           game.challengesPlayed[pid] = (game.challengesPlayed[pid] || 0) + 1;
         }
         statFor(pid).totalBet += points;
-        const odds = challenge.odds[choice];
+        // The price this bet settled at: fixed odds, or the side's final
+        // tote multiplier (display only — dynamic money never touches it)
+        const odds = market
+          ? Math.round(market.multipliers[choice] * 100) / 100
+          : challenge.odds[choice];
         const base = { playerId: pid, playerName: game.playerNames[pid] || 'Unknown Player', choice, points, odds };
 
         if (choice === correctChoice) {
-          // Correct: the stake multiplied by the odds (floored)
+          // Correct: stake × odds in fixed mode, the pro-rata ticket in
+          // dynamic — both floored, both a pure balance delta
           statFor(pid).betWins++;
-          const pointsAwarded = Math.floor(points * odds);
+          const pointsAwarded = market
+            ? market.payout(points, correctChoice) - points
+            : Math.floor(points * challenge.odds[choice]);
           ledger.payout(game, pid, pointsAwarded);
           results.push({ ...base, correct: true, pointsAwarded, pointsChange: `+${pointsAwarded}`, isWinner: isContestant });
         } else {
@@ -564,12 +578,23 @@ function processGameAction(io, game, action, payload, playerID) {
         }
       }
 
-      if (bountyAmount && bountyAmount > 0 && winnerPlayerId) {
-        ledger.payout(game, winnerPlayerId, bountyAmount);
+      // The Bounty: the house's winning ticket under House, the configured
+      // flat amount otherwise
+      const finalBounty = market && game.bounty === 'House'
+        ? market.bounties[correctChoice]
+        : bountyAmount;
+      if (finalBounty && finalBounty > 0 && winnerPlayerId) {
+        ledger.payout(game, winnerPlayerId, finalBounty);
       }
 
       challenge.phase = 'resolved';
-      challenge.result = { correctChoice, winnerPlayerId, results, bountyAmount: bountyAmount || 0 };
+      challenge.result = {
+        correctChoice, winnerPlayerId, results, bountyAmount: finalBounty || 0,
+        ...(market ? {
+          multiplier: Math.round(market.multipliers[correctChoice] * 100) / 100,
+          pool: { sides: market.sides, pot: market.pot }
+        } : {})
+      };
 
       // A resolved scheduled challenge is marked played. (A cancelled
       // challenge deliberately is not: it stays startable.)
@@ -578,7 +603,7 @@ function processGameAction(io, game, action, payload, playerID) {
         if (played) played.played = true;
       }
 
-      console.log(`Game ${game.id}: challenge resolved, winner "${challenge.options[correctChoice]}"${bountyAmount ? ` (bounty ${bountyAmount})` : ''}`);
+      console.log(`Game ${game.id}: challenge resolved, winner "${challenge.options[correctChoice]}"${finalBounty ? ` (bounty ${finalBounty})` : ''}`);
 
       // Permanent record: the challenge, every bet and payout, the bounty
       persistence.logEvent(game.id, 'challengeResolved', {
@@ -590,8 +615,14 @@ function processGameAction(io, game, action, payload, playerID) {
         odds: challenge.odds,
         winnerPlayerId,
         winningOption: challenge.options[correctChoice],
-        bountyAmount: bountyAmount || 0,
-        results
+        bountyAmount: finalBounty || 0,
+        results,
+        ...(market ? {
+          bettingMode: 'dynamic',
+          seed: challenge.seed,
+          multiplier: challenge.result.multiplier,
+          pool: challenge.result.pool
+        } : {})
       });
       return game;
     }
