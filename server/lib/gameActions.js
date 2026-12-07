@@ -18,10 +18,11 @@
 // arrive, so clients never redo the math). Clients render this state as-is;
 // bet secrecy (picks, contestants' amounts) is presentation.
 
-const { addPoints, playerRegistry } = require('./store');
+const { playerRegistry } = require('./store');
 const persistence = require('./persistence');
 const characters = require('./characters');
 const { actionAllowed } = require('./flow');
+const ledger = require('./ledger');
 
 // The challenge still taking bets or awaiting a winner (not yet resolved)
 function liveChallenge(game) {
@@ -29,7 +30,7 @@ function liveChallenge(game) {
 }
 
 function newChallenge(game, fields) {
-  const challenge = { id: Date.now(), ...fields, phase: 'verses', bets: {}, bounty: 0, betsLockAt: null, result: null };
+  const challenge = { id: Date.now(), ...fields, phase: 'verses', bets: {}, escrow: {}, bounty: 0, betsLockAt: null, result: null };
   challenge.bounty = calculateBountyAmount(game, challenge) || 0;
   return challenge;
 }
@@ -50,6 +51,9 @@ function removePlayerFromGame(io, game, playerId, reason) {
   }
 
   if (game.challenge) {
+    // Any stake they had in flight comes back before the balance leaves
+    // with them (a no-op in fixed mode, which never escrows)
+    ledger.refundEscrow(game, game.challenge, playerId);
     delete game.challenge.bets[playerId];
   }
 
@@ -366,9 +370,7 @@ function processGameAction(io, game, action, payload, playerID) {
       if (!game.freeBetPaidFor) game.freeBetPaidFor = {};
       if (freeBet > 0 && challenge.number && !game.freeBetPaidFor[challenge.number]) {
         game.freeBetPaidFor[challenge.number] = true;
-        for (const pid of game.players) {
-          addPoints(game, pid, freeBet);
-        }
+        ledger.deal(game, freeBet);
         console.log(`Game ${game.id}: free bet of ${freeBet} dealt to ${game.players.length} players`);
       }
       console.log(`Game ${game.id}: betting open on challenge ${challenge.number}`);
@@ -386,7 +388,9 @@ function processGameAction(io, game, action, payload, playerID) {
     }
 
     case 'cancelChallenge':
-      // Host cancels the live challenge - no points awarded or lost
+      // Host cancels the live challenge - no points awarded or lost, and
+      // any escrowed stakes come back (fixed mode never escrows)
+      ledger.releaseEscrow(game, game.challenge);
       game.challenge = null;
       console.log(`Game ${game.id}: challenge cancelled - all bets nullified`);
       return game;
@@ -433,20 +437,20 @@ function processGameAction(io, game, action, payload, playerID) {
           // Correct: the stake multiplied by the odds (floored)
           statFor(pid).betWins++;
           const pointsAwarded = Math.floor(points * odds);
-          addPoints(game, pid, pointsAwarded);
+          ledger.payout(game, pid, pointsAwarded);
           results.push({ ...base, correct: true, pointsAwarded, pointsChange: `+${pointsAwarded}`, isWinner: isContestant });
         } else {
           // Wrong: the full stake is lost (unaffected by odds). A bet can
           // never exceed the balance, so the min only guards zero.
           statFor(pid).betLosses++;
           const loss = Math.min(points, game.playerPoints[pid] || 0);
-          addPoints(game, pid, -loss);
+          ledger.forfeit(game, pid, loss);
           results.push({ ...base, correct: false, pointsAwarded: 0, pointsChange: `-${loss}`, isWinner: false });
         }
       }
 
       if (bountyAmount && bountyAmount > 0 && winnerPlayerId) {
-        addPoints(game, winnerPlayerId, bountyAmount);
+        ledger.payout(game, winnerPlayerId, bountyAmount);
       }
 
       challenge.phase = 'resolved';
