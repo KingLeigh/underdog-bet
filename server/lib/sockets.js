@@ -123,6 +123,9 @@ function registerSocketHandlers(io) {
       const maxBet = gameConfig.maxBet || null;
       const bounty = gameConfig.bounty || 'None';
       const bountyAmount = gameConfig.bountyAmount || null;
+      // How betting works for the night. 'fixed' is the only mode today;
+      // it keys into FLOWS (lib/flow.js), where pari-mutuel will plug in.
+      const bettingMode = 'fixed';
 
       const gameState = {
         id: gameId,
@@ -130,6 +133,7 @@ function registerSocketHandlers(io) {
         players: hostPlays ? [playerID] : [],
         status: 'waiting',
         createdAt: new Date().toISOString(),
+        bettingMode: bettingMode,
         startingPoints: startingPoints,
         freeBet: freeBet,
         maxBet: maxBet,

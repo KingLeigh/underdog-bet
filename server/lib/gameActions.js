@@ -3,29 +3,33 @@
 // Every action mutates (or replaces) the game object; the caller then sends
 // the whole game to everyone in it. The current challenge lives inside the
 // game as `game.challenge` — null between challenges, otherwise:
-//   { id, number, category, challenge, options, contestants, odds,
-//     bets: { playerId: { choice, points } }, bounty, bettingOpen,
-//     betsLockAt, result }
-// A challenge starts on the VERSES screen (`bettingOpen: false`): the
-// contestants, labels and payouts are on show while the host introduces
-// them, and no bet is accepted until the host opens betting (openBetting).
+//   { id, number, category, challenge, options, contestants, odds, phase,
+//     bets: { playerId: { choice, points } }, bounty, betsLockAt, result }
+// `phase` is the challenge's place in its mode's flow (lib/flow.js):
+//   'verses'   — the matchup on show while the host introduces it; no bets
+//   'betting'  — the host opened betting (openBetting)
+//   'locking'  — lockBets started the countdown; bets close at betsLockAt
+//                (clock-derived: no server timer to rehydrate on restart)
+//   'resolved' — the host confirmed a winner; `result` is set and stays on
+//                screen until dismissResult
+// Which actions are legal in which phase is the ACTIONS table in
+// lib/flow.js, enforced once at the top of processGameAction.
 // `bounty` is what the winner would collect right now (kept current as bets
-// arrive, so clients never redo the math), with `result` null while betting
-// is open and set once the host resolves
-// (the Result screen), until the host dismisses it. Clients render this
-// state as-is; bet secrecy (picks, contestants' amounts) is presentation.
+// arrive, so clients never redo the math). Clients render this state as-is;
+// bet secrecy (picks, contestants' amounts) is presentation.
 
 const { addPoints, playerRegistry } = require('./store');
 const persistence = require('./persistence');
 const characters = require('./characters');
+const { actionAllowed } = require('./flow');
 
 // The challenge still taking bets or awaiting a winner (not yet resolved)
 function liveChallenge(game) {
-  return game.challenge && !game.challenge.result ? game.challenge : null;
+  return game.challenge && game.challenge.phase !== 'resolved' ? game.challenge : null;
 }
 
 function newChallenge(game, fields) {
-  const challenge = { id: Date.now(), ...fields, bets: {}, bounty: 0, bettingOpen: false, betsLockAt: null, result: null };
+  const challenge = { id: Date.now(), ...fields, phase: 'verses', bets: {}, bounty: 0, betsLockAt: null, result: null };
   challenge.bounty = calculateBountyAmount(game, challenge) || 0;
   return challenge;
 }
@@ -137,19 +141,21 @@ function scheduleProblem(game, payload) {
   return null;
 }
 
-// Process a gameAction and return the (possibly new) game state
+// Process a gameAction and return the (possibly new) game state.
+// The ACTIONS table (lib/flow.js) is enforced here, once, before any action
+// runs: wrong status, wrong sender, or wrong challenge phase is a no-op by
+// construction. The cases below hold only business logic.
 function processGameAction(io, game, action, payload, playerID) {
+  if (!actionAllowed(game, action, playerID)) {
+    return game;
+  }
   switch (action) {
     case 'startGame': {
-      // Host-only. Every game runs from a saved Matchmaker schedule, which
+      // Every game runs from a saved Matchmaker schedule, which
       // must cover exactly the ready players. A stale schedule
       // (player removed, or newly ready since the save) blocks the start
       // until the host saves a fresh one. Starting drops any player who
       // hasn't saved a Skillset, so a half-signed-up player never blocks it.
-      if (game.host !== playerID || game.status !== 'waiting') {
-        return game;
-      }
-
       const ready = game.players.filter(pid => game.playerSkillsets[pid]).sort();
       if (ready.length < 2) {
         return game;
@@ -181,9 +187,6 @@ function processGameAction(io, game, action, payload, playerID) {
       // Host removes a player from a waiting game (no-shows, typo ghosts).
       // The host cannot remove themselves.
       const targetId = payload && payload.playerId;
-      if (game.host !== playerID || game.status !== 'waiting') {
-        return game;
-      }
       if (!targetId || targetId === game.host || !game.players.includes(targetId)) {
         return game;
       }
@@ -195,15 +198,12 @@ function processGameAction(io, game, action, payload, playerID) {
     }
 
     case 'placeBet': {
-      // A player bets on the live challenge
-      const challenge = liveChallenge(game);
+      // A player bets on the live challenge (the phase gate already keeps
+      // this to 'betting' and 'locking')
+      const challenge = game.challenge;
       const { choice, points } = payload || {};
       // Whole points only: the betting chips never make a fraction
-      if (!challenge || !(choice === 0 || choice === 1) || !Number.isInteger(points)) {
-        return game;
-      }
-      // No bets on the VERSES screen, before the host opens betting
-      if (!challenge.bettingOpen) {
+      if (!(choice === 0 || choice === 1) || !Number.isInteger(points)) {
         return game;
       }
       // No bets once the lock deadline has passed
@@ -230,12 +230,6 @@ function processGameAction(io, game, action, payload, playerID) {
     case 'finishGame': {
       // Host ends the night once the schedule has played out: the Winner
       // screen replaces the board for everyone.
-      if (game.host !== playerID || game.status !== 'playing') {
-        return game;
-      }
-      if (liveChallenge(game)) {
-        return game;
-      }
       // Only once the whole schedule is played or skipped
       if (!Array.isArray(game.schedule) || game.schedule.length === 0 ||
           game.schedule.some(x => !x.played && !x.skipped)) {
@@ -267,9 +261,6 @@ function processGameAction(io, game, action, payload, playerID) {
       // Persist a matchmaker schedule into the game (host, lobby only).
       // scheduleFor records which ready players the schedule covers, so a
       // later roster change makes it stale and re-blocks the start.
-      if (game.host !== playerID) {
-        return game;
-      }
       const problem = scheduleProblem(game, payload);
       if (problem) {
         console.error(`Game ${game.id}: saveSchedule rejected - ${problem}`);
@@ -300,12 +291,6 @@ function processGameAction(io, game, action, payload, playerID) {
       // given (the host can run any unresolved challenge, in any order), else
       // the earliest unresolved one. Favorite is pegged at 1x; underdog
       // odds are the host's choice or derived from the Skill gap.
-      if (game.host !== playerID || game.status !== 'playing') {
-        return game;
-      }
-      if (liveChallenge(game)) {
-        return game;
-      }
       const list = game.schedule || [];
       const unresolved = list.filter(x => !x.played && !x.skipped);
       if (unresolved.length === 0) {
@@ -355,12 +340,6 @@ function processGameAction(io, game, action, payload, playerID) {
       // contestant indisposed, room moved on): it is marked skipped and
       // nobody's points are touched. Only between challenges — a live challenge
       // is voided with cancelChallenge instead.
-      if (game.host !== playerID || game.status !== 'playing') {
-        return game;
-      }
-      if (liveChallenge(game)) {
-        return game;
-      }
       const all = game.schedule || [];
       const open = all.filter(x => !x.played && !x.skipped);
       const target = payload && payload.number
@@ -381,11 +360,8 @@ function processGameAction(io, game, action, payload, playerID) {
       // without paying again. The Result screen stays pre-deal (it shows
       // only what the Challenge itself did); the credit lands with the next
       // betting screen.
-      const challenge = liveChallenge(game);
-      if (game.host !== playerID || !challenge || challenge.bettingOpen) {
-        return game;
-      }
-      challenge.bettingOpen = true;
+      const challenge = game.challenge;
+      challenge.phase = 'betting';
       const freeBet = game.freeBet || 0;
       if (!game.freeBetPaidFor) game.freeBetPaidFor = {};
       if (freeBet > 0 && challenge.number && !game.freeBetPaidFor[challenge.number]) {
@@ -402,31 +378,24 @@ function processGameAction(io, game, action, payload, playerID) {
     case 'lockBets': {
       // Host locks betting: a 10-second countdown starts, after which no
       // further bets are accepted (enforced in placeBet by the deadline).
-      // Only once betting has actually opened: the VERSES screen has
-      // nothing to lock.
-      const challenge = liveChallenge(game);
-      if (game.host === playerID && challenge &&
-          challenge.bettingOpen && !challenge.betsLockAt) {
-        challenge.betsLockAt = Date.now() + 10000;
-        console.log(`Game ${game.id}: bets locking at ${new Date(challenge.betsLockAt).toISOString()}`);
-      }
+      const challenge = game.challenge;
+      challenge.phase = 'locking';
+      challenge.betsLockAt = Date.now() + 10000;
+      console.log(`Game ${game.id}: bets locking at ${new Date(challenge.betsLockAt).toISOString()}`);
       return game;
     }
 
     case 'cancelChallenge':
       // Host cancels the live challenge - no points awarded or lost
-      if (game.host === playerID && liveChallenge(game)) {
-        game.challenge = null;
-        console.log(`Game ${game.id}: challenge cancelled - all bets nullified`);
-      }
+      game.challenge = null;
+      console.log(`Game ${game.id}: challenge cancelled - all bets nullified`);
       return game;
 
     case 'confirmWinner': {
       // Host names the winner: points move, and the result joins the
       // challenge in game state (the Result screen) until the host moves on
-      const challenge = liveChallenge(game);
-      if (game.host !== playerID || !challenge ||
-          !(payload.correctChoice === 0 || payload.correctChoice === 1)) {
+      const challenge = game.challenge;
+      if (!payload || !(payload.correctChoice === 0 || payload.correctChoice === 1)) {
         return game;
       }
       const correctChoice = payload.correctChoice;
@@ -480,6 +449,7 @@ function processGameAction(io, game, action, payload, playerID) {
         addPoints(game, winnerPlayerId, bountyAmount);
       }
 
+      challenge.phase = 'resolved';
       challenge.result = { correctChoice, winnerPlayerId, results, bountyAmount: bountyAmount || 0 };
 
       // A resolved scheduled challenge is marked played. (A cancelled
@@ -510,9 +480,7 @@ function processGameAction(io, game, action, payload, playerID) {
     case 'dismissResult':
       // Host moves on from the Result screen (Next Challenge): everyone
       // leaves the result together, and the host picks the next challenge
-      if (game.host === playerID && game.challenge && game.challenge.result) {
-        game.challenge = null;
-      }
+      game.challenge = null;
       return game;
 
     case 'setCharacter':

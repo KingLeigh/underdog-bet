@@ -53,7 +53,7 @@ function GameBoard({ spectator = false }) {
   const betsLockAt = live ? challenge.betsLockAt : null
   // A live challenge starts on the VERSES screen: the matchup on show, no
   // betting until the host opens it
-  const bettingOpen = live && !!challenge.bettingOpen
+  const bettingOpen = live && (challenge.phase === 'betting' || challenge.phase === 'locking')
 
   // Tick while a bet-lock countdown is running so the remaining seconds
   // (and the flip to "locked") render without any server round trip

@@ -457,12 +457,12 @@ test('a new challenge starts on the VERSES screen: no bets until the host opens 
   const game = makeGame();
   propose(io, game, { open: false });
 
-  assert.equal(game.challenge.bettingOpen, false, 'VERSES: betting closed');
+  assert.equal(game.challenge.phase, 'verses', 'VERSES: betting closed');
   processGameAction(io, game, 'placeBet', { choice: 0, points: 10 }, 'p3');
   assert.equal(betOf(game, 'p3'), undefined, 'no bets on the VERSES screen');
 
   processGameAction(io, game, 'openBetting', {}, 'p1');
-  assert.equal(game.challenge.bettingOpen, true);
+  assert.equal(game.challenge.phase, 'betting');
   processGameAction(io, game, 'placeBet', { choice: 0, points: 10 }, 'p3');
   assert.deepEqual(betOf(game, 'p3'), { choice: 0, points: 10 });
 });
@@ -471,7 +471,7 @@ test('openBetting is host-only, needs a live challenge, and never reruns', () =>
   const game = makeGame();
   propose(io, game, { open: false });
   processGameAction(io, game, 'openBetting', {}, 'p2');
-  assert.equal(game.challenge.bettingOpen, false, 'a player cannot open betting');
+  assert.equal(game.challenge.phase, 'verses', 'a player cannot open betting');
 
   const idle = makeGame({ freeBet: 10 });
   processGameAction(io, idle, 'openBetting', {}, 'p1');
