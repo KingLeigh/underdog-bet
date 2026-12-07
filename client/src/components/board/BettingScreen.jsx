@@ -28,6 +28,7 @@ function BettingScreen({ label, standings }) {
   const bets = challenge.bets || {}
   const contestants = challenge.contestants || []
   const options = challenge.options || []
+  const odds = challenge.odds || [1, 1]
   const betsLockAt = challenge.betsLockAt
 
   // An emcee host runs the game without being a player: no betting UI
@@ -113,7 +114,10 @@ function BettingScreen({ label, standings }) {
 
       {myBet && (
         <div className="bet-locked">
-          ✓ You bet <b>{myBet.points}</b> on <b>{options[myBet.choice]}</b> — locked in!
+          {/* Stated as a position, not an event: under pari-mutuel betting
+              the price and the win move with the tote, and this line simply
+              re-renders */}
+          ✓ You have <b>{myBet.points}</b> on <b>{options[myBet.choice]}</b> at {odds[myBet.choice] || 1}×, to win <b>{Math.floor(myBet.points * (odds[myBet.choice] || 1))}</b>
         </div>
       )}
 
