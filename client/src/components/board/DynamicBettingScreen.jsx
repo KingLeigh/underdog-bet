@@ -137,6 +137,7 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
         myBet={myBet}
         onPick={setSelectedOption}
         prices={prices}
+        oddsNote={anteOpen ? 'opening line' : 'payout'}
       />
 
       {/* The tote, once raising opens: side totals and the pot, batched.

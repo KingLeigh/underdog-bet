@@ -877,6 +877,12 @@
   margin-top: 1.8rem;
 }
 
+/* Dynamic's ANTE/RAISE buttons sit bare in the column (fixed mode's CTA
+   brings its own form margins) — give them the same air as .host-lock */
+.challenge-area > .mega-btn {
+  margin-top: 1.8rem;
+}
+
 .lock-btn {
   font-size: 1.15rem;
   padding: 0.9rem 2.4rem;
