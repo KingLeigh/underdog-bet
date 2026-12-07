@@ -64,8 +64,10 @@ function BettingScreen({ label, standings, spectator = false }) {
         <div className="tv-call">🎲 Place Your Bets!</div>
       )}
 
-      {/* The one non-obvious tap on the phone: the cards are the choice */}
-      {amPlayer && !myBet && !betsLocked && (
+      {/* The one non-obvious tap on the phone: the cards are the choice.
+          The instruction retires once a winner is picked and the betting
+          console takes over. */}
+      {amPlayer && !myBet && !betsLocked && selectedOption === null && (
         <div className="pick-winner-hint">Pick a Winner</div>
       )}
 
@@ -91,12 +93,15 @@ function BettingScreen({ label, standings, spectator = false }) {
         </div>
       )}
 
-      {amPlayer && !myBet && !betsLocked && (
+      {/* The betting console appears once a winner is picked: one
+          instruction on screen at a time */}
+      {amPlayer && !myBet && !betsLocked && selectedOption !== null && (
         <ChipBetForm
           selectedName={selectedOption !== null ? options[selectedOption] : null}
           selectedOdds={selectedOption !== null ? (odds[selectedOption] || 1) : null}
           currentPoints={playerPoints[playerId] !== undefined ? playerPoints[playerId] : 0}
           maxBet={gameState?.maxBet}
+          freeBet={gameState?.freeBet || 0}
           onSubmit={(points) => {
             placeBet(selectedOption, points)
             setSelectedOption(null)

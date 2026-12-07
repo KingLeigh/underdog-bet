@@ -2,15 +2,19 @@ import React, { useState } from 'react'
 
 // Additive chip betting: chips stack (5 then 10 = 15), clamped at the max.
 // selectedOdds (the picked side's payout) drives the live win preview.
-function ChipBetForm({ selectedName, selectedOdds, currentPoints, maxBet, onSubmit }) {
-  const [bet, setBet] = useState(0)
-
+// The Free Bet is the implicit minimum: the form opens pre-loaded with it
+// and ✕ clears back to it, never below (clamped when the balance or the
+// Max Bet is smaller).
+function ChipBetForm({ selectedName, selectedOdds, currentPoints, maxBet, freeBet = 0, onSubmit }) {
   // Players can never bet more than their balance (optionally clamped by the
   // game's maximum bet size)
   let betLimit = currentPoints
   if (maxBet !== null && maxBet !== undefined) {
     betLimit = Math.min(betLimit, maxBet)
   }
+
+  const minBet = Math.min(freeBet, betLimit)
+  const [bet, setBet] = useState(minBet)
 
   const addChip = (value) => setBet(b => Math.min(betLimit, b + value))
 
@@ -19,7 +23,7 @@ function ChipBetForm({ selectedName, selectedOdds, currentPoints, maxBet, onSubm
   const ctaLabel = selectedName === null
     ? 'PICK A SIDE'
     : bet === 0
-      ? 'ADD POINTS'
+      ? `ADD POINTS TO BET ON ${selectedName.toUpperCase()}`
       : `BET ${bet} ON ${selectedName.toUpperCase()} ★`
 
   // What this bet pays if it lands, at the picked side's price — the same
@@ -46,7 +50,7 @@ function ChipBetForm({ selectedName, selectedOdds, currentPoints, maxBet, onSubm
           </button>
         ))}
         <button className="chip all" disabled={betLimit === 0} onClick={() => setBet(betLimit)}>ALL</button>
-        <button className="chip clear" disabled={bet === 0} onClick={() => setBet(0)}>✕</button>
+        <button className="chip clear" disabled={bet <= minBet} onClick={() => setBet(minBet)}>✕</button>
       </div>
 
       <button
