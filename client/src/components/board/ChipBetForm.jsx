@@ -34,9 +34,11 @@ function ChipBetForm({ selectedName, selectedOdds, currentPoints, maxBet, freeBe
 
   return (
     <div className="chip-bet">
+      {/* The player's actual room to move, not their accounting: the floor
+          is the Free Bet, the ceiling is balance (and any Max Bet cap) */}
       <div className="bet-budget">
-        You have <b>{currentPoints}</b>
-        {maxBet !== null && maxBet !== undefined ? <> · Max Bet <b>{maxBet}</b></> : null}
+        {minBet > 0 ? <>Min Bet <b>{minBet}</b> · </> : null}
+        Max Bet <b>{betLimit}</b>
       </div>
       <div className="chip-row">
         {[5, 10, 25, 50].map(v => (
