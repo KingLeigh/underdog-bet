@@ -109,6 +109,14 @@
   transform: perspective(900px) rotateY(-7deg);
 }
 
+/* Character above the name on a roomy stage; one row on phones */
+.fighter .fighter-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+}
+
 .fighter .character {
   font-size: 3.4rem;
   line-height: 1;
@@ -297,9 +305,10 @@
 }
 
 /* The Bounty, under the Challenge title: prize money is a headline,
-   in the title's own display type, gold and glowing */
+   in the title's own display type, gold and glowing. It belongs to the
+   title block — part of "what is happening this round" — so it hugs it. */
 .bounty-banner {
-  margin-top: 0.2rem;
+  margin-top: -0.6rem;
   font-family: 'Lilita One', 'Space Grotesk', sans-serif;
   font-size: clamp(1.4rem, 3.5vw, 2.2rem);
   text-transform: uppercase;
@@ -308,14 +317,25 @@
   text-shadow: 0 6px 30px rgba(253, 224, 71, 0.5);
 }
 
-/* ---- bet chips: one per player, lit once their bet is in ---- */
+/* An unnamed Challenge has no subtitle pulling the Bounty up */
+.category-title + .bounty-banner {
+  margin-top: 0.2rem;
+}
+
+/* ---- bet chips: one per player, lit once their bet is in ----
+   The chips belong with the duel (who's in the market), not with the
+   title block above: clear air above, tight to the cards below. */
 .bet-chips {
-  margin: 0.1rem 0 1.5rem;
+  margin: 1.4rem 0 0;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 0.55rem;
   max-width: 640px;
+}
+
+.bet-chips + .duel {
+  margin-top: 0.7rem;
 }
 
 .bet-chip {
@@ -1062,36 +1082,81 @@
 
 /* ---- mobile ---- */
 @media (max-width: 640px) {
-  .duel {
-    flex-direction: column;
-    gap: 0;
+  /* The duel stays one row: two compact cards, character beside the name,
+     so the chips and the bet form are still on screen below them */
+  .fighter {
+    min-width: 0;
+    padding: 0.9rem 0.5rem 0.8rem;
+    gap: 0.3rem;
+    border-radius: 20px;
   }
 
   .fighter.left,
   .fighter.right {
     transform: none;
-    padding: 1.2rem 1rem 1rem;
   }
 
   .fighter:hover:not(.locked) {
     transform: none;
   }
 
+  .fighter .fighter-head {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.4rem;
+  }
+
   .vs-badge {
-    margin: -22px auto;
-    width: 56px;
-    height: 56px;
-    flex: 0 0 56px;
-    font-size: 1.4rem;
+    margin: 0 -16px;
+    width: 48px;
+    height: 48px;
+    flex: 0 0 48px;
+    font-size: 1.2rem;
   }
 
   .fighter .character {
-    font-size: 2.4rem;
+    font-size: 1.5rem;
+  }
+
+  .fighter .fighter-name {
+    font-size: 1.15rem;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  .fighter .fighter-tag {
+    font-size: 0.68rem;
+    letter-spacing: 0.14em;
+    padding: 0.22rem 0.7rem;
+  }
+
+  .fighter .fighter-odds {
+    font-size: 1.15rem;
+  }
+
+  .fighter .fighter-odds .odds-word {
+    font-size: 0.6rem;
+  }
+
+  .fighter .fighter-skill {
+    font-size: 0.62rem;
+  }
+
+  .chip-bet {
+    margin-top: 1.1rem;
+  }
+
+  /* All six chips (+5 … ALL, ✕) on one row, so the form stays short */
+  .chip-row {
+    gap: 0.45rem;
   }
 
   .chip {
-    width: 56px;
-    height: 56px;
+    width: 48px;
+    height: 48px;
+    border-width: 4px;
+    font-size: 0.95rem;
   }
 
   .place-bet {

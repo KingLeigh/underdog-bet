@@ -45,8 +45,10 @@ function FighterDuel({ challenge, interactive = false, selectedOption = null, my
       ].join(' ')}
       onClick={() => { if (interactive && !myBet && canBetOn(f.idx)) onPick(f.idx) }}
     >
-      <span className="character"><Character pid={contestants[f.idx] || f.name} /></span>
-      <span className="fighter-name">{f.name}</span>
+      <span className="fighter-head">
+        <span className="character"><Character pid={contestants[f.idx] || f.name} /></span>
+        <span className="fighter-name">{f.name}</span>
+      </span>
       <span className={`fighter-tag ${f.odds === other.odds ? 'even' : (f.odds < other.odds ? 'favorite' : 'underdog')}`}>
         {tagFor(f, other)}
       </span>
