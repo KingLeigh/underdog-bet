@@ -9,17 +9,21 @@
 // VERSES screen and ends resolved; what happens in between is the mode's.
 const FLOWS = {
   fixed: ['verses', 'betting', 'locking', 'resolved'],
-  // parimutuel: ['verses', 'ante', 'raising', 'locking', 'resolved'] — later
+  dynamic: ['verses', 'ante', 'raising', 'locking', 'resolved'],
 };
 
 // Per action: the game status it needs, whether it is host-only, and the
 // Challenge phases it is legal in (null = between Challenges, when
-// game.challenge is null). An action with no entry here (setCharacter,
-// saveSkillset) does its own identity checks and is not phase-gated.
+// game.challenge is null). A flat phases array applies in every betting
+// mode; a { fixed, dynamic } object keys the legality by game.bettingMode.
+// An action with no entry here (setCharacter, saveSkillset) does its own
+// identity checks and is not phase-gated.
 //
 // Decisions this table records on purpose:
 // - confirmWinner is legal from 'verses': the host can resolve a Challenge
 //   whose betting never opened (treated like an abandoned one, bets empty).
+//   In dynamic it is likewise legal mid-ante and mid-raising: the market
+//   resolves with whatever bets it holds.
 // - 'resolved' counts as between Challenges for the host's show-advancing
 //   moves: the Result screen is a scoreboard, not a lock. startChallenge
 //   from it replaces the result (the host moves straight on),
@@ -33,10 +37,11 @@ const ACTIONS = {
   abandonChallenge: { status: 'playing', host: true,  phases: [null, 'resolved'] },
   finishGame:       { status: 'playing', host: true,  phases: [null, 'resolved'] },
   openBetting:      { status: 'playing', host: true,  phases: ['verses'] },
-  placeBet:         { status: 'playing',              phases: ['betting', 'locking'] },
-  lockBets:         { status: 'playing', host: true,  phases: ['betting'] },
-  confirmWinner:    { status: 'playing', host: true,  phases: ['verses', 'betting', 'locking'] },
-  cancelChallenge:  { status: 'playing', host: true,  phases: ['verses', 'betting', 'locking'] },
+  placeBet:         { status: 'playing',              phases: { fixed: ['betting', 'locking'], dynamic: ['ante', 'raising', 'locking'] } },
+  lockAntes:        { status: 'playing', host: true,  phases: { fixed: [], dynamic: ['ante'] } },
+  lockBets:         { status: 'playing', host: true,  phases: { fixed: ['betting'], dynamic: ['raising'] } },
+  confirmWinner:    { status: 'playing', host: true,  phases: { fixed: ['verses', 'betting', 'locking'], dynamic: ['verses', 'ante', 'raising', 'locking'] } },
+  cancelChallenge:  { status: 'playing', host: true,  phases: { fixed: ['verses', 'betting', 'locking'], dynamic: ['verses', 'ante', 'raising', 'locking'] } },
   dismissResult:    { status: 'playing', host: true,  phases: ['resolved'] },
 };
 
@@ -58,8 +63,13 @@ function actionAllowed(game, action, playerID) {
   if (spec.host && game.host !== playerID) {
     return false;
   }
-  if (spec.phases && !spec.phases.includes(challengePhase(game))) {
-    return false;
+  if (spec.phases) {
+    const phases = Array.isArray(spec.phases)
+      ? spec.phases
+      : spec.phases[game.bettingMode || 'fixed'];
+    if (!phases.includes(challengePhase(game))) {
+      return false;
+    }
   }
   return true;
 }

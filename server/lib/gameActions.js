@@ -7,7 +7,13 @@
 //     bets: { playerId: { choice, points } }, bounty, betsLockAt, result }
 // `phase` is the challenge's place in its mode's flow (lib/flow.js):
 //   'verses'   — the matchup on show while the host introduces it; no bets
-//   'betting'  — the host opened betting (openBetting)
+//   'betting'  — fixed mode: the host opened betting (openBetting)
+//   'ante'     — dynamic mode: openBetting entered the blind ante instead;
+//                every bet is the forced Free Bet, contestants are
+//                auto-anted on themselves, and the tote stays dark
+//   'raising'  — dynamic mode: every player has anted (or the ante deadline
+//                settled the stragglers); the tote is open, bets are
+//                raise-only on the side already taken
 //   'locking'  — lockBets started the countdown; bets close at betsLockAt
 //                (clock-derived: no server timer to rehydrate on restart)
 //   'resolved' — the host confirmed a winner; `result` is set and stays on
@@ -30,9 +36,50 @@ function liveChallenge(game) {
 }
 
 function newChallenge(game, fields) {
-  const challenge = { id: Date.now(), ...fields, phase: 'verses', bets: {}, escrow: {}, bounty: 0, betsLockAt: null, result: null };
+  const challenge = {
+    id: Date.now(), ...fields, phase: 'verses', bets: {}, escrow: {},
+    bounty: 0, betsLockAt: null, anteLockAt: null, seed: null, result: null
+  };
   challenge.bounty = calculateBountyAmount(game, challenge) || 0;
   return challenge;
+}
+
+// Dynamic (pari-mutuel) mode: one pot, prices from the crowd's money
+function isDynamic(game) {
+  return game.bettingMode === 'dynamic';
+}
+
+// Dynamic: every player has a bet in — the blind ante is complete and the
+// tote reveals (the one phase flip a player action triggers)
+function maybeAdvanceAnte(game) {
+  const challenge = game.challenge;
+  if (challenge.phase !== 'ante') return;
+  if (game.players.every(pid => challenge.bets[pid])) {
+    challenge.phase = 'raising';
+    console.log(`Game ${game.id}: all antes in - raising open on challenge ${challenge.number}`);
+  }
+}
+
+// Dynamic: the ante deadline is clock-derived, like betsLockAt — no server
+// timer. The clock catching up is settled lazily at the top of
+// processGameAction, before the ACTIONS gate, so the first action to arrive
+// after expiry (allowed or refused, a raise tap or the host's lock) lands on
+// a settled market: stragglers are auto-anted on a random side (contestants
+// were anted on themselves when the ante opened — the Points were dealt this
+// Challenge, and sitting out by not tapping is the leader loophole the ante
+// exists to close), and the phase flips to raising.
+function settleExpiredAnte(game) {
+  const challenge = game.challenge;
+  if (!isDynamic(game) || !challenge || challenge.phase !== 'ante') return;
+  if (!challenge.anteLockAt || Date.now() < challenge.anteLockAt) return;
+  const freeBet = game.freeBet || 0;
+  for (const pid of game.players) {
+    if (!challenge.bets[pid]) {
+      challenge.bets[pid] = { choice: Math.random() < 0.5 ? 0 : 1, points: freeBet };
+    }
+  }
+  challenge.phase = 'raising';
+  console.log(`Game ${game.id}: ante deadline passed - stragglers auto-anted, raising open`);
 }
 
 // Remove a player from a game entirely (host kick, or dropped at game start
@@ -150,6 +197,10 @@ function scheduleProblem(game, payload) {
 // runs: wrong status, wrong sender, or wrong challenge phase is a no-op by
 // construction. The cases below hold only business logic.
 function processGameAction(io, game, action, payload, playerID) {
+  // Dynamic mode's ante deadline settles before the gate: the settle is the
+  // clock catching up, not part of the incoming action (which may itself
+  // still be refused — the settled state is broadcast and saved regardless)
+  settleExpiredAnte(game);
   if (!actionAllowed(game, action, playerID)) {
     return game;
   }
@@ -203,7 +254,7 @@ function processGameAction(io, game, action, payload, playerID) {
 
     case 'placeBet': {
       // A player bets on the live challenge (the phase gate already keeps
-      // this to 'betting' and 'locking')
+      // this to the mode's betting phases)
       const challenge = game.challenge;
       const { choice, points } = payload || {};
       // Whole points only: the betting chips never make a fraction
@@ -214,16 +265,49 @@ function processGameAction(io, game, action, payload, playerID) {
       if (challenge.betsLockAt && Date.now() >= challenge.betsLockAt) {
         return game;
       }
+      // A contestant may only bet on themselves
+      if (challenge.contestants.includes(playerID) && challenge.contestants[choice] !== playerID) {
+        return game;
+      }
+
+      if (isDynamic(game)) {
+        const balance = game.playerPoints[playerID];
+        // Only players hold Points (shuts out a non-playing emcee host)
+        if (balance === undefined) {
+          return game;
+        }
+        const existing = challenge.bets[playerID];
+        if (challenge.phase === 'ante') {
+          // The blind ante: exactly the Free Bet, exactly once. The deal
+          // preceded the ante, so it always fits the balance.
+          if (existing || points !== (game.freeBet || 0)) {
+            return game;
+          }
+          challenge.bets[playerID] = { choice, points };
+          maybeAdvanceAnte(game);
+        } else {
+          // Raising: additive, on the side already taken, forever. The only
+          // size rule is solvency — the cumulative stake can never exceed
+          // the balance (stakes stay in balances until resolution; no
+          // Max Bet in this mode, the market self-caps).
+          if (!existing || choice !== existing.choice) {
+            return game;
+          }
+          if (points <= 0 || existing.points + points > balance) {
+            return game;
+          }
+          existing.points += points;
+        }
+        return game;
+      }
+
+      // Fixed mode: a bet replaces any earlier one, sides may switch freely
       // A bet must be positive and can never exceed the player's balance
       // (which also shuts out a non-playing emcee host: no balance)
       if (points <= 0 || points > (game.playerPoints[playerID] || 0)) {
         return game;
       }
       if (game.maxBet !== null && game.maxBet !== undefined && points > game.maxBet) {
-        return game;
-      }
-      // A contestant may only bet on themselves
-      if (challenge.contestants.includes(playerID) && challenge.contestants[choice] !== playerID) {
         return game;
       }
       challenge.bets[playerID] = { choice, points };
@@ -365,7 +449,7 @@ function processGameAction(io, game, action, payload, playerID) {
       // only what the Challenge itself did); the credit lands with the next
       // betting screen.
       const challenge = game.challenge;
-      challenge.phase = 'betting';
+      challenge.phase = isDynamic(game) ? 'ante' : 'betting';
       const freeBet = game.freeBet || 0;
       if (!game.freeBetPaidFor) game.freeBetPaidFor = {};
       if (freeBet > 0 && challenge.number && !game.freeBetPaidFor[challenge.number]) {
@@ -373,7 +457,33 @@ function processGameAction(io, game, action, payload, playerID) {
         ledger.deal(game, freeBet);
         console.log(`Game ${game.id}: free bet of ${freeBet} dealt to ${game.players.length} players`);
       }
-      console.log(`Game ${game.id}: betting open on challenge ${challenge.number}`);
+      if (isDynamic(game)) {
+        // Dynamic: contestants are anted on themselves the moment the ante
+        // opens — their side and amount are both forced, so the tap would
+        // decide nothing, and they're busy getting ready to compete. (A
+        // cancelled Challenge re-opens without re-dealing, and re-anteing
+        // is money-correct: antes never move balances.)
+        for (const idx of [0, 1]) {
+          const cid = challenge.contestants[idx];
+          if (game.players.includes(cid)) {
+            challenge.bets[cid] = { choice: idx, points: freeBet };
+          }
+        }
+        maybeAdvanceAnte(game);
+        console.log(`Game ${game.id}: ante open on challenge ${challenge.number}`);
+      } else {
+        console.log(`Game ${game.id}: betting open on challenge ${challenge.number}`);
+      }
+      return game;
+    }
+
+    case 'lockAntes': {
+      // Dynamic host fallback for a room that won't tap: a 10-second ante
+      // countdown, after which stragglers are auto-anted and raising opens
+      // (settled lazily by settleExpiredAnte — clock-derived, no timer)
+      const challenge = game.challenge;
+      challenge.anteLockAt = Date.now() + 10000;
+      console.log(`Game ${game.id}: antes locking at ${new Date(challenge.anteLockAt).toISOString()}`);
       return game;
     }
 

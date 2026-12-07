@@ -1,12 +1,18 @@
 // The flow table, tested as a matrix: every action in the ACTIONS table is
-// fired in every challenge phase (and between challenges) by the host, a
-// non-host player, and a stranger. Any combination the table forbids must
-// leave the game exactly unchanged — this is what permanently closes the
-// "accidentally legal transition" class of bug that implicit guards allowed
-// (confirmWinner from the VERSES screen was never decided, just possible).
-// The combinations the table allows are then asserted to do their defined
-// thing, and the ledger's conservation invariant is checked across every
-// legal transition.
+// fired in every reachable challenge phase of every betting mode (and
+// between challenges) by the host, a non-host player, and a stranger. Any
+// combination the table forbids must leave the game exactly unchanged —
+// this is what permanently closes the "accidentally legal transition" class
+// of bug that implicit guards allowed (confirmWinner from the VERSES screen
+// was never decided, just possible). The combinations the table allows are
+// then asserted to do their defined thing, and the ledger's conservation
+// invariant is checked across legal transitions.
+//
+// One carve-out to "forbidden is an exact no-op": dynamic mode's expired
+// ante deadline settles at the top of processGameAction, BEFORE the gate —
+// settlement is the clock catching up, not part of the incoming action. The
+// matrix stays exact because its builders never set anteLockAt; the settle
+// has its own tests below.
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -15,7 +21,13 @@ const { processGameAction } = require('../lib/gameActions');
 const { ACTIONS, FLOWS, actionAllowed, challengePhase } = require('../lib/flow');
 const { totalPoints } = require('../lib/ledger');
 
-const PHASES = [null, 'verses', 'betting', 'locking', 'resolved'];
+const PHASES = [null, 'verses', 'betting', 'ante', 'raising', 'locking', 'resolved'];
+// The phases a game of each mode can actually be in (fixed never antes,
+// dynamic never enters plain 'betting')
+const REACHABLE = {
+  fixed: [null, 'verses', 'betting', 'locking', 'resolved'],
+  dynamic: [null, 'verses', 'ante', 'raising', 'locking', 'resolved']
+};
 const ACTORS = ['p1', 'p3', 'p9']; // host, non-host player, stranger
 
 // Fake io: direct emits are irrelevant here
@@ -25,7 +37,8 @@ const io = {
 };
 
 // A canonical valid payload per action, so a refusal in the matrix can only
-// come from the gate, never from a malformed payload
+// come from the gate, never from a malformed payload. placeBet's 10 is both
+// a legal fixed bet and exactly the dynamic Free Bet (the ante).
 const PAYLOADS = {
   startGame: {},
   removePlayer: { playerId: 'p3' },
@@ -35,26 +48,34 @@ const PAYLOADS = {
   finishGame: {},
   openBetting: {},
   placeBet: { choice: 0, points: 10 },
+  lockAntes: {},
   lockBets: {},
   confirmWinner: { correctChoice: 0 },
   cancelChallenge: {},
   dismissResult: {}
 };
 
-// A playing 3-player game (p1 hosts) with a two-Challenge schedule, driven
-// into the requested phase through the real actions. Challenge #2 stays
+// A playing 3-player game (p1 hosts; p1 vs p2 are Challenge #1's
+// contestants) with a two-Challenge schedule, driven into the requested
+// phase through the real actions of the requested mode. Challenge #2 stays
 // unplayed so startChallenge/abandonChallenge always have a target.
-function gameInPhase(phase, overrides = {}) {
+// Dynamic games deal a Free Bet of 10 (the ante must exist) with a House
+// Bet of 5; fixed games keep the quiet no-injection config so conservation
+// is checkable action by action.
+function gameInPhase(phase, mode = 'fixed', overrides = {}) {
+  const dynamic = mode === 'dynamic';
   const game = {
     id: 'FLOW01',
     host: 'p1',
     players: ['p1', 'p2', 'p3'],
     status: 'playing',
+    bettingMode: mode,
     startingPoints: 100,
-    freeBet: 0,
+    freeBet: dynamic ? 10 : 0,
     maxBet: null,
-    bounty: 'None',
+    bounty: dynamic ? 'House' : 'None',
     bountyAmount: null,
+    houseBet: dynamic ? 5 : null,
     playerPoints: { p1: 100, p2: 100, p3: 100 },
     playerNames: { p1: 'Bob', p2: 'Alice', p3: 'Carol' },
     categories: ['A', 'B'],
@@ -71,8 +92,15 @@ function gameInPhase(phase, overrides = {}) {
   if (phase === null) return game;
   processGameAction(io, game, 'startChallenge', { number: 1, dogOdds: 2 }, 'p1');
   if (phase === 'verses') return game;
+  // openBetting enters the mode's first betting phase: 'betting' in fixed,
+  // 'ante' in dynamic (where the contestants p1/p2 are auto-anted)
   processGameAction(io, game, 'openBetting', {}, 'p1');
-  if (phase === 'betting') return game;
+  if (phase === 'betting' || phase === 'ante') return game;
+  if (dynamic) {
+    // The last ante (the bystander p3) flips the market open
+    processGameAction(io, game, 'placeBet', { choice: 0, points: 10 }, 'p3');
+  }
+  if (phase === 'raising') return game;
   processGameAction(io, game, 'lockBets', {}, 'p1');
   if (phase === 'locking') return game;
   processGameAction(io, game, 'confirmWinner', { correctChoice: 0 }, 'p1');
@@ -92,10 +120,11 @@ test('the ACTIONS table says exactly this', () => {
     abandonChallenge: { status: 'playing', host: true, phases: [null, 'resolved'] },
     finishGame:       { status: 'playing', host: true, phases: [null, 'resolved'] },
     openBetting:      { status: 'playing', host: true, phases: ['verses'] },
-    placeBet:         { status: 'playing', phases: ['betting', 'locking'] },
-    lockBets:         { status: 'playing', host: true, phases: ['betting'] },
-    confirmWinner:    { status: 'playing', host: true, phases: ['verses', 'betting', 'locking'] },
-    cancelChallenge:  { status: 'playing', host: true, phases: ['verses', 'betting', 'locking'] },
+    placeBet:         { status: 'playing', phases: { fixed: ['betting', 'locking'], dynamic: ['ante', 'raising', 'locking'] } },
+    lockAntes:        { status: 'playing', host: true, phases: { fixed: [], dynamic: ['ante'] } },
+    lockBets:         { status: 'playing', host: true, phases: { fixed: ['betting'], dynamic: ['raising'] } },
+    confirmWinner:    { status: 'playing', host: true, phases: { fixed: ['verses', 'betting', 'locking'], dynamic: ['verses', 'ante', 'raising', 'locking'] } },
+    cancelChallenge:  { status: 'playing', host: true, phases: { fixed: ['verses', 'betting', 'locking'], dynamic: ['verses', 'ante', 'raising', 'locking'] } },
     dismissResult:    { status: 'playing', host: true, phases: ['resolved'] }
   });
 });
@@ -107,23 +136,36 @@ test('every mode flow starts on verses and ends resolved', () => {
     for (const phase of phases) {
       assert.ok(PHASES.includes(phase), `${mode} phase ${phase} is known`);
     }
+    assert.deepEqual([null, ...phases].sort(), [...REACHABLE[mode]].sort(),
+      `${mode}'s reachable phases match its flow`);
+  }
+});
+
+test('the builder actually reaches every reachable phase of both modes', () => {
+  for (const [mode, phases] of Object.entries(REACHABLE)) {
+    for (const phase of phases) {
+      assert.equal(challengePhase(gameInPhase(phase, mode)), phase,
+        `gameInPhase('${phase}', '${mode}') lands on ${phase}`);
+    }
   }
 });
 
 // ---- Forbidden combinations are exact no-ops --------------------------------
 
-test('every action × phase × actor the table forbids leaves the game unchanged', () => {
-  for (const action of Object.keys(ACTIONS)) {
-    for (const phase of PHASES) {
-      for (const actor of ACTORS) {
-        const game = gameInPhase(phase);
-        if (actionAllowed(game, action, actor)) continue; // legal: asserted below
-        const before = structuredClone(game);
-        const out = processGameAction(io, game, action, PAYLOADS[action], actor);
-        assert.deepEqual(out, before,
-          `${action} by ${actor} during ${phase ?? 'between challenges'} must be a no-op`);
-        assert.deepEqual(game, before,
-          `${action} by ${actor} during ${phase ?? 'between challenges'} must not mutate the game`);
+test('every action × phase × actor × mode the table forbids leaves the game unchanged', () => {
+  for (const mode of Object.keys(REACHABLE)) {
+    for (const action of Object.keys(ACTIONS)) {
+      for (const phase of REACHABLE[mode]) {
+        for (const actor of ACTORS) {
+          const game = gameInPhase(phase, mode);
+          if (actionAllowed(game, action, actor)) continue; // legal: asserted below
+          const before = structuredClone(game);
+          const out = processGameAction(io, game, action, PAYLOADS[action], actor);
+          assert.deepEqual(out, before,
+            `${mode}: ${action} by ${actor} during ${phase ?? 'between challenges'} must be a no-op`);
+          assert.deepEqual(game, before,
+            `${mode}: ${action} by ${actor} during ${phase ?? 'between challenges'} must not mutate the game`);
+        }
       }
     }
   }
@@ -131,7 +173,7 @@ test('every action × phase × actor the table forbids leaves the game unchanged
 
 // ---- Allowed combinations do their defined thing ----------------------------
 
-test('each legal transition moves to its defined phase', () => {
+test('each legal transition moves to its defined phase (fixed)', () => {
   const cases = [
     { action: 'startChallenge', from: null, check: g => assert.equal(challengePhase(g), 'verses') },
     { action: 'startChallenge', from: 'resolved', check: g => assert.equal(challengePhase(g), 'verses') },
@@ -161,17 +203,86 @@ test('each legal transition moves to its defined phase', () => {
   }
 });
 
-test('placeBet is accepted during betting and locking (before the deadline), nowhere else', () => {
-  for (const phase of ['betting', 'locking']) {
-    const game = gameInPhase(phase);
-    processGameAction(io, game, 'placeBet', { choice: 0, points: 10 }, 'p3');
-    assert.deepEqual(game.challenge.bets.p3, { choice: 0, points: 10 }, `a bet lands during ${phase}`);
+test('each legal transition moves to its defined phase (dynamic)', () => {
+  const cases = [
+    { action: 'lockAntes', from: 'ante', check: g => {
+      assert.equal(challengePhase(g), 'ante', 'the deadline does not flip the phase by itself');
+      assert.ok(g.challenge.anteLockAt > Date.now(), 'the ante deadline is set');
+    } },
+    { action: 'lockBets', from: 'raising', check: g => {
+      assert.equal(challengePhase(g), 'locking');
+      assert.ok(g.challenge.betsLockAt > Date.now());
+    } },
+    { action: 'confirmWinner', from: 'verses', check: g => assert.equal(challengePhase(g), 'resolved') },
+    { action: 'confirmWinner', from: 'ante', check: g => assert.equal(challengePhase(g), 'resolved') },
+    { action: 'confirmWinner', from: 'raising', check: g => assert.equal(challengePhase(g), 'resolved') },
+    { action: 'cancelChallenge', from: 'ante', check: g => assert.equal(g.challenge, null) },
+    { action: 'cancelChallenge', from: 'raising', check: g => assert.equal(g.challenge, null) }
+  ];
+  for (const { action, from, check } of cases) {
+    const game = gameInPhase(from, 'dynamic');
+    assert.ok(actionAllowed(game, action, 'p1'), `${action} from ${from} is legal for the dynamic host`);
+    processGameAction(io, game, action, PAYLOADS[action], 'p1');
+    check(game);
   }
-  // Past the deadline the phase still allows it, the clock refuses it
-  const game = gameInPhase('locking');
-  game.challenge.betsLockAt = Date.now() - 1;
+});
+
+test('dynamic: the ante opens with the contestants already in, and the last ante opens the market', () => {
+  const game = gameInPhase('ante', 'dynamic');
+  // openBetting auto-anted both contestants on themselves, at the Free Bet
+  assert.deepEqual(game.challenge.bets.p1, { choice: 0, points: 10 });
+  assert.deepEqual(game.challenge.bets.p2, { choice: 1, points: 10 });
+  assert.equal(game.challenge.bets.p3, undefined, 'the bystander still owes an ante');
+
+  // A wrong-sized ante is refused; the exact Free Bet lands and flips the phase
+  processGameAction(io, game, 'placeBet', { choice: 0, points: 25 }, 'p3');
+  assert.equal(game.challenge.bets.p3, undefined, 'the ante is exactly the Free Bet');
   processGameAction(io, game, 'placeBet', { choice: 0, points: 10 }, 'p3');
-  assert.equal(game.challenge.bets.p3, undefined, 'the lock deadline still holds inside the phase');
+  assert.deepEqual(game.challenge.bets.p3, { choice: 0, points: 10 });
+  assert.equal(challengePhase(game), 'raising', 'the last ante opens the market');
+});
+
+test('dynamic: raises are additive, same side forever, capped by the balance', () => {
+  const game = gameInPhase('raising', 'dynamic');
+  // p3 anted 10 on side 0 with a balance of 110 (100 + the Free Bet)
+  processGameAction(io, game, 'placeBet', { choice: 1, points: 10 }, 'p3');
+  assert.equal(game.challenge.bets.p3.points, 10, 'switching sides is refused');
+  processGameAction(io, game, 'placeBet', { choice: 0, points: 25 }, 'p3');
+  assert.equal(game.challenge.bets.p3.points, 35, 'a raise stacks onto the stake');
+  processGameAction(io, game, 'placeBet', { choice: 0, points: 76 }, 'p3');
+  assert.equal(game.challenge.bets.p3.points, 35, 'a raise past the balance is refused');
+  processGameAction(io, game, 'placeBet', { choice: 0, points: 75 }, 'p3');
+  assert.equal(game.challenge.bets.p3.points, 110, 'the cumulative stake may reach the whole balance');
+  assert.equal(game.playerPoints.p3, 110, 'stakes never leave the balance before resolution');
+});
+
+// ---- The lazy ante settlement ----------------------------------------------
+
+test('an expired ante deadline settles on the next action, whoever sends it', () => {
+  // A legal follow-up: the host locks bets from a clock-flipped screen.
+  // Settlement runs before the gate, so lockBets (illegal in 'ante') lands
+  // on the settled 'raising' phase and proceeds.
+  const game = gameInPhase('ante', 'dynamic');
+  processGameAction(io, game, 'lockAntes', {}, 'p1');
+  game.challenge.anteLockAt = Date.now() - 1;
+  processGameAction(io, game, 'lockBets', {}, 'p1');
+  assert.ok(game.challenge.bets.p3, 'the straggler was auto-anted');
+  assert.equal(game.challenge.bets.p3.points, 10, 'at the Free Bet');
+  assert.equal(challengePhase(game), 'locking', 'and the host action then applied');
+
+  // Even a refused action settles the clock (the settle is not the action's)
+  const game2 = gameInPhase('ante', 'dynamic');
+  game2.challenge.anteLockAt = Date.now() - 1;
+  processGameAction(io, game2, 'openBetting', {}, 'p9'); // stranger: gate-refused
+  assert.ok(game2.challenge.bets.p3, 'the straggler was still auto-anted');
+  assert.equal(challengePhase(game2), 'raising');
+
+  // An unexpired deadline settles nothing
+  const game3 = gameInPhase('ante', 'dynamic');
+  processGameAction(io, game3, 'lockAntes', {}, 'p1');
+  processGameAction(io, game3, 'lockBets', {}, 'p1');
+  assert.equal(challengePhase(game3), 'ante', 'before the deadline the ante holds');
+  assert.equal(game3.challenge.bets.p3, undefined);
 });
 
 test('finishGame ends the night from between challenges or off the Result screen', () => {
@@ -188,11 +299,11 @@ test('finishGame ends the night from between challenges or off the Result screen
 
 // ---- Conservation across every legal transition ------------------------------
 
-test('Points are conserved by every legal action except the defined injections', () => {
+test('Points are conserved by every legal fixed-mode action except the defined injections', () => {
   // With no Free Bet and no Bounty, no even-odds bets placed, every legal
   // action must leave the total untouched
   for (const action of Object.keys(ACTIONS)) {
-    for (const phase of PHASES) {
+    for (const phase of REACHABLE.fixed) {
       const game = gameInPhase(phase);
       if (!actionAllowed(game, action, 'p1')) continue;
       const before = totalPoints(game);
@@ -204,13 +315,32 @@ test('Points are conserved by every legal action except the defined injections',
 
   // The defined injections, visible in the total: the Free Bet at
   // openBetting, and a Bounty at confirmWinner
-  const dealt = gameInPhase('verses', { freeBet: 10 });
+  const dealt = gameInPhase('verses', 'fixed', { freeBet: 10 });
   const beforeDeal = totalPoints(dealt);
   processGameAction(io, dealt, 'openBetting', {}, 'p1');
   assert.equal(totalPoints(dealt), beforeDeal + 10 * dealt.players.length, 'the Free Bet injects per player');
 
-  const bountied = gameInPhase('locking', { bounty: 'Fixed', bountyAmount: 20 });
+  const bountied = gameInPhase('locking', 'fixed', { bounty: 'Fixed', bountyAmount: 20 });
   const beforeBounty = totalPoints(bountied);
   processGameAction(io, bountied, 'confirmWinner', { correctChoice: 0 }, 'p1');
   assert.equal(totalPoints(bountied), beforeBounty + 20, 'the Bounty injects once, to the winner');
+});
+
+test('Points are conserved by every legal dynamic action short of resolution', () => {
+  // Antes and raises never move balances (no escrow), so only openBetting
+  // (the Free Bet deal) may change the total before confirmWinner — whose
+  // own exact injection (the pot's dust and the House ticket) is asserted
+  // with the payout fixtures in gameActions.test.js.
+  for (const action of Object.keys(ACTIONS)) {
+    if (action === 'confirmWinner') continue;
+    for (const phase of REACHABLE.dynamic) {
+      const game = gameInPhase(phase, 'dynamic');
+      if (!actionAllowed(game, action, 'p1')) continue;
+      const before = totalPoints(game);
+      processGameAction(io, game, action, PAYLOADS[action], 'p1');
+      const dealt = action === 'openBetting' ? 10 * game.players.length : 0;
+      assert.equal(totalPoints(game), before + dealt,
+        `dynamic ${action} during ${phase ?? 'between challenges'} must conserve Points`);
+    }
+  }
 });
