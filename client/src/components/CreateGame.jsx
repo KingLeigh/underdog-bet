@@ -35,6 +35,22 @@ function CreateGame() {
   const [maxBet, setMaxBet] = useState(0) // 0 = no limit
   const [bounty, setBounty] = useState('None')
   const [bountyAmount, setBountyAmount] = useState(25)
+  const [bettingMode, setBettingMode] = useState('fixed')
+  const [houseBet, setHouseBet] = useState(5) // Dynamic: the per-player seed
+  const dynamic = bettingMode === 'dynamic'
+
+  // Dynamic reshapes the config around it: the Free Bet is the mandatory
+  // ante (so it can't be None), Max Bet dies (the market self-caps), and
+  // the Bounty is Fixed or House
+  const pickMode = (mode) => {
+    setBettingMode(mode)
+    if (mode === 'dynamic') {
+      setFreeBet(f => Math.max(5, f))
+      if (bounty !== 'Fixed') setBounty('House')
+    } else if (bounty === 'House') {
+      setBounty('None')
+    }
+  }
   const [isPreFilled, setIsPreFilled] = useState(false)
 
   const navigate = useNavigate()
@@ -95,9 +111,11 @@ function CreateGame() {
       challengesPerCategory: catList.map(name => countFor(name)),
       startingPoints: startingPoints,
       freeBet: freeBet,
-      maxBet: maxBet === 0 ? null : maxBet,
+      maxBet: dynamic || maxBet === 0 ? null : maxBet,
       bounty: bounty,
-      bountyAmount: bounty === 'Fixed' ? bountyAmount : null
+      bountyAmount: bounty === 'Fixed' ? bountyAmount : null,
+      bettingMode: bettingMode,
+      houseBet: dynamic ? houseBet : undefined
     })
   }
 
@@ -150,6 +168,23 @@ function CreateGame() {
         </section>
 
         <section className="cg-section">
+          <div className="cg-label">Betting</div>
+          <div className="cat-pills">
+            <button type="button" className={`cat-pill ${!dynamic ? 'on' : ''}`} onClick={() => pickMode('fixed')}>
+              Classic
+            </button>
+            <button type="button" className={`cat-pill ${dynamic ? 'on' : ''}`} onClick={() => pickMode('dynamic')}>
+              Dynamic
+            </button>
+          </div>
+          <div className="cg-help">
+            {dynamic
+              ? 'One pot per Challenge: everyone antes their Free Bet blind, then raises move the prices. The house seeds each pot at the opening line.'
+              : 'The Host sets each Challenge’s odds and the house pays the winners.'}
+          </div>
+        </section>
+
+        <section className="cg-section">
           <div className="cg-label">Points</div>
           <div className="cg-steppers">
             <Stepper
@@ -161,30 +196,42 @@ function CreateGame() {
               onStep={(d) => setStartingPoints(s => clamp(s + d, 25, 1000))}
             />
             <Stepper
-              label="Free Bet"
+              label={dynamic ? 'Free Bet (the ante)' : 'Free Bet'}
               value={freeBet}
               display={freeBet === 0 ? 'None' : freeBet}
               step={5}
-              min={0}
+              min={dynamic ? 5 : 0}
               max={100}
-              onStep={(d) => setFreeBet(s => clamp(s + d, 0, 100))}
+              onStep={(d) => setFreeBet(s => clamp(s + d, dynamic ? 5 : 0, 100))}
             />
-            <Stepper
-              label="Max Bet"
-              value={maxBet}
-              display={maxBet === 0 ? 'No limit' : maxBet}
-              step={10}
-              min={0}
-              max={1000}
-              onStep={(d) => setMaxBet(m => clamp(m + d, 0, 1000))}
-            />
+            {!dynamic && (
+              <Stepper
+                label="Max Bet"
+                value={maxBet}
+                display={maxBet === 0 ? 'No limit' : maxBet}
+                step={10}
+                min={0}
+                max={1000}
+                onStep={(d) => setMaxBet(m => clamp(m + d, 0, 1000))}
+              />
+            )}
+            {dynamic && (
+              <Stepper
+                label="House Bet (per Player)"
+                value={houseBet}
+                step={1}
+                min={1}
+                max={20}
+                onStep={(d) => setHouseBet(h => clamp(h + d, 1, 20))}
+              />
+            )}
           </div>
         </section>
 
         <section className="cg-section">
           <div className="cg-label">Bounty for Challenge winners</div>
           <div className="cat-pills">
-            {['None', 'Fixed', 'Average', 'Min', 'Max'].map(option => (
+            {(dynamic ? ['House', 'Fixed'] : ['None', 'Fixed', 'Average', 'Min', 'Max']).map(option => (
               <button
                 type="button"
                 key={option}
@@ -195,6 +242,11 @@ function CreateGame() {
               </button>
             ))}
           </div>
+          {dynamic && bounty === 'House' && (
+            <div className="cg-help">
+              The house's winning ticket pays the Challenge winner: the prize scales with how much money was against them.
+            </div>
+          )}
           {bounty === 'Fixed' && (
             <div className="cg-steppers">
               <Stepper

@@ -8,6 +8,12 @@ function SettingsPanel({ gameState, challengesPlayed, categories }) {
       <table className="game-info-table">
         <tbody>
           <tr>
+            <td className="info-label">Betting</td>
+            <td className="info-value">
+              {gameState?.bettingMode === 'dynamic' ? 'Dynamic' : 'Classic'}
+            </td>
+          </tr>
+          <tr>
             <td className="info-label">Starting Points</td>
             <td className="info-value">{gameState?.startingPoints || 100} Points</td>
           </tr>
@@ -19,12 +25,19 @@ function SettingsPanel({ gameState, challengesPlayed, categories }) {
                 : 'None'}
             </td>
           </tr>
-          <tr>
-            <td className="info-label">Max Bet</td>
-            <td className="info-value">
-              {gameState?.maxBet ? `${gameState.maxBet} Points` : 'No limit'}
-            </td>
-          </tr>
+          {gameState?.bettingMode === 'dynamic' ? (
+            <tr>
+              <td className="info-label">House Bet</td>
+              <td className="info-value">{gameState?.houseBet || 0} Points per Player seeds each pot</td>
+            </tr>
+          ) : (
+            <tr>
+              <td className="info-label">Max Bet</td>
+              <td className="info-value">
+                {gameState?.maxBet ? `${gameState.maxBet} Points` : 'No limit'}
+              </td>
+            </tr>
+          )}
           <tr>
             <td className="info-label">Bounty Type</td>
             <td className="info-value">
