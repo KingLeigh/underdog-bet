@@ -103,6 +103,7 @@ function BettingScreen({ label, standings }) {
       {amPlayer && !myBet && !betsLocked && (
         <ChipBetForm
           selectedName={selectedOption !== null ? options[selectedOption] : null}
+          selectedOdds={selectedOption !== null ? (odds[selectedOption] || 1) : null}
           currentPoints={playerPoints[playerId] !== undefined ? playerPoints[playerId] : 0}
           maxBet={gameState?.maxBet}
           onSubmit={(points) => {

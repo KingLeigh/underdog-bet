@@ -1,7 +1,8 @@
 import React, { useState } from 'react'
 
-// Additive chip betting: chips stack (5 then 10 = 15), clamped at the max
-function ChipBetForm({ selectedName, currentPoints, maxBet, onSubmit }) {
+// Additive chip betting: chips stack (5 then 10 = 15), clamped at the max.
+// selectedOdds (the picked side's payout) drives the live win preview.
+function ChipBetForm({ selectedName, selectedOdds, currentPoints, maxBet, onSubmit }) {
   const [bet, setBet] = useState(0)
 
   // Players can never bet more than their balance (optionally clamped by the
@@ -21,8 +22,18 @@ function ChipBetForm({ selectedName, currentPoints, maxBet, onSubmit }) {
       ? 'ADD POINTS'
       : `BET ${bet} ON ${selectedName.toUpperCase()} ★`
 
+  // What this bet pays if it lands, at the picked side's price — the same
+  // numbers the position line shows once the bet is placed
+  const winPreview = selectedName !== null && selectedOdds && bet > 0
+    ? Math.floor(bet * selectedOdds)
+    : null
+
   return (
     <div className="chip-bet">
+      <div className="bet-budget">
+        You have <b>{currentPoints}</b>
+        {maxBet !== null && maxBet !== undefined ? <> · Max Bet <b>{maxBet}</b></> : null}
+      </div>
       <div className="chip-row">
         {[5, 10, 25, 50].map(v => (
           <button
@@ -45,6 +56,14 @@ function ChipBetForm({ selectedName, currentPoints, maxBet, onSubmit }) {
       >
         {ctaLabel}
       </button>
+
+      {/* Under the button it completes the sentence:
+          "BET 35 ON ALICE ★ … at 2.5×, to win 87" */}
+      {winPreview !== null && (
+        <div className="bet-preview">
+          at {selectedOdds}×, to win <b>{winPreview}</b>
+        </div>
+      )}
     </div>
   )
 }

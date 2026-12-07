@@ -212,6 +212,38 @@
   align-items: center;
 }
 
+/* What's in your pocket, right where the decision happens */
+.bet-budget {
+  margin-bottom: 0.7rem;
+  font-family: 'Space Mono', monospace;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.bet-budget b {
+  color: #fde047;
+}
+
+/* Live payout preview while chips stack: the same numbers the position
+   line shows once the bet lands */
+.bet-preview {
+  margin-top: 0.8rem;
+  font-family: 'Space Mono', monospace;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.bet-preview b {
+  color: #fde047;
+  font-size: 1.1em;
+}
+
 .chip-row {
   display: flex;
   gap: 0.8rem;
