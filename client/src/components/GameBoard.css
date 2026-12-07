@@ -308,13 +308,6 @@
   text-shadow: 0 6px 30px rgba(253, 224, 71, 0.5);
 }
 
-.bounty-line {
-  margin-top: 0.9rem;
-  font-size: 1rem;
-  font-weight: 700;
-  color: #fde047;
-}
-
 /* ---- bet chips: one per player, lit once their bet is in ---- */
 .bet-chips {
   margin: 0.1rem 0 1.5rem;

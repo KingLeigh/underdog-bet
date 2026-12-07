@@ -52,9 +52,8 @@ function GameBoard({ spectator = false }) {
   const odds = challenge?.odds || [1, 1]
   const betsLockAt = live ? challenge.betsLockAt : null
   // A live challenge starts on the VERSES screen: the matchup on show, no
-  // betting until the host opens it. (A challenge restored from an older
-  // save has no flag and counts as open.)
-  const bettingOpen = live && challenge.bettingOpen !== false
+  // betting until the host opens it
+  const bettingOpen = live && !!challenge.bettingOpen
 
   // Tick while a bet-lock countdown is running so the remaining seconds
   // (and the flip to "locked") render without any server round trip
@@ -445,12 +444,6 @@ function GameBoard({ spectator = false }) {
                   ✓ You bet <b>{myBet.points}</b> on <b>{options[myBet.choice]}</b> — locked in!
                 </div>
               )}
-
-              {/* The stipend lands when betting opens, so the VERSES screen
-                  stays quiet about it */}
-              {bettingOpen && (gameState?.stipend || 0) > 0 ? (
-                <div className="bounty-line">💵 Stipend: everyone was dealt <b>{gameState.stipend}</b> Points</div>
-              ) : null}
 
               {/* Status line for everyone who isn't facing the big countdown */}
               {betsLockAt && !betsLocked && (!amPlayer || !!myBet) && (

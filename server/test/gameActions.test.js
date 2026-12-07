@@ -30,7 +30,7 @@ function betOf(game, pid) {
   return game.challenge ? game.challenge.bets[pid] : undefined;
 }
 
-// A 3-player game: p1 hosts, all at 100 points, no stipend
+// A 3-player game: p1 hosts, all at 100 points, no free bet
 function makeGame(overrides = {}) {
   return {
     id: 'TEST01',
@@ -38,7 +38,7 @@ function makeGame(overrides = {}) {
     players: ['p1', 'p2', 'p3'],
     status: 'playing',
     startingPoints: 100,
-    stipend: 0,
+    freeBet: 0,
     maxBet: null,
     bounty: 'None',
     bountyAmount: null,
@@ -387,7 +387,7 @@ test('the result stays in game state until the host dismisses it', () => {
   assert.equal(game.challenge, null, 'between challenges');
 });
 
-// ---- Losses and the Stipend --------------------------------------------
+// ---- Losses and the Free Bet --------------------------------------------
 
 test('a lost bet costs the full stake', () => {
   const game = makeGame();
@@ -401,7 +401,7 @@ test('a lost bet costs the full stake', () => {
   assert.equal(emitted.results.find(r => r.playerId === 'p3').pointsChange, '-30');
 });
 
-test('an all-in loss busts the player to zero, and without a stipend they cannot bet again', () => {
+test('an all-in loss busts the player to zero, and without a free bet they cannot bet again', () => {
   const game = makeGame({ playerPoints: { p1: 100, p2: 100, p3: 40 } });
   propose(io, game);
   processGameAction(io, game, 'placeBet', { choice: 0, points: 40 }, 'p3');
@@ -416,20 +416,20 @@ test('an all-in loss busts the player to zero, and without a stipend they cannot
   assert.equal(betOf(game, 'p3'), undefined);
 });
 
-test('the stipend is dealt when the host opens betting, not on the VERSES screen', () => {
-  const game = makeGame({ stipend: 10 });
+test('the free bet is dealt when the host opens betting, not on the VERSES screen', () => {
+  const game = makeGame({ freeBet: 10 });
   propose(io, game, { open: false });
 
   assert.deepEqual(game.playerPoints, { p1: 100, p2: 100, p3: 100 },
-    'the VERSES screen is pre-stipend');
+    'the VERSES screen is pre-deal');
 
   processGameAction(io, game, 'openBetting', {}, 'p1');
   assert.deepEqual(game.playerPoints, { p1: 110, p2: 110, p3: 110 },
-    'everyone is dealt the stipend, contestants included');
+    'everyone is dealt the free bet, contestants included');
 });
 
-test('a cancelled challenge restarts without dealing the stipend again', () => {
-  const game = makeGame({ stipend: 10 });
+test('a cancelled challenge restarts without dealing the free bet again', () => {
+  const game = makeGame({ freeBet: 10 });
   propose(io, game);
   assert.equal(game.playerPoints.p1, 110);
 
@@ -439,11 +439,11 @@ test('a cancelled challenge restarts without dealing the stipend again', () => {
 
   assert.ok(game.challenge, 'the challenge restarted');
   assert.deepEqual(game.playerPoints, { p1: 110, p2: 110, p3: 110 },
-    'no second stipend for the same challenge');
+    'no second free bet for the same challenge');
 });
 
-test('the stipend puts a busted player back in the game', () => {
-  const game = makeGame({ stipend: 10, playerPoints: { p1: 100, p2: 100, p3: 0 } });
+test('the free bet puts a busted player back in the game', () => {
+  const game = makeGame({ freeBet: 10, playerPoints: { p1: 100, p2: 100, p3: 0 } });
   propose(io, game);
 
   assert.equal(game.playerPoints.p3, 10, 'dealt back in');
@@ -473,16 +473,16 @@ test('openBetting is host-only, needs a live challenge, and never reruns', () =>
   processGameAction(io, game, 'openBetting', {}, 'p2');
   assert.equal(game.challenge.bettingOpen, false, 'a player cannot open betting');
 
-  const idle = makeGame({ stipend: 10 });
+  const idle = makeGame({ freeBet: 10 });
   processGameAction(io, idle, 'openBetting', {}, 'p1');
   assert.equal(idle.challenge, null, 'no challenge to open');
-  assert.equal(idle.playerPoints.p1, 100, 'no stipend without a challenge');
+  assert.equal(idle.playerPoints.p1, 100, 'no free bet without a challenge');
 
-  // Opening twice is a no-op (and could never double-pay the stipend)
-  const paid = makeGame({ stipend: 10 });
+  // Opening twice is a no-op (and could never double-pay the free bet)
+  const paid = makeGame({ freeBet: 10 });
   propose(io, paid);
   processGameAction(io, paid, 'openBetting', {}, 'p1');
-  assert.equal(paid.playerPoints.p1, 110, 'stipend dealt exactly once');
+  assert.equal(paid.playerPoints.p1, 110, 'free bet dealt exactly once');
 });
 
 test('lockBets does nothing while the VERSES screen is up', () => {
@@ -492,8 +492,8 @@ test('lockBets does nothing while the VERSES screen is up', () => {
   assert.equal(game.challenge.betsLockAt, null, 'nothing to lock before betting opens');
 });
 
-test('a challenge cancelled on the VERSES screen never pays the stipend; the restart pays once', () => {
-  const game = makeGame({ stipend: 10 });
+test('a challenge cancelled on the VERSES screen never pays the free bet; the restart pays once', () => {
+  const game = makeGame({ freeBet: 10 });
   propose(io, game, { open: false });
   processGameAction(io, game, 'cancelChallenge', {}, 'p1');
   assert.equal(game.challenge, null);
@@ -503,20 +503,20 @@ test('a challenge cancelled on the VERSES screen never pays the stipend; the res
   processGameAction(io, game, 'startChallenge', { number: 1 }, 'p1');
   processGameAction(io, game, 'openBetting', {}, 'p1');
   assert.deepEqual(game.playerPoints, { p1: 110, p2: 110, p3: 110 },
-    'the restarted challenge pays the stipend exactly once');
+    'the restarted challenge pays the free bet exactly once');
 });
 
-test('the host can resolve a challenge straight off the VERSES screen (betting skipped, no stipend)', () => {
+test('the host can resolve a challenge straight off the VERSES screen (betting skipped, no free bet)', () => {
   // Not reachable from the UI (Who won? appears only after a lock), but the
   // server allows it: a challenge with no bets is already legal, and a
-  // round whose betting never opened pays no stipend — like an abandoned one
-  const game = makeGame({ stipend: 10, bounty: 'Fixed', bountyAmount: 20 });
+  // round whose betting never opened pays no free bet — like an abandoned one
+  const game = makeGame({ freeBet: 10, bounty: 'Fixed', bountyAmount: 20 });
   propose(io, game, { open: false });
   processGameAction(io, game, 'confirmWinner', { correctChoice: 0 }, 'p1');
 
   assert.equal(game.challenge.result.winnerPlayerId, 'p1');
   assert.deepEqual(game.playerPoints, { p1: 120, p2: 100, p3: 100 },
-    'bounty paid, no bets, no stipend');
+    'bounty paid, no bets, no free bet');
 });
 
 test('abandonChallenge is refused while a VERSES challenge is up (cancel it instead)', () => {
@@ -525,15 +525,6 @@ test('abandonChallenge is refused while a VERSES challenge is up (cancel it inst
   processGameAction(io, game, 'abandonChallenge', { number: 1 }, 'p1');
   assert.ok(game.challenge, 'the live challenge survives');
   assert.ok(!game.schedule[0].skipped, 'nothing was marked skipped');
-});
-
-test('a challenge restored without the flag stays bettable (older saves)', () => {
-  const game = makeGame();
-  propose(io, game, { open: false });
-  delete game.challenge.bettingOpen;
-
-  processGameAction(io, game, 'placeBet', { choice: 0, points: 10 }, 'p3');
-  assert.deepEqual(betOf(game, 'p3'), { choice: 0, points: 10 });
 });
 
 // ---- bounty rules -----------------------------------------------------------

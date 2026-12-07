@@ -37,9 +37,9 @@ enough to read from the sofa. When adding or restyling UI, the test is
 ## Vocabulary
 
 The app's enforced terms, capitalized in UI copy: Challenge, Points, Bet,
-Bounty, Stipend, Favorite, Underdog, Host, Player, Category, Skillset,
-Character. Never "match", "coins", "wager", "round" (a Challenge), or
-"game master".
+Bounty, Free Bet, Favorite, Underdog, Host, Player, Category, Skillset,
+Character. Never "match", "coins", "wager", "round" (a Challenge),
+"stipend" or "safety net" (both are the Free Bet now), or "game master".
 
 ## Hard-won facts
 

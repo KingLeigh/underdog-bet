@@ -61,8 +61,8 @@ const isLive = (gs) => !!gs.challenge && !gs.challenge.result;
 const isResolved = (gs) => !!gs.challenge && !!gs.challenge.result;
 
 // Every game needs 2+ Categories (it runs from a Matchmaker schedule)
-// stipend: 0 keeps the point assertions below exact (no per-challenge deal)
-const CATEGORIES = { categories: ['Trivia', 'Cardio'], challengesPerCategory: [2, 2], stipend: 0 };
+// freeBet: 0 keeps the point assertions below exact (no per-challenge deal)
+const CATEGORIES = { categories: ['Trivia', 'Cardio'], challengesPerCategory: [2, 2], freeBet: 0 };
 
 // Each player saves a Skillset, the host saves a schedule of
 // [highId, lowId, category] Challenges, then starts the game. Resolves
@@ -121,7 +121,7 @@ test('full game flow over the socket protocol', { timeout: 30000 }, async () => 
   host.emit('createGame', {
     playerName: 'Bob',
     startingPoints: 100,
-    stipend: 0,
+    freeBet: 0,
     maxBet: null,
     bounty: 'Max',
     bountyAmount: null,

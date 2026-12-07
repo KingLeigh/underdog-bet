@@ -31,7 +31,7 @@ function CreateGame() {
   const [categories, setCategories] = useState('')
   const [challengeCounts, setChallengeCounts] = useState({}) // category name -> count
   const [startingPoints, setStartingPoints] = useState(100)
-  const [stipend, setStipend] = useState(10)
+  const [freeBet, setFreeBet] = useState(10)
   const [maxBet, setMaxBet] = useState(0) // 0 = no limit
   const [bounty, setBounty] = useState('None')
   const [bountyAmount, setBountyAmount] = useState(25)
@@ -94,7 +94,7 @@ function CreateGame() {
       categories: catList,
       challengesPerCategory: catList.map(name => countFor(name)),
       startingPoints: startingPoints,
-      stipend: stipend,
+      freeBet: freeBet,
       maxBet: maxBet === 0 ? null : maxBet,
       bounty: bounty,
       bountyAmount: bounty === 'Fixed' ? bountyAmount : null
@@ -161,13 +161,13 @@ function CreateGame() {
               onStep={(d) => setStartingPoints(s => clamp(s + d, 25, 1000))}
             />
             <Stepper
-              label="Stipend"
-              value={stipend}
-              display={stipend === 0 ? 'None' : stipend}
+              label="Free Bet"
+              value={freeBet}
+              display={freeBet === 0 ? 'None' : freeBet}
               step={5}
               min={0}
               max={100}
-              onStep={(d) => setStipend(s => clamp(s + d, 0, 100))}
+              onStep={(d) => setFreeBet(s => clamp(s + d, 0, 100))}
             />
             <Stepper
               label="Max Bet"

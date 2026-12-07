@@ -23,7 +23,7 @@ function sampleGame(id) {
     players: ['p1', 'p2'],
     status: 'playing',
     startingPoints: 100,
-    stipend: 10,
+    freeBet: 10,
     maxBet: null,
     bounty: 'None',
     bountyAmount: null,

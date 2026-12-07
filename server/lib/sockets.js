@@ -115,11 +115,11 @@ function registerSocketHandlers(io) {
       // not a player (no points, no betting, not on the leaderboard)
       const hostPlays = gameConfig.hostPlays !== false;
       const startingPoints = gameConfig.startingPoints || 100;
-      // Stipend: Points dealt to every player as each Challenge's betting
-      // opens (0 = none). Replaces the Safety Net: losses are never clamped,
-      // a player can bust, and the stipend puts them back in the game.
-      const requestedStipend = Number.isFinite(gameConfig.stipend) ? Math.floor(gameConfig.stipend) : 10;
-      const stipend = Math.max(0, Math.min(requestedStipend, 1000));
+      // Free Bet: Points dealt to every player as each Challenge's betting
+      // opens (0 = none). Losses are never clamped and a player can bust;
+      // the Free Bet puts them back in the game.
+      const requestedFreeBet = Number.isFinite(gameConfig.freeBet) ? Math.floor(gameConfig.freeBet) : 10;
+      const freeBet = Math.max(0, Math.min(requestedFreeBet, 1000));
       const maxBet = gameConfig.maxBet || null;
       const bounty = gameConfig.bounty || 'None';
       const bountyAmount = gameConfig.bountyAmount || null;
@@ -131,7 +131,7 @@ function registerSocketHandlers(io) {
         status: 'waiting',
         createdAt: new Date().toISOString(),
         startingPoints: startingPoints,
-        stipend: stipend,
+        freeBet: freeBet,
         maxBet: maxBet,
         bounty: bounty,
         bountyAmount: bountyAmount,

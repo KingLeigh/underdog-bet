@@ -12,10 +12,10 @@ function SettingsPanel({ gameState, challengesPlayed, categories }) {
             <td className="info-value">{gameState?.startingPoints || 100} Points</td>
           </tr>
           <tr>
-            <td className="info-label">Stipend</td>
+            <td className="info-label">Free Bet</td>
             <td className="info-value">
-              {(gameState?.stipend || 0) > 0
-                ? `${gameState.stipend} Points dealt each Challenge`
+              {(gameState?.freeBet || 0) > 0
+                ? `${gameState.freeBet} Points dealt each Challenge`
                 : 'None'}
             </td>
           </tr>

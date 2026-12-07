@@ -11,7 +11,7 @@
 // player); everyone competes in exactly two — once as the Favorite, once
 // as the Underdog (the schedule is a random derangement, standing in for
 // the Matchmaker). Each round:
-//   1. Stipend dealt to everyone.
+//   1. Free Bet dealt to everyone.
 //   2. One-shot bets: forced ante plus a raise set by the player's sizing
 //      strategy (a share of their stack); contestants always back
 //      themselves; bystanders pick a side off the Matchmaker's noisy line.
@@ -30,7 +30,7 @@ const BASE = {
   players: 8, // also the number of Challenges: one per player
   start: 100,
   ante: 10,
-  stipend: 10,
+  freeBet: 10,
   bounty: 20,
   seedPerPlayer: 10,
   houseShare: 'keep', // 'keep' | 'tip' (tip = house winnings go to the Challenge winner)
@@ -52,9 +52,9 @@ const SCENARIOS = [
   ['massive bounty (100)', { bounty: 100 }],
   ['no seed', { seedPerPlayer: 0 }],
   ['large seed (50/pl)', { seedPerPlayer: 50 }],
-  ['no stipend', { stipend: 0 }],
-  ['massive stipend (50)', { stipend: 50 }],
-  ['zero-sum control', { bounty: 0, seedPerPlayer: 0, stipend: 0 }],
+  ['no free bet', { freeBet: 0 }],
+  ['massive free bet (50)', { freeBet: 50 }],
+  ['zero-sum control', { bounty: 0, seedPerPlayer: 0, freeBet: 0 }],
   ['bounty = house winnings (seed 10)', { houseShare: 'tip', bounty: 0 }],
   ['bounty = house winnings (seed 5)', { houseShare: 'tip', bounty: 0, seedPerPlayer: 5 }],
   ['bounty = house winnings (seed 3)', { houseShare: 'tip', bounty: 0, seedPerPlayer: 3 }],
@@ -144,7 +144,7 @@ function playGame(cfg, strategies, rand) {
 
     const startBal = bal.slice();
 
-    for (let p = 0; p < N; p++) bal[p] += cfg.stipend;
+    for (let p = 0; p < N; p++) bal[p] += cfg.freeBet;
 
     const stakeFav = new Map(), stakeDog = new Map();
     for (let p = 0; p < N; p++) {
@@ -256,7 +256,7 @@ function runScenario(name, overrides, games, seed) {
   const startEcon = cfg.players * cfg.start;
   const endEcon = economy / games;
 
-  console.log(`\n=== ${name}  (ante ${cfg.ante}, stipend ${cfg.stipend}, bounty ${cfg.bounty}, seed ${cfg.seedPerPlayer}/pl, house ${cfg.houseShare}) ===`);
+  console.log(`\n=== ${name}  (ante ${cfg.ante}, freeBet ${cfg.freeBet}, bounty ${cfg.bounty}, seed ${cfg.seedPerPlayer}/pl, house ${cfg.houseShare}) ===`);
   console.log(
     ` economy ${startEcon} -> ${f(endEcon, 0)} (x${f(endEcon / startEcon)})` +
     ` | win mult: fav ${f(mean(mFav))}x, dog ${f(mean(mDog))}x` +
