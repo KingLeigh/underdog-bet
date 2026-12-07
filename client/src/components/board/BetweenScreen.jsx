@@ -24,6 +24,16 @@ function BetweenScreen({ label, viewed, pos, maxPos, setPos }) {
     ? Math.min(4, 1 + 0.5 * Math.max(1, viewed.gap || 1))
     : 2
   const [nextDogOdds, setNextDogOdds] = useState(defaultDogOdds)
+
+  // Dynamic: the same stepper is also the allocator — the line splits the
+  // house's seed between the sides (mirrors pool.splitSeed), and under a
+  // House Bounty the seed on a side is that winner's expected prize.
+  const dynamic = gameState?.bettingMode === 'dynamic'
+  const seedTotal = dynamic
+    ? (gameState?.houseBet || 0) * (gameState?.players?.length || 0)
+    : 0
+  const seedDog = dynamic ? Math.max(1, Math.round(seedTotal / (nextDogOdds + 1))) : 0
+  const seedFav = Math.max(1, seedTotal - seedDog)
   const [skipConfirm, setSkipConfirm] = useState(false)
   const viewedKey = viewed ? viewed.number : 'none'
   useEffect(() => {
@@ -86,7 +96,9 @@ function BetweenScreen({ label, viewed, pos, maxPos, setPos }) {
                 >+</button>
               </div>
               <span className="pre-odds-hint">
-                Skill gap suggests {defaultDogOdds}× · {playerNames[viewed.highId] || 'Favorite'} pays 1×
+                {dynamic
+                  ? `House opens ${seedFav} on ${playerNames[viewed.highId] || 'the Favorite'} · ${seedDog} on ${playerNames[viewed.lowId] || 'the Underdog'}${gameState?.bounty === 'House' ? ' — the seed sets each winner’s Bounty' : ''}`
+                  : `Skill gap suggests ${defaultDogOdds}× · ${playerNames[viewed.highId] || 'Favorite'} pays 1×`}
               </span>
             </div>
             <button className="mega-btn" onClick={() => startChallenge(viewed.number, nextDogOdds)}>
