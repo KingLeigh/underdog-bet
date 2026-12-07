@@ -136,7 +136,7 @@ function GameBoard({ spectator = false }) {
   ) : phase === 'resolved' ? (
     <ResultScreen key={challenge.id} standings={standings} openCount={openChallenges.length} />
   ) : (
-    <BettingScreen key={challenge.id} label={challengeLabel} standings={standings} />
+    <BettingScreen key={challenge.id} label={challengeLabel} standings={standings} spectator={spectator} />
   )
 
   return (

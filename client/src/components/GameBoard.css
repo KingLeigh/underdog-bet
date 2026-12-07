@@ -355,10 +355,10 @@
 }
 
 /* ---- bet chips: one per player, lit once their bet is in ----
-   The chips belong with the duel (who's in the market), not with the
-   title block above: clear air above, tight to the cards below. */
+   At the bottom of the stage, after your own bet story: who's in,
+   who's still deciding. */
 .bet-chips {
-  margin: 1.4rem 0 0;
+  margin: 1.6rem 0 0;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -366,8 +366,29 @@
   max-width: 640px;
 }
 
-.bet-chips + .duel {
-  margin-top: 0.7rem;
+/* The TV's call to action while betting is open: the room's cue, loud */
+.tv-call {
+  margin-top: 1rem;
+  font-family: 'Lilita One', 'Space Grotesk', sans-serif;
+  font-size: clamp(1.5rem, 3vw, 2.2rem);
+  letter-spacing: 0.03em;
+  text-shadow: 0 6px 30px rgba(236, 72, 153, 0.45);
+}
+
+/* The phone's quiet nudge that the fighter cards are the choice */
+.pick-winner-hint {
+  margin-top: 1rem;
+  font-family: 'Space Mono', monospace;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.tv-call + .duel,
+.pick-winner-hint + .duel {
+  margin-top: 0.5rem;
 }
 
 .bet-chip {

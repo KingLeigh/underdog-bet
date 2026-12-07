@@ -12,7 +12,7 @@ import CancelChallengeButton from './CancelChallengeButton'
 // countdown, derived from betsLockAt against the clock) and then names the
 // winner. The screen is keyed by challenge id, so every Challenge starts it
 // fresh.
-function BettingScreen({ label, standings }) {
+function BettingScreen({ label, standings, spectator = false }) {
   const {
     gameState,
     players,
@@ -58,25 +58,16 @@ function BettingScreen({ label, standings }) {
     <div className="challenge-area">
       <ChallengeHeader label={label} challenge={challenge} />
 
-      {/* One chip per player, leader first: who's bet, who's still
-          deciding — betting progress at the top of the stage. Just the
-          name and their bet: balances live on the leaderboard below. */}
-      <div className="bet-chips">
-        {standings.map((p) => {
-          // Everyone receives every bet; contestants' amounts are
-          // hidden here, by design, to keep the tension
-          const c = bets[p.id]
-          const secret = contestants.includes(p.id)
-          return (
-            <span key={p.id} className={`bet-chip ${c ? 'placed' : 'waiting'}`}>
-              {p.position === 1 ? <span className="bet-chip-crown">🏆</span> : null}
-              <span className="bet-chip-character"><Character pid={p.id} /></span>
-              <span className="bet-chip-name">{p.name}</span>
-              {c ? <span className="bet-chip-amount">▸ {secret ? '??' : (c.points || 0)}</span> : null}
-            </span>
-          )
-        })}
-      </div>
+      {/* The TV announces what the room is doing; once the Host starts the
+          lock countdown the closing-in status line takes over */}
+      {spectator && !betsLockAt && (
+        <div className="tv-call">🎲 Place Your Bets!</div>
+      )}
+
+      {/* The one non-obvious tap on the phone: the cards are the choice */}
+      {amPlayer && !myBet && !betsLocked && (
+        <div className="pick-winner-hint">Pick a Winner</div>
+      )}
 
       <FighterDuel
         challenge={challenge}
@@ -129,6 +120,26 @@ function BettingScreen({ label, standings }) {
       {betsLocked && (!amPlayer || !!myBet) && (
         <div className="lock-status locked">🔒 Bets are locked</div>
       )}
+
+      {/* One chip per player, leader first: who's bet, who's still
+          deciding — after your own bet story, before the host controls.
+          Just the name and their bet: balances live on the leaderboard. */}
+      <div className="bet-chips">
+        {standings.map((p) => {
+          // Everyone receives every bet; contestants' amounts are
+          // hidden here, by design, to keep the tension
+          const c = bets[p.id]
+          const secret = contestants.includes(p.id)
+          return (
+            <span key={p.id} className={`bet-chip ${c ? 'placed' : 'waiting'}`}>
+              {p.position === 1 ? <span className="bet-chip-crown">🏆</span> : null}
+              <span className="bet-chip-character"><Character pid={p.id} /></span>
+              <span className="bet-chip-name">{p.name}</span>
+              {c ? <span className="bet-chip-amount">▸ {secret ? '??' : (c.points || 0)}</span> : null}
+            </span>
+          )
+        })}
+      </div>
 
       {/* Host: lock the market, then judge the challenge */}
       {isHost && !betsLockAt && (
