@@ -376,12 +376,6 @@
   line-height: 1;
 }
 
-.bet-chip-points {
-  font-family: 'Space Mono', monospace;
-  font-weight: 700;
-  color: rgba(255, 255, 255, 0.55);
-}
-
 .bet-chip-amount {
   font-family: 'Space Mono', monospace;
   font-weight: 700;

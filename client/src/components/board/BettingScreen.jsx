@@ -59,7 +59,8 @@ function BettingScreen({ label, standings }) {
       <ChallengeHeader label={label} challenge={challenge} />
 
       {/* One chip per player, leader first: who's bet, who's still
-          deciding — betting progress at the top of the stage. */}
+          deciding — betting progress at the top of the stage. Just the
+          name and their bet: balances live on the leaderboard below. */}
       <div className="bet-chips">
         {standings.map((p) => {
           // Everyone receives every bet; contestants' amounts are
@@ -71,7 +72,6 @@ function BettingScreen({ label, standings }) {
               {p.position === 1 ? <span className="bet-chip-crown">🏆</span> : null}
               <span className="bet-chip-character"><Character pid={p.id} /></span>
               <span className="bet-chip-name">{p.name}</span>
-              <span className="bet-chip-points">{p.points}</span>
               {c ? <span className="bet-chip-amount">▸ {secret ? '??' : (c.points || 0)}</span> : null}
             </span>
           )
