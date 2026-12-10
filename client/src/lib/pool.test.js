@@ -25,16 +25,11 @@ describe('poolMath', () => {
   const challenge = { seed: [32, 8], bets }
 
   it('reproduces the worked 7v1 fixture', () => {
-    const m = poolMath(challenge, 'House')
+    const m = poolMath(challenge)
     expect(m.sides).toEqual([102, 18])
     expect(m.pot).toBe(120)
-    expect(m.bounties).toEqual([37, 53])
     expect(m.payout(10, 0)).toBe(11)
     expect(m.payout(10, 1)).toBe(66)
-  })
-
-  it('has no bounty pair outside a House bounty', () => {
-    expect(poolMath(challenge, 'Fixed').bounties).toBeNull()
   })
 
   it('totals sides from seed plus stakes', () => {

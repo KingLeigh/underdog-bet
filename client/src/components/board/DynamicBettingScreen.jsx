@@ -77,8 +77,8 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
   // The ante is blind: prices come from the seed alone (the opening line —
   // honest quotes that leak nothing about players). After the reveal, the
   // batched tote takes over.
-  const market = useBatchedPool(challenge, gameState.bounty, playerId)
-  const opening = poolMath({ seed: challenge.seed, bets: {} }, gameState.bounty)
+  const market = useBatchedPool(challenge, playerId)
+  const opening = poolMath({ seed: challenge.seed, bets: {} })
   const prices = anteOpen
     ? opening.multipliers.map(m => Math.round(m * 100) / 100)
     : market.prices
@@ -113,11 +113,7 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
 
   return (
     <div className="challenge-area">
-      <ChallengeHeader
-        label={label}
-        challenge={challenge}
-        bountyPair={!anteOpen && gameState.bounty === 'House' ? market.bounties : null}
-      />
+      <ChallengeHeader label={label} challenge={challenge} />
 
       {/* The TV announces what the room is doing */}
       {spectator && anteOpen && !veiled && (
@@ -181,7 +177,7 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
           (placeBet, one Free Bet), but the pick talks no money — picking a
           winner IS the stake, and the position line is the receipt */}
       {canAnte && (
-        <button className="mega-btn pick-btn" onClick={pressAnte}>
+        <button className="mega-btn mega-snug" onClick={pressAnte}>
           PICK {(options[selectedOption] || '').toUpperCase()} TO{' '}WIN{' '}★
         </button>
       )}

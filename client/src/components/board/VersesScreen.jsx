@@ -16,7 +16,7 @@ function VersesScreen({ label }) {
   const challenge = gameState.challenge
 
   const openingPrices = gameState.bettingMode === 'dynamic' && challenge.seed
-    ? poolMath({ seed: challenge.seed, bets: {} }, gameState.bounty)
+    ? poolMath({ seed: challenge.seed, bets: {} })
         .multipliers.map(m => Math.round(m * 100) / 100)
     : null
 
@@ -32,7 +32,10 @@ function VersesScreen({ label }) {
 
       {isHost && (
         <div className="host-lock">
-          <button className="mega-btn" onClick={openBetting}>
+          <button
+            className={`mega-btn ${gameState.bettingMode === 'dynamic' ? 'mega-snug' : ''}`}
+            onClick={openBetting}
+          >
             {gameState.bettingMode === 'dynamic' ? '🎲 OPEN THE BETTING ★' : '🎲 OPEN BETTING ★'}
           </button>
         </div>

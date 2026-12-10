@@ -41,7 +41,10 @@ function SettingsPanel({ gameState, challengesPlayed, categories }) {
           <tr>
             <td className="info-label">Bounty Type</td>
             <td className="info-value">
-              {gameState?.bounty || 'None'}
+              {gameState?.bounty === 'Seed' ? 'House seed' : (gameState?.bounty || 'None')}
+              {gameState?.bounty === 'Seed' && (
+                <span className="bounty-detail"> ({gameState?.houseBet || 0} × Players)</span>
+              )}
               {gameState?.bounty === 'Fixed' && gameState?.bountyAmount && (
                 <span className="bounty-detail"> ({gameState.bountyAmount} Points)</span>
               )}

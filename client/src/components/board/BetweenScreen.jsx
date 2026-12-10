@@ -27,12 +27,13 @@ function BetweenScreen({ label, viewed, pos, maxPos, setPos }) {
   const [nextDogOdds, setNextDogOdds] = useState(defaultDogOdds)
 
   // Dynamic: the same stepper is also the allocator — the line splits the
-  // house's seed between the sides, and under a House Bounty the seed on a
-  // side is that winner's expected prize.
+  // house's seed between the sides; the total seed is also the Challenge
+  // winner's flat Bounty.
   const dynamic = gameState?.bettingMode === 'dynamic'
-  const [seedFav, seedDog] = dynamic
-    ? splitSeed((gameState?.houseBet || 0) * (gameState?.players?.length || 0), nextDogOdds)
-    : [0, 0]
+  const totalSeed = dynamic
+    ? (gameState?.houseBet || 0) * (gameState?.players?.length || 0)
+    : 0
+  const [seedFav, seedDog] = dynamic ? splitSeed(totalSeed, nextDogOdds) : [0, 0]
   const [skipConfirm, setSkipConfirm] = useState(false)
   const viewedKey = viewed ? viewed.number : 'none'
   useEffect(() => {
@@ -96,7 +97,7 @@ function BetweenScreen({ label, viewed, pos, maxPos, setPos }) {
               </div>
               <span className="pre-odds-hint">
                 {dynamic
-                  ? `House opens ${seedFav} on ${playerNames[viewed.highId] || 'the Favorite'} · ${seedDog} on ${playerNames[viewed.lowId] || 'the Underdog'}${gameState?.bounty === 'House' ? ' — the seed sets each winner’s Bounty' : ''}`
+                  ? `House opens ${seedFav} on ${playerNames[viewed.highId] || 'the Favorite'} · ${seedDog} on ${playerNames[viewed.lowId] || 'the Underdog'} — the winner’s Bounty is ${totalSeed}`
                   : `Skill gap suggests ${defaultDogOdds}× · ${playerNames[viewed.highId] || 'Favorite'} pays 1×`}
               </span>
             </div>

@@ -12,7 +12,7 @@ import { poolMath } from '../lib/pool'
 
 const BUCKET_MS = 4000
 
-export default function useBatchedPool(challenge, bounty, playerId) {
+export default function useBatchedPool(challenge, playerId) {
   const [bucket, setBucket] = useState(() => Math.floor(Date.now() / BUCKET_MS))
   useEffect(() => {
     const tick = setInterval(
@@ -42,7 +42,7 @@ export default function useBatchedPool(challenge, bounty, playerId) {
     ? { ...snapRef.current.bets, [playerId]: liveMine }
     : snapRef.current.bets
 
-  const market = poolMath({ ...challenge, bets }, bounty)
+  const market = poolMath({ ...challenge, bets })
   // Headcounts per side: disclosed by design once raising opens (every
   // ante is the same Free Bet, so the totals give them away anyway)
   const counts = [0, 0]
@@ -52,7 +52,6 @@ export default function useBatchedPool(challenge, bounty, playerId) {
     sides: market.sides,
     pot: market.pot,
     prices: market.multipliers.map(m => Math.round(m * 100) / 100),
-    bounties: market.bounties,
     counts,
     payout: market.payout,
     myStake: liveMine ? liveMine.points : 0,

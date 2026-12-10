@@ -44,12 +44,10 @@ test('the spec fixture: 7-vs-1 antes at seed 32/8', () => {
   const bets = {};
   for (let i = 0; i < 7; i++) bets[`f${i}`] = { choice: 0, points: 10 };
   bets.dog = { choice: 1, points: 10 };
-  const market = poolMath({ seed: [32, 8], bets }, 'House');
+  const market = poolMath({ seed: [32, 8], bets });
 
   assert.deepEqual(market.sides, [102, 18]);
   assert.equal(market.pot, 120);
-  // The House ticket on each outcome: the two live Bounty numbers
-  assert.deepEqual(market.bounties, [37, 53]);
   // A favorite backer's 10 returns 11 (+1); the dog's self-ante returns 66 (+56)
   assert.equal(market.payout(10, 0), 11);
   assert.equal(market.payout(10, 1), 66);
@@ -58,8 +56,7 @@ test('the spec fixture: 7-vs-1 antes at seed 32/8', () => {
   assert.ok(Math.abs(market.multipliers[1] - 120 / 18) < 1e-12);
 });
 
-test('a Fixed bounty market carries no House ticket numbers', () => {
-  const market = poolMath({ seed: [32, 8], bets: {} }, 'Fixed');
-  assert.equal(market.bounties, null);
+test('an empty market is just the seed', () => {
+  const market = poolMath({ seed: [32, 8], bets: {} });
   assert.equal(market.pot, 40);
 });

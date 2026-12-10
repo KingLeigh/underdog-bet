@@ -2,10 +2,10 @@ import React from 'react'
 
 // The top of every live-Challenge screen: round strip, the Challenge's
 // name (or its Category when it has no custom name), and the Bounty as a
-// headline — money is never a badge (see CLAUDE.md, Center Stage).
-// Under a Dynamic House bounty `bountyPair` carries both live prizes,
-// ordered to match the fighter cards: Challenge info, not card info.
-function ChallengeHeader({ label, challenge, bountyPair = null }) {
+// headline — money is never a badge (see CLAUDE.md, Center Stage). In
+// Dynamic the server sets challenge.bounty to the flat seed-sized prize,
+// so the same banner serves both modes.
+function ChallengeHeader({ label, challenge }) {
   const bounty = challenge.bounty > 0 ? challenge.bounty : null
   return (
     <>
@@ -14,9 +14,7 @@ function ChallengeHeader({ label, challenge, bountyPair = null }) {
       {challenge.name && challenge.category ? (
         <div className="category-sub">{challenge.category}</div>
       ) : null}
-      {bountyPair ? (
-        <div className="bounty-banner">💰 Bounty {bountyPair[0]} / {bountyPair[1]}</div>
-      ) : bounty ? (
+      {bounty ? (
         <div className="bounty-banner">💰 {bounty} Point Bounty</div>
       ) : null}
     </>

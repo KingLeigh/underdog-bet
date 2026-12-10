@@ -40,15 +40,13 @@ function CreateGame() {
   const dynamic = bettingMode === 'dynamic'
 
   // Dynamic reshapes the config around it: the Free Bet is the mandatory
-  // ante (so it can't be None), Max Bet dies (the market self-caps), and
-  // the Bounty is Fixed or House
+  // stake per pick (so it can't be None), Max Bet dies (the market
+  // self-caps), and the Bounty is not configurable (the server makes it
+  // the total House seed)
   const pickMode = (mode) => {
     setBettingMode(mode)
     if (mode === 'dynamic') {
       setFreeBet(f => Math.max(5, f))
-      if (bounty !== 'Fixed') setBounty('House')
-    } else if (bounty === 'House') {
-      setBounty('None')
     }
   }
   const [isPreFilled, setIsPreFilled] = useState(false)
@@ -112,8 +110,8 @@ function CreateGame() {
       startingPoints: startingPoints,
       freeBet: freeBet,
       maxBet: dynamic || maxBet === 0 ? null : maxBet,
-      bounty: bounty,
-      bountyAmount: bounty === 'Fixed' ? bountyAmount : null,
+      bounty: dynamic ? undefined : bounty,
+      bountyAmount: !dynamic && bounty === 'Fixed' ? bountyAmount : null,
       bettingMode: bettingMode,
       houseBet: dynamic ? houseBet : undefined
     })
@@ -230,24 +228,27 @@ function CreateGame() {
 
         <section className="cg-section">
           <div className="cg-label">Bounty for Challenge winners</div>
-          <div className="cat-pills">
-            {(dynamic ? ['House', 'Fixed'] : ['None', 'Fixed', 'Average', 'Min', 'Max']).map(option => (
-              <button
-                type="button"
-                key={option}
-                className={`cat-pill ${bounty === option ? 'on' : ''}`}
-                onClick={() => setBounty(option)}
-              >
-                {option}
-              </button>
-            ))}
-          </div>
-          {dynamic && bounty === 'House' && (
+          {dynamic ? (
+            // Not configurable in Dynamic: every winner's Bounty is the
+            // total House seed (House Bet × Players), set by the server
             <div className="cg-help">
-              The house's winning ticket pays the Challenge winner: the prize scales with how much money was against them.
+              Every Challenge winner gets the house&rsquo;s whole seed as their Bounty: House Bet × Players.
+            </div>
+          ) : (
+            <div className="cat-pills">
+              {['None', 'Fixed', 'Average', 'Min', 'Max'].map(option => (
+                <button
+                  type="button"
+                  key={option}
+                  className={`cat-pill ${bounty === option ? 'on' : ''}`}
+                  onClick={() => setBounty(option)}
+                >
+                  {option}
+                </button>
+              ))}
             </div>
           )}
-          {bounty === 'Fixed' && (
+          {!dynamic && bounty === 'Fixed' && (
             <div className="cg-steppers">
               <Stepper
                 label="Bounty amount"

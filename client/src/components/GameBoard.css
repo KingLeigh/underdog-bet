@@ -883,13 +883,21 @@
   margin-top: 1.8rem;
 }
 
-/* "PICK <NAME> TO WIN ★" runs longer than the other mega labels (no
-   leading emoji, by choice): trade the pill's wide side padding for text
-   room so it holds one line at phone width with a normal name (a giant
-   name wraps whole-word, with "TO WIN ★" kept together) */
-.pick-btn {
+/* Long mega labels ("PICK <NAME> TO WIN ★", "🎲 OPEN THE BETTING ★"):
+   trade the pill's wide side padding for text room so they hold one line
+   at phone width (a giant name still wraps whole-word, with the nbsp
+   keeping "TO WIN ★" together) */
+.mega-snug {
   padding-left: 1.4rem;
   padding-right: 1.4rem;
+}
+
+@media (max-width: 640px) {
+  /* "🎲 OPEN THE BETTING ★": the dice emoji plus the article is one line
+     too many at phone width even snug — one size step keeps it whole */
+  .host-lock .mega-snug {
+    font-size: 1.25rem;
+  }
 }
 
 .lock-btn {

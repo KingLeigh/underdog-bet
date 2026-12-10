@@ -132,15 +132,17 @@ function registerSocketHandlers(io) {
         return;
       }
       // Dynamic mode: the Free Bet is the mandatory ante, so it must exist;
-      // the market self-caps so Max Bet doesn't apply; the Bounty is Fixed
-      // or House (the house's winning ticket); the House Bet is the
-      // per-player seed behind the opening line.
+      // the market self-caps so Max Bet doesn't apply; the Bounty is not
+      // configurable — every Challenge winner gets a flat prize equal to
+      // the total House seed (House Bet × Players; decided 2026-12-09,
+      // replacing the Fixed/House choice), and the house's own pool ticket
+      // burns. The House Bet is the per-player seed behind the opening line.
       let houseBet = null;
       if (bettingMode === 'dynamic') {
         freeBet = Math.max(1, freeBet);
         maxBet = null;
-        bounty = bounty === 'Fixed' ? 'Fixed' : 'House';
-        if (bounty !== 'Fixed') bountyAmount = null;
+        bounty = 'Seed';
+        bountyAmount = null;
         const requestedHouseBet = Number.isFinite(gameConfig.houseBet) ? Math.floor(gameConfig.houseBet) : 5;
         houseBet = Math.max(1, Math.min(requestedHouseBet, 20));
       }

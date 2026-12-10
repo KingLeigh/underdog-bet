@@ -126,6 +126,12 @@ function recomputeSkillsetsComplete(game) {
 
 // Bounty calculation
 function calculateBountyAmount(game, challenge) {
+  // Dynamic: not configurable — the Bounty is always flat and always the
+  // total House seed (House Bet × Players), known before any bet lands
+  if (isDynamic(game)) {
+    return (game.houseBet || 0) * (game.players || []).length;
+  }
+
   const bountyConfig = game.bounty || 'None';
 
   if (bountyConfig === 'None') {
@@ -549,9 +555,9 @@ function processGameAction(io, game, action, payload, playerID) {
       // Dynamic mode settles against the pot: the winning side splits
       // seed + stakes pro rata, integer-exact. A winner's balance delta is
       // their gross ticket minus the stake (which never left the balance);
-      // under a House bounty the house's own winning ticket goes to the
-      // Challenge winner, and under Fixed it simply never mints (burns).
-      const market = isDynamic(game) ? pool.poolMath(challenge, game.bounty) : null;
+      // the house's own winning ticket never mints (burns) — the Challenge
+      // winner's prize is the flat seed-sized Bounty instead.
+      const market = isDynamic(game) ? pool.poolMath(challenge) : null;
 
       const results = [];
       for (const [pid, { choice, points }] of Object.entries(challenge.bets)) {
@@ -586,11 +592,8 @@ function processGameAction(io, game, action, payload, playerID) {
         }
       }
 
-      // The Bounty: the house's winning ticket under House, the configured
-      // flat amount otherwise
-      const finalBounty = market && game.bounty === 'House'
-        ? market.bounties[correctChoice]
-        : bountyAmount;
+      // The Bounty: always flat — seed-sized in Dynamic, configured in fixed
+      const finalBounty = bountyAmount;
       if (finalBounty && finalBounty > 0 && winnerPlayerId) {
         ledger.payout(game, winnerPlayerId, finalBounty);
       }

@@ -23,18 +23,18 @@ export function sideTotals(challenge) {
 }
 
 // The whole market as the challenge stands: side pools, the pot, gross
-// display multipliers (stake-back included), the House bounty pair, and
+// display multipliers (stake-back included) and
 // payout(stake, side) — the integer-exact gross return for a ticket.
-export function poolMath(challenge, bounty) {
+// The house's own ticket is never paid (it burns; the winner's prize is
+// the flat seed-sized Bounty, which the server carries on the challenge).
+export function poolMath(challenge) {
   const sides = sideTotals(challenge)
   const pot = sides[0] + sides[1]
-  const seed = challenge.seed || [0, 0]
   const payout = (stake, sideIdx) => Math.floor(stake * pot / sides[sideIdx])
   return {
     sides,
     pot,
     multipliers: [pot / sides[0], pot / sides[1]],
-    bounties: bounty === 'House' ? [payout(seed[0], 0), payout(seed[1], 1)] : null,
     payout
   }
 }
