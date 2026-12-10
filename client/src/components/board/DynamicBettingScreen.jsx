@@ -121,8 +121,10 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
     coolRef.current = setTimeout(() => setCooling(false), RAISE_COOLDOWN_MS)
   }
 
-  // The veil: the ante clock ran out but no action has reached the server
-  // to settle it yet — the room is one tap away from the reveal.
+  // The veil: this screen's clock has passed the deadline but the server's
+  // own ante timer hasn't broadcast the settled market yet — normally a
+  // sub-second beat (the server owns the clock; lazy settlement covers a
+  // timer lost to a restart, where any next action still reveals it).
   const veiled = anteOpen && anteLock.expired
 
   return (
@@ -247,18 +249,6 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
         <div className="host-lock">
           <button className="mega-btn lock-btn" onClick={lockAntes}>
             LOCK PICKS
-          </button>
-        </div>
-      )}
-      {/* The veil's exit: ante settlement is lazy (the server settles at
-          the next action, whatever it is), so the host's reveal just pokes
-          it with lockAntes — settled first, then gate-refused as a silent
-          no-op. If the host's clock ran ahead of the server's, it lands as
-          a legal lockAntes and merely restarts the 10s countdown. */}
-      {isHost && veiled && (
-        <div className="host-lock">
-          <button className="mega-btn" onClick={lockAntes}>
-            REVEAL THE MARKET ★
           </button>
         </div>
       )}

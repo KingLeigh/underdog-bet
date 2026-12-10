@@ -9,8 +9,8 @@
 const { test, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 
-const { processGameAction, scheduleProblem } = require('../lib/gameActions');
-const { playerRegistry } = require('../lib/store');
+const { processGameAction, scheduleProblem, armAnteTimer } = require('../lib/gameActions');
+const { playerRegistry, gameSessions } = require('../lib/store');
 
 // ---- Test helpers -----------------------------------------------------------
 
@@ -1003,6 +1003,26 @@ test('fixed startChallenge carries no seed', () => {
   const game = makeGame();
   propose(io, game, { odds2: 4, open: false });
   assert.equal(game.challenge.seed, null);
+});
+
+test('the ante timer settles the room and broadcasts, no action needed', async () => {
+  // The server owns the ante clock: once the deadline passes, the timer
+  // settles the stragglers and broadcasts by itself — the REVEAL button
+  // is gone and no tap is required.
+  const game = makeGame({ bettingMode: 'dynamic', houseBet: 5, freeBet: 10 });
+  propose(io, game, { odds2: 4 }); // ante open; p3 never taps
+  gameSessions.set(game.id, game);
+  game.challenge.anteLockAt = Date.now() + 40;
+  armAnteTimer(io, game);
+  assert.equal(game.challenge.phase, 'ante', 'still dark while the clock runs');
+  await new Promise(r => setTimeout(r, 500)); // deadline 40ms + 150ms arm buffer
+  assert.equal(game.challenge.phase, 'raising', 'the server clock revealed the market');
+  assert.deepEqual(game.challenge.bets.p3, { choice: 0, points: 10 }, 'straggler auto-anted on the Favorite');
+  const [event, state, target] = events.at(-1);
+  assert.equal(event, 'gameStateUpdate', 'the timer broadcast the settled state itself');
+  assert.equal(target, game.id);
+  assert.equal(state.challenge.phase, 'raising');
+  gameSessions.delete(game.id);
 });
 
 // ---- Dynamic mode: resolution against the pot -------------------------------

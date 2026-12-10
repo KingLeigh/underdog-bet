@@ -24,7 +24,7 @@
 // arrive, so clients never redo the math). Clients render this state as-is;
 // bet secrecy (picks, contestants' amounts) is presentation.
 
-const { playerRegistry } = require('./store');
+const { playerRegistry, gameSessions } = require('./store');
 const persistence = require('./persistence');
 const characters = require('./characters');
 const { actionAllowed } = require('./flow');
@@ -61,11 +61,13 @@ function maybeAdvanceAnte(game) {
   }
 }
 
-// Dynamic: the ante deadline is clock-derived, like betsLockAt — no server
-// timer. The clock catching up is settled lazily at the top of
+// Dynamic: when the ante deadline passes, stragglers are settled and the
+// market reveals. The server owns this clock (armAnteTimer below, decided
+// 2026-12-09 — clients' countdowns are cosmetic, as in any quiz app); the
+// lazy path here is the backstop for a lost timer: it runs at the top of
 // processGameAction, before the ACTIONS gate, so the first action to arrive
 // after expiry (allowed or refused, a raise tap or the host's lock) lands on
-// a settled market: stragglers are auto-anted on the opening-line Favorite
+// a settled market. Stragglers are auto-anted on the opening-line Favorite
 // (decided 2026-12-09, was a random side — unattended money belongs on the
 // "right side" of the fence; contestants were anted on themselves when the
 // ante opened — the Points were dealt this Challenge, and sitting out by
@@ -84,6 +86,35 @@ function settleExpiredAnte(game) {
   }
   challenge.phase = 'raising';
   console.log(`Game ${game.id}: ante deadline passed - stragglers auto-anted, raising open`);
+}
+
+// The server's ante clock: armed when lockAntes sets the deadline, and
+// re-armed at boot for any restored game caught mid-countdown. When it
+// fires it settles and broadcasts itself — no tap needed, which is what
+// killed the REVEAL THE MARKET button. settleExpiredAnte's own guards
+// (mode, phase, a live unexpired deadline) make a stale timer a no-op:
+// cancelled challenges, naturally-completed antes and re-presses are all
+// safe. Timers are unref'd so they never hold a shutting-down process
+// (or the test runner) open; a timer lost to a restart is covered by the
+// lazy settlement above.
+const anteTimers = new Map(); // gameId -> timeout handle
+function armAnteTimer(io, game) {
+  const challenge = game.challenge;
+  if (!isDynamic(game) || !challenge || challenge.phase !== 'ante' || !challenge.anteLockAt) return;
+  clearTimeout(anteTimers.get(game.id));
+  // +150ms: fire just past the deadline so settle's own clock check passes
+  const t = setTimeout(() => {
+    anteTimers.delete(game.id);
+    const live = gameSessions.get(game.id);
+    if (!live || !live.challenge) return;
+    settleExpiredAnte(live);
+    if (live.challenge.phase === 'raising') {
+      io.to(live.id).emit('gameStateUpdate', live);
+      persistence.saveGame(live.id);
+    }
+  }, Math.max(0, challenge.anteLockAt - Date.now()) + 150);
+  if (t.unref) t.unref();
+  anteTimers.set(game.id, t);
 }
 
 // Remove a player from a game entirely (host kick, or dropped at game start
@@ -498,10 +529,12 @@ function processGameAction(io, game, action, payload, playerID) {
 
     case 'lockAntes': {
       // Dynamic host fallback for a room that won't tap: a 10-second ante
-      // countdown, after which stragglers are auto-anted and raising opens
-      // (settled lazily by settleExpiredAnte — clock-derived, no timer)
+      // countdown, after which the server's own timer settles the
+      // stragglers and reveals the market (lazy settlement backstops a
+      // timer lost to a restart)
       const challenge = game.challenge;
       challenge.anteLockAt = Date.now() + 10000;
+      armAnteTimer(io, game);
       console.log(`Game ${game.id}: antes locking at ${new Date(challenge.anteLockAt).toISOString()}`);
       return game;
     }
@@ -705,4 +738,4 @@ function processGameAction(io, game, action, payload, playerID) {
   }
 }
 
-module.exports = { processGameAction, scheduleProblem };
+module.exports = { processGameAction, scheduleProblem, armAnteTimer };
