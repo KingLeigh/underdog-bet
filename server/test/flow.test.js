@@ -279,6 +279,7 @@ test('an expired ante deadline settles on the next action, whoever sends it', ()
   processGameAction(io, game, 'lockBets', {}, 'p1');
   assert.ok(game.challenge.bets.p3, 'the straggler was auto-anted');
   assert.equal(game.challenge.bets.p3.points, 10, 'at the Free Bet');
+  assert.equal(game.challenge.bets.p3.choice, 0, 'on the opening-line Favorite');
   assert.equal(challengePhase(game), 'locking', 'and the host action then applied');
 
   // Even a refused action settles the clock (the settle is not the action's)
@@ -286,6 +287,7 @@ test('an expired ante deadline settles on the next action, whoever sends it', ()
   game2.challenge.anteLockAt = Date.now() - 1;
   processGameAction(io, game2, 'openBetting', {}, 'p9'); // stranger: gate-refused
   assert.ok(game2.challenge.bets.p3, 'the straggler was still auto-anted');
+  assert.equal(game2.challenge.bets.p3.choice, 0, 'on the Favorite here too');
   assert.equal(challengePhase(game2), 'raising');
 
   // An unexpired deadline settles nothing

@@ -65,18 +65,21 @@ function maybeAdvanceAnte(game) {
 // timer. The clock catching up is settled lazily at the top of
 // processGameAction, before the ACTIONS gate, so the first action to arrive
 // after expiry (allowed or refused, a raise tap or the host's lock) lands on
-// a settled market: stragglers are auto-anted on a random side (contestants
-// were anted on themselves when the ante opened — the Points were dealt this
-// Challenge, and sitting out by not tapping is the leader loophole the ante
-// exists to close), and the phase flips to raising.
+// a settled market: stragglers are auto-anted on the opening-line Favorite
+// (decided 2026-12-09, was a random side — unattended money belongs on the
+// "right side" of the fence; contestants were anted on themselves when the
+// ante opened — the Points were dealt this Challenge, and sitting out by
+// not tapping is the leader loophole the ante exists to close), and the
+// phase flips to raising.
 function settleExpiredAnte(game) {
   const challenge = game.challenge;
   if (!isDynamic(game) || !challenge || challenge.phase !== 'ante') return;
   if (!challenge.anteLockAt || Date.now() < challenge.anteLockAt) return;
   const freeBet = game.freeBet || 0;
+  const favorite = (challenge.odds || [1, 1])[0] <= (challenge.odds || [1, 1])[1] ? 0 : 1;
   for (const pid of game.players) {
     if (!challenge.bets[pid]) {
-      challenge.bets[pid] = { choice: Math.random() < 0.5 ? 0 : 1, points: freeBet };
+      challenge.bets[pid] = { choice: favorite, points: freeBet };
     }
   }
   challenge.phase = 'raising';
