@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { useGame } from '../../contexts/GameContext'
-import { splitSeed } from '../../lib/pool'
+import { splitSeed, poolMath } from '../../lib/pool'
 
 // Between Challenges (game.challenge is null): the host browses the
 // unresolved schedule with ‹ › and starts the next Challenge (or abandons
@@ -41,11 +41,17 @@ function BetweenScreen({ label, viewed, pos, maxPos, setPos }) {
   const dogOddsToStart = dynamic ? derivedDogOdds : nextDogOdds
 
   // The line splits the house's seed between the sides; the total seed is
-  // also the Challenge winner's flat Bounty.
+  // also the Challenge winner's flat Bounty. The quoted prices are the
+  // gross tote multipliers off the integer split — the exact numbers the
+  // fighter cards will show (gross everywhere in Dynamic, by convention).
   const totalSeed = dynamic
     ? (gameState?.houseBet || 0) * (gameState?.players?.length || 0)
     : 0
   const [seedFav, seedDog] = dynamic ? splitSeed(totalSeed, derivedDogOdds) : [0, 0]
+  const openingPrices = dynamic
+    ? poolMath({ seed: [seedFav, seedDog], bets: {} })
+        .multipliers.map(m => Math.round(m * 100) / 100)
+    : null
   const [skipConfirm, setSkipConfirm] = useState(false)
   const viewedKey = viewed ? viewed.number : 'none'
   useEffect(() => {
@@ -94,7 +100,7 @@ function BetweenScreen({ label, viewed, pos, maxPos, setPos }) {
               {dynamic ? (
                 // Display-only: the Skills set the line, the host just opens
                 <span className="pre-odds-label">
-                  {playerNames[viewed.lowId] || 'Underdog'} opens at {derivedDogOdds}×
+                  {playerNames[viewed.highId] || 'Favorite'} opens at {openingPrices[0]}× · {playerNames[viewed.lowId] || 'Underdog'} at {openingPrices[1]}×
                 </span>
               ) : (
                 <>
