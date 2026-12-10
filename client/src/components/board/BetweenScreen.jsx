@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { useGame } from '../../contexts/GameContext'
-import { splitSeed, poolMath } from '../../lib/pool'
+import { splitSeed } from '../../lib/pool'
+import { openingLine } from '../../lib/odds'
 
 // Between Challenges (game.challenge is null): the host browses the
 // unresolved schedule with ‹ › and starts the next Challenge (or abandons
@@ -42,16 +43,13 @@ function BetweenScreen({ label, viewed, pos, maxPos, setPos }) {
 
   // The line splits the house's seed between the sides; the total seed is
   // also the Challenge winner's flat Bounty. The quoted prices are the
-  // gross tote multipliers off the integer split — the exact numbers the
-  // fighter cards will show (gross everywhere in Dynamic, by convention).
+  // opening line — net, 1dp, the clean Skills ratio the fighter cards
+  // will quote (the pool itself settles on the integer split underneath).
   const totalSeed = dynamic
     ? (gameState?.houseBet || 0) * (gameState?.players?.length || 0)
     : 0
   const [seedFav, seedDog] = dynamic ? splitSeed(totalSeed, derivedDogOdds) : [0, 0]
-  const openingPrices = dynamic
-    ? poolMath({ seed: [seedFav, seedDog], bets: {} })
-        .multipliers.map(m => Math.round(m * 100) / 100)
-    : null
+  const openingPrices = dynamic ? openingLine([1, derivedDogOdds]) : null
   const [skipConfirm, setSkipConfirm] = useState(false)
   const viewedKey = viewed ? viewed.number : 'none'
   useEffect(() => {

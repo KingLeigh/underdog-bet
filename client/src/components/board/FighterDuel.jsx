@@ -7,10 +7,11 @@ import Character from '../Character'
 // are labels on things, not information of their own). `interactive` says
 // whether picking a side is possible right now (a player, betting open);
 // otherwise the cards render as spectator views — the VERSES screen and
-// the TV both pass false. In Dynamic mode `prices` carries the tote's
-// gross multipliers into the odds slot (the opening line during the ante,
-// the live batched price once raising opens); the FAVORITE/UNDERDOG tags
-// and the card order stay with the opening line either way.
+// the TV both pass false. In Dynamic mode `prices` carries net profit
+// multipliers into the odds slot (the opening line during the ante, the
+// live batched price once raising opens — net, 1dp, the app-wide
+// convention); the FAVORITE/UNDERDOG tags and the card order stay with
+// the opening line either way.
 function FighterDuel({ challenge, interactive = false, selectedOption = null, myBet = null, onPick = () => {}, prices = null, oddsNote = 'payout' }) {
   const { playerId, playerSkillsets } = useGame()
 

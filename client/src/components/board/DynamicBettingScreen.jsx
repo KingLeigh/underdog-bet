@@ -6,12 +6,12 @@ import FighterDuel from './FighterDuel'
 import WinnerForm from './WinnerForm'
 import CancelChallengeButton from './CancelChallengeButton'
 import useBatchedPool from '../../hooks/useBatchedPool'
-import { poolMath } from '../../lib/pool'
+import { openingLine } from '../../lib/odds'
 
 // Dynamic mode, phases 'ante' → 'raising' → 'locking': one pot, the market
 // sets the prices. The ante is blind — the board shows only the opening
-// line (seed-only prices, they leak nothing) while everyone commits their
-// Free Bet on a side; contestants are already anted on themselves. Once the
+// line (the clean Skills ratio, it leaks nothing) while everyone commits
+// their Free Bet on a side; contestants are already anted on themselves. Once the
 // last ante lands (or the Host's countdown settles the stragglers) the tote
 // reveals: side totals, live prices and the Bounty pair, all moving in
 // 4-second batches so no movement can be pinned on a face — only your own
@@ -74,24 +74,23 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
   const betsLock = useDeadline(challenge.betsLockAt)
   const betsLocked = !!challenge.betsLockAt && betsLock.expired
 
-  // The ante is blind: prices come from the seed alone (the opening line —
-  // honest quotes that leak nothing about players). After the reveal, the
-  // batched tote takes over.
+  // The ante is blind: the board quotes the opening line — the clean
+  // ratio off the Skills, leaking nothing about players. After the
+  // reveal, the batched tote takes over with live net prices.
   const market = useBatchedPool(challenge, playerId)
-  const opening = poolMath({ seed: challenge.seed, bets: {} })
-  const prices = anteOpen
-    ? opening.multipliers.map(m => Math.round(m * 100) / 100)
-    : market.prices
+  const opening = openingLine(challenge.odds)
+  const prices = anteOpen ? opening : market.prices
 
   // My position, in the one line that is the whole feedback loop: stake,
-  // price, and "to win" = balance delta if my side wins (gross − stake).
-  // During the ante it is a quote at the opening line; once the tote
-  // reveals it is the batched market's integer-exact payout.
+  // net price, and "to win" = profit if my side wins. During the ante the
+  // pair multiplies exactly (stake × quoted line); once the tote reveals,
+  // "to win" is the batched market's integer-exact payout and the 1dp
+  // price is its rounded face.
   const myStake = myBet ? (anteOpen ? myBet.points : market.myStake) : 0
   const myChoice = myBet ? myBet.choice : null
   const myToWin = myBet
     ? (anteOpen
-        ? Math.floor(myStake * opening.pot / opening.sides[myChoice]) - myStake
+        ? Math.floor(myStake * opening[myChoice])
         : market.payout(myStake, myChoice) - myStake)
     : 0
 

@@ -1,6 +1,7 @@
 import React from 'react'
 import { useGame } from '../../contexts/GameContext'
 import StandingsTable from './StandingsTable'
+import { netPrice } from '../../lib/odds'
 
 // Phase 'resolved': who won, what it paid, and the standings with this
 // round's movement — on screen for everyone until the host moves on.
@@ -29,14 +30,14 @@ function ResultScreen({ standings, openCount }) {
       </div>
       {/* How the win came about, in the duel screen's words: which
           side won, what bets on it paid, and the winner's bounty.
-          In Dynamic the result carries the market's final price (gross,
-          the tote number the screen showed all round); the opening line
-          still decides the Favorite/Underdog role. */}
+          In Dynamic the result carries the market's final price (gross
+          in the protocol; shown net, 1dp — the app-wide convention);
+          the opening line still decides the Favorite/Underdog role. */}
       {(() => {
         const won = odds[result.correctChoice] || 1
         const lost = odds[1 - result.correctChoice] || 1
         const role = won === lost ? 'Even' : (won > lost ? 'Underdog' : 'Favorite')
-        const paid = result.multiplier != null ? result.multiplier : won
+        const paid = result.multiplier != null ? netPrice(result.multiplier) : won
         return (
           <div className="winner-sub">
             <span className="ws-role">{role}</span>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { poolMath } from '../lib/pool'
+import { netPrice } from '../lib/odds'
 
 // The batched tote: crowd numbers move only when the wall-clock bucket
 // ticks, so a movement can never be pinned on whoever just tapped — the
@@ -51,7 +52,9 @@ export default function useBatchedPool(challenge, playerId) {
   return {
     sides: market.sides,
     pot: market.pot,
-    prices: market.multipliers.map(m => Math.round(m * 100) / 100),
+    // Display prices are net profit multipliers, 1dp (the app-wide
+    // convention); the payout function below stays integer-exact gross.
+    prices: market.multipliers.map(netPrice),
     counts,
     payout: market.payout,
     myStake: liveMine ? liveMine.points : 0,
