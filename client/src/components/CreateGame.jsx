@@ -179,7 +179,7 @@ function CreateGame() {
           </div>
           <div className="cg-help">
             {dynamic
-              ? 'One pot per Challenge: everyone antes their Free Bet blind, then raises move the prices. The house seeds each pot at the opening line.'
+              ? 'One pot per Challenge: everyone picks a winner — that stakes their Free Bet — then raises move the prices. The house seeds each pot at the opening line.'
               : 'The Host sets each Challenge’s odds and the house pays the winners.'}
           </div>
         </section>
@@ -196,7 +196,7 @@ function CreateGame() {
               onStep={(d) => setStartingPoints(s => clamp(s + d, 25, 1000))}
             />
             <Stepper
-              label={dynamic ? 'Free Bet (the ante)' : 'Free Bet'}
+              label="Free Bet"
               value={freeBet}
               display={freeBet === 0 ? 'None' : freeBet}
               step={5}

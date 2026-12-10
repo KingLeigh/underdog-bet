@@ -15,10 +15,12 @@ import { poolMath } from '../../lib/pool'
 // last ante lands (or the Host's countdown settles the stragglers) the tote
 // reveals: side totals, live prices and the Bounty pair, all moving in
 // 4-second batches so no movement can be pinned on a face — only your own
-// stake renders live, to you. The ante and the raise are the same single
-// button: every press is exactly one Free Bet, committed on the tap, and
-// the position line is the whole feedback loop. (BettingScreen is fixed
-// mode's, untouched; this screen is keyed by challenge id like it.)
+// stake renders live, to you. On screen the ante phase is just "pick a
+// winner" ("ante" is a code word, never UI copy); the pick and the raise
+// are the same placeBet underneath — every press exactly one Free Bet,
+// committed on the tap, the position line the whole feedback loop.
+// (BettingScreen is fixed mode's, untouched; this screen is keyed by
+// challenge id like it.)
 
 // Countdown against a server deadline, re-rendering while it runs — the
 // same clock-derived pattern as fixed mode's bet lock.
@@ -157,13 +159,13 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
       {anteOpen && amPlayer && !myBet && challenge.anteLockAt && !anteLock.expired && (
         <div className="lock-countdown">
           <span className="lock-count-num">{anteLock.secondsLeft}</span>
-          <span className="lock-count-label">Last chance to ante!</span>
+          <span className="lock-count-label">Last chance to pick!</span>
         </div>
       )}
 
       {/* The veil: antes are in, the next tap reveals the market */}
       {veiled && (
-        <div className="lock-status">🙈 Antes locked — revealing…</div>
+        <div className="lock-status">🙈 Picks are in — opening the market…</div>
       )}
 
       {/* My position: the line that re-renders after every press. A
@@ -175,10 +177,12 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
         </div>
       )}
 
-      {/* THE button: ante and raise are the same press, one Free Bet each */}
+      {/* THE button: the pick and the raise are the same press underneath
+          (placeBet, one Free Bet), but the pick talks no money — picking a
+          winner IS the stake, and the position line is the receipt */}
       {canAnte && (
-        <button className="mega-btn" onClick={pressAnte}>
-          🎯 ANTE {freeBet} ON {(options[selectedOption] || '').toUpperCase()} ★
+        <button className="mega-btn pick-btn" onClick={pressAnte}>
+          PICK {(options[selectedOption] || '').toUpperCase()} TO{' '}WIN{' '}★
         </button>
       )}
       {canRaise && (
@@ -223,7 +227,7 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
       {isHost && anteOpen && !challenge.anteLockAt && (
         <div className="host-lock">
           <button className="mega-btn lock-btn" onClick={lockAntes}>
-            🔒 LOCK ANTES
+            🔒 LOCK PICKS
           </button>
         </div>
       )}

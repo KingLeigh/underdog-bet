@@ -33,7 +33,7 @@ function VersesScreen({ label }) {
       {isHost && (
         <div className="host-lock">
           <button className="mega-btn" onClick={openBetting}>
-            {gameState.bettingMode === 'dynamic' ? '🎲 OPEN THE ANTE ★' : '🎲 OPEN BETTING ★'}
+            {gameState.bettingMode === 'dynamic' ? '🎲 OPEN THE BETTING ★' : '🎲 OPEN BETTING ★'}
           </button>
         </div>
       )}

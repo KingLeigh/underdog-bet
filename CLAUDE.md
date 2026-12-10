@@ -40,8 +40,10 @@ The app's enforced terms, capitalized in UI copy: Challenge, Points, Bet,
 Bounty, Free Bet, Favorite, Underdog, Host, Player, Category, Skillset,
 Character, and the two betting modes, Classic and Dynamic. Never "match",
 "coins", "wager", "round" (a Challenge), "stipend" or "safety net" (both
-are the Free Bet now), "game master", or "pari-mutuel" on screen (that's
-Dynamic; the code word is `bettingMode: 'dynamic'`).
+are the Free Bet now), "game master", "pari-mutuel" on screen (that's
+Dynamic; the code word is `bettingMode: 'dynamic'`), or "ante" on screen
+(Players just Pick a winner, which stakes their Free Bet; `ante` stays
+the code word for the phase).
 
 ## Hard-won facts
 

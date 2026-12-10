@@ -877,10 +877,19 @@
   margin-top: 1.8rem;
 }
 
-/* Dynamic's ANTE/RAISE buttons sit bare in the column (fixed mode's CTA
+/* Dynamic's PICK/RAISE buttons sit bare in the column (fixed mode's CTA
    brings its own form margins) — give them the same air as .host-lock */
 .challenge-area > .mega-btn {
   margin-top: 1.8rem;
+}
+
+/* "PICK <NAME> TO WIN ★" runs longer than the other mega labels (no
+   leading emoji, by choice): trade the pill's wide side padding for text
+   room so it holds one line at phone width with a normal name (a giant
+   name wraps whole-word, with "TO WIN ★" kept together) */
+.pick-btn {
+  padding-left: 1.4rem;
+  padding-right: 1.4rem;
 }
 
 .lock-btn {
