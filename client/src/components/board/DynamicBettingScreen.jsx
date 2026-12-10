@@ -185,7 +185,7 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
         <div className="bet-locked">
           <span className="bet-line">
             {/* The stake is keyed by value: a landed raise replays the pop */}
-            ✓ {amContestant ? 'You’re in — ' : 'You have '}<b key={myStake} className="stake-tick">{myStake}</b> on <b>{amContestant ? 'yourself' : options[myChoice]}</b>
+            ✓ You have <b key={myStake} className="stake-tick">{myStake}</b> on <b>{amContestant ? 'yourself' : options[myChoice]}</b>
           </span>
           <span className="bet-line">
             at <b className="bet-price">{prices[myChoice]}×</b> to win <b>{myToWin}</b>
