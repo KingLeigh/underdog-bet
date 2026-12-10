@@ -3,10 +3,13 @@ import { useGame } from '../../contexts/GameContext'
 import { splitSeed } from '../../lib/pool'
 
 // Between Challenges (game.challenge is null): the host browses the
-// unresolved schedule with ‹ ›, sets the Underdog's odds and starts the
-// next Challenge (or abandons it); everyone else gets ready. An exhausted
-// schedule ends the night. The browsing position lives in GameBoard so a
-// cancelled Challenge comes back at the same place.
+// unresolved schedule with ‹ › and starts the next Challenge (or abandons
+// it); everyone else gets ready. An exhausted schedule ends the night.
+// In Classic the host sets the Underdog's odds here; in Dynamic there is
+// nothing to set — the opening line comes straight from the matchup's
+// Skills (decided 2026-12-09, killing the stepper: fewer Host inputs).
+// The browsing position lives in GameBoard so a cancelled Challenge comes
+// back at the same place.
 function BetweenScreen({ label, viewed, pos, maxPos, setPos }) {
   const {
     playerNames,
@@ -18,22 +21,31 @@ function BetweenScreen({ label, viewed, pos, maxPos, setPos }) {
   } = useGame()
 
   const schedule = Array.isArray(gameState?.schedule) ? gameState.schedule : []
+  const dynamic = gameState?.bettingMode === 'dynamic'
 
-  // Host sets the underdog's odds before the challenge goes live; the skill
-  // gap provides the starting suggestion (favorite stays 1x)
+  // Classic: the host steps the Underdog's odds; the skill gap provides
+  // the starting suggestion (favorite stays 1x)
   const defaultDogOdds = viewed
     ? Math.min(4, 1 + 0.5 * Math.max(1, viewed.gap || 1))
     : 2
   const [nextDogOdds, setNextDogOdds] = useState(defaultDogOdds)
 
-  // Dynamic: the same stepper is also the allocator — the line splits the
-  // house's seed between the sides; the total seed is also the Challenge
-  // winner's flat Bounty.
-  const dynamic = gameState?.bettingMode === 'dynamic'
+  // Dynamic: the line IS the Skills — dogOdds = lowSkill / highSkill
+  // (#1 vs #2 opens 2x, #2 vs #3 opens 1.5x; self-capped at the Category
+  // count since Skills are ranks of the Categories). The market corrects
+  // any line the crowd disagrees with, and the flat Bounty means a wrong
+  // line costs only bounded house subsidy, never the prize.
+  const derivedDogOdds = viewed
+    ? Math.round(((viewed.lowSkill || 1) / Math.max(1, viewed.highSkill || 1)) * 100) / 100
+    : 2
+  const dogOddsToStart = dynamic ? derivedDogOdds : nextDogOdds
+
+  // The line splits the house's seed between the sides; the total seed is
+  // also the Challenge winner's flat Bounty.
   const totalSeed = dynamic
     ? (gameState?.houseBet || 0) * (gameState?.players?.length || 0)
     : 0
-  const [seedFav, seedDog] = dynamic ? splitSeed(totalSeed, nextDogOdds) : [0, 0]
+  const [seedFav, seedDog] = dynamic ? splitSeed(totalSeed, derivedDogOdds) : [0, 0]
   const [skipConfirm, setSkipConfirm] = useState(false)
   const viewedKey = viewed ? viewed.number : 'none'
   useEffect(() => {
@@ -79,30 +91,39 @@ function BetweenScreen({ label, viewed, pos, maxPos, setPos }) {
               >›</button>
             </div>
             <div className="pre-odds">
-              <span className="pre-odds-label">
-                {playerNames[viewed.lowId] || 'Underdog'} pays
-              </span>
-              <div className="odds-stepper">
-                <button
-                  type="button"
-                  onClick={() => setNextDogOdds(o => Math.max(1, +(o - 0.5).toFixed(1)))}
-                  disabled={nextDogOdds <= 1}
-                >−</button>
-                <span>{nextDogOdds}×</span>
-                <button
-                  type="button"
-                  onClick={() => setNextDogOdds(o => Math.min(10, +(o + 0.5).toFixed(1)))}
-                  disabled={nextDogOdds >= 10}
-                >+</button>
-              </div>
+              {dynamic ? (
+                // Display-only: the Skills set the line, the host just opens
+                <span className="pre-odds-label">
+                  {playerNames[viewed.lowId] || 'Underdog'} opens at {derivedDogOdds}×
+                </span>
+              ) : (
+                <>
+                  <span className="pre-odds-label">
+                    {playerNames[viewed.lowId] || 'Underdog'} pays
+                  </span>
+                  <div className="odds-stepper">
+                    <button
+                      type="button"
+                      onClick={() => setNextDogOdds(o => Math.max(1, +(o - 0.5).toFixed(1)))}
+                      disabled={nextDogOdds <= 1}
+                    >−</button>
+                    <span>{nextDogOdds}×</span>
+                    <button
+                      type="button"
+                      onClick={() => setNextDogOdds(o => Math.min(10, +(o + 0.5).toFixed(1)))}
+                      disabled={nextDogOdds >= 10}
+                    >+</button>
+                  </div>
+                </>
+              )}
               <span className="pre-odds-hint">
                 {dynamic
                   ? `House opens ${seedFav} on ${playerNames[viewed.highId] || 'the Favorite'} · ${seedDog} on ${playerNames[viewed.lowId] || 'the Underdog'} — the winner’s Bounty is ${totalSeed}`
                   : `Skill gap suggests ${defaultDogOdds}× · ${playerNames[viewed.highId] || 'Favorite'} pays 1×`}
               </span>
             </div>
-            <button className="mega-btn" onClick={() => startChallenge(viewed.number, nextDogOdds)}>
-              START THE CHALLENGE ★
+            <button className="mega-btn mega-snug" onClick={() => startChallenge(viewed.number, dogOddsToStart)}>
+              START THE CHALLENGE{' '}★
             </button>
             <div className="pre-challenge-tools">
               <button

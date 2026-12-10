@@ -169,6 +169,12 @@ h4 {
   transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.1s ease;
 }
 
+.mega-btn {
+  /* A label that must wrap splits into even lines instead of orphaning
+     its last word (or the ★) */
+  text-wrap: balance;
+}
+
 .mega-btn:hover:not(:disabled) {
   filter: brightness(1.08);
 }
