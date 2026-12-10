@@ -199,7 +199,7 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
           winner IS the stake, and the position line is the receipt */}
       {canAnte && (
         <button className="mega-btn mega-snug" onClick={pressAnte}>
-          PICK {(options[selectedOption] || '').toUpperCase()} TO{' '}WIN{' '}★
+          PICK {(options[selectedOption] || '').toUpperCase()} TO WIN
         </button>
       )}
       {canRaise && (
@@ -208,7 +208,7 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
           disabled={cooling}
           onClick={pressRaise}
         >
-          RAISE {freeBet} ON {amContestant ? 'YOURSELF' : (options[myChoice] || '').toUpperCase()} ★
+          RAISE {freeBet} ON {amContestant ? 'YOURSELF' : (options[myChoice] || '').toUpperCase()}
         </button>
       )}
       {amPlayer && !!myBet && !anteOpen && !betsLocked && !canRaise && (

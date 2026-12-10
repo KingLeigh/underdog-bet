@@ -257,7 +257,7 @@ function GameLobby({ spectator = false }) {
                 className="mega-btn skillset-submit"
                 disabled={!allCategoriesPlaced}
               >
-                SAVE MY SKILLSET ★
+                SAVE MY SKILLSET
               </button>
               {changingSkillset && (
                 <button type="button" className="copy-link skillset-keep" onClick={() => setChangingSkillset(false)}>
@@ -299,7 +299,7 @@ function GameLobby({ spectator = false }) {
             target="_blank"
             rel="noopener noreferrer"
           >
-            OPEN MATCHMAKER ★
+            OPEN MATCHMAKER
           </a>
         )}
 
@@ -311,7 +311,7 @@ function GameLobby({ spectator = false }) {
               className="mega-btn start-btn"
               disabled={readyCount < MIN_PLAYERS || !scheduleFresh}
             >
-              START THE GAME ★
+              START THE GAME
             </button>
             {readyCount < MIN_PLAYERS && (
               <p className="start-note">Waiting for at least {MIN_PLAYERS} Players to save their Skillsets…</p>

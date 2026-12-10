@@ -150,7 +150,7 @@ function Home() {
               </p>
             )}
             <button type="submit" className="mega-btn">
-              {rejoining ? 'REJOIN THE GAME ★' : 'JOIN THE GAME ★'}
+              {rejoining ? 'REJOIN THE GAME' : 'JOIN THE GAME'}
             </button>
             {joinError && <div className="code-error">{joinError}</div>}
           </form>
@@ -158,7 +158,7 @@ function Home() {
       ) : (
         <>
           <button className="mega-btn host-btn" onClick={() => navigate('/create-game')}>
-            HOST A NEW GAME ★
+            HOST A NEW GAME
           </button>
 
           <div className="home-divider">or join one</div>

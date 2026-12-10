@@ -23,8 +23,10 @@ enough to read from the sofa. When adding or restyling UI, the test is
   FAVORITE/UNDERDOG tags live on fighter cards as part of the card. A
   standalone pill floating in the layout is a smell.
 - **Show-advancing actions are mega buttons** (`.mega-btn`): full-width,
-  plain words, ★ after — no leading emoji on any CTA button (rule set
-  2026-12-09). One per screen at most — it is what the Host does next.
+  plain words only — no leading emoji and no trailing ★ on any CTA
+  button (rules set 2026-12-09). Flourish belongs to button styling,
+  never to text characters that can wrap. One per screen at most — it
+  is what the Host does next.
 - **Meta text is Space Mono.** Round strips, Skill ranks, stats columns,
   status lines: small, uppercase, letterspaced, dim. This is the quiet
   layer that makes the loud layer loud.

@@ -83,11 +83,11 @@ function ResultScreen({ standings, openCount }) {
       {isHost && (
         openCount > 0 ? (
           <button onClick={dismissResult} className="btn btn-primary next-challenge-btn">
-            NEXT CHALLENGE ★
+            NEXT CHALLENGE
           </button>
         ) : (
           <button onClick={finishGame} className="btn btn-primary next-challenge-btn">
-            FINISH GAME ★
+            FINISH GAME
           </button>
         )
       )}

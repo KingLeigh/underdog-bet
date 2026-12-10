@@ -314,7 +314,7 @@ function CreateGame() {
           className="mega-btn create-btn"
           disabled={!dupes.isValid || catList.length < 2}
         >
-          CREATE GAME ★
+          CREATE GAME
         </button>
         <button type="button" className="back-link" onClick={() => navigate('/')}>
           ← Back to home

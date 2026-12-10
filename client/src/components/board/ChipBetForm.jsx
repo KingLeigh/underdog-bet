@@ -24,7 +24,7 @@ function ChipBetForm({ selectedName, selectedOdds, currentPoints, maxBet, freeBe
     ? 'PICK A SIDE'
     : bet === 0
       ? `ADD POINTS TO BET ON ${selectedName.toUpperCase()}`
-      : `BET ${bet} ON ${selectedName.toUpperCase()} ★`
+      : `BET ${bet} ON ${selectedName.toUpperCase()}`
 
   // What this bet pays if it lands, at the picked side's price — the same
   // numbers the position line shows once the bet is placed
@@ -64,7 +64,7 @@ function ChipBetForm({ selectedName, selectedOdds, currentPoints, maxBet, freeBe
       </button>
 
       {/* Under the button it completes the sentence:
-          "BET 35 ON ALICE ★ … at 2.5×, to win 87" */}
+          "BET 35 ON ALICE … at 2.5×, to win 87" */}
       {winPreview !== null && (
         <div className="bet-preview">
           at {selectedOdds}×, to win <b>{winPreview}</b>

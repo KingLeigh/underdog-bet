@@ -127,7 +127,7 @@ function BetweenScreen({ label, viewed, pos, maxPos, setPos }) {
               </span>
             </div>
             <button className="mega-btn mega-snug" onClick={() => startChallenge(viewed.number, dogOddsToStart)}>
-              START THE CHALLENGE{' '}★
+              START THE CHALLENGE
             </button>
             <div className="pre-challenge-tools">
               <button
@@ -150,7 +150,7 @@ function BetweenScreen({ label, viewed, pos, maxPos, setPos }) {
                 : 'Every scheduled Challenge is played 🎉'}
             </p>
             <button className="mega-btn" onClick={finishGame}>
-              FINISH GAME ★
+              FINISH GAME
             </button>
           </>
         )

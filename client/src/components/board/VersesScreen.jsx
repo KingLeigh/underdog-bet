@@ -35,7 +35,7 @@ function VersesScreen({ label }) {
             className={`mega-btn ${gameState.bettingMode === 'dynamic' ? 'mega-snug' : ''}`}
             onClick={openBetting}
           >
-            {gameState.bettingMode === 'dynamic' ? 'OPEN THE BETTING ★' : 'OPEN BETTING ★'}
+            {gameState.bettingMode === 'dynamic' ? 'OPEN THE BETTING' : 'OPEN BETTING'}
           </button>
         </div>
       )}
