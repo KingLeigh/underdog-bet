@@ -892,6 +892,39 @@
   padding-right: 1.4rem;
 }
 
+/* The raise cooldown: one press commits instantly, then the button
+   recharges for a second — a white veil drains away while it's dead.
+   Overrides the generic :disabled dim so the recharge reads as its own
+   state, not a greyed-out button. */
+.mega-btn.cooling:disabled {
+  position: relative;
+  overflow: hidden;
+  opacity: 1;
+  cursor: default;
+  filter: saturate(0.55) brightness(0.85);
+}
+
+.mega-btn.cooling::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.22);
+  transform-origin: right;
+  animation: raise-recharge 1s linear forwards;
+}
+
+@keyframes raise-recharge {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+/* The press's receipt: the stake in the position line pops when a raise
+   lands (keyed remount, same pattern as the pot tick) */
+.bet-locked .stake-tick {
+  display: inline-block;
+  animation: pot-tick 0.6s ease;
+}
+
 .lock-btn {
   font-size: 1.15rem;
   padding: 0.9rem 2.4rem;

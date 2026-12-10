@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useGame } from '../../contexts/GameContext'
 import Character from '../Character'
 import ChallengeHeader from './ChallengeHeader'
@@ -105,7 +105,22 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
     placeBet(selectedOption, freeBet)
     setSelectedOption(null)
   }
-  const pressRaise = () => placeBet(myChoice, freeBet)
+
+  // Each raise press commits instantly and irreversibly (no undo by
+  // design), so the button recharges for a second afterwards: party
+  // fingers can't machine-gun a balance away, and the press is felt.
+  // Client-only — the server already enforces one-Free-Bet increments
+  // and solvency.
+  const RAISE_COOLDOWN_MS = 1000
+  const [cooling, setCooling] = useState(false)
+  const coolRef = useRef(null)
+  useEffect(() => () => clearTimeout(coolRef.current), [])
+  const pressRaise = () => {
+    if (cooling) return
+    placeBet(myChoice, freeBet)
+    setCooling(true)
+    coolRef.current = setTimeout(() => setCooling(false), RAISE_COOLDOWN_MS)
+  }
 
   // The veil: the ante clock ran out but no action has reached the server
   // to settle it yet — the room is one tap away from the reveal.
@@ -169,7 +184,8 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
       {myBet && (
         <div className="bet-locked">
           ✓ {amContestant ? 'You’re in — ' : 'You have '}
-          <b>{myStake}</b> on <b>{amContestant ? 'yourself' : options[myChoice]}</b> at {prices[myChoice]}×, to win <b>{myToWin}</b>
+          {/* Keyed by value: a landed raise replays the pop — the press's receipt */}
+          <b key={myStake} className="stake-tick">{myStake}</b> on <b>{amContestant ? 'yourself' : options[myChoice]}</b> at {prices[myChoice]}×, to win <b>{myToWin}</b>
         </div>
       )}
 
@@ -182,7 +198,11 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
         </button>
       )}
       {canRaise && (
-        <button className="mega-btn" onClick={pressRaise}>
+        <button
+          className={`mega-btn mega-snug ${cooling ? 'cooling' : ''}`}
+          disabled={cooling}
+          onClick={pressRaise}
+        >
           RAISE {freeBet} ON {amContestant ? 'YOURSELF' : (options[myChoice] || '').toUpperCase()} ★
         </button>
       )}
