@@ -183,7 +183,7 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
       )}
       {canRaise && (
         <button className="mega-btn" onClick={pressRaise}>
-          📈 RAISE {freeBet} ON {amContestant ? 'YOURSELF' : (options[myChoice] || '').toUpperCase()} ★
+          RAISE {freeBet} ON {amContestant ? 'YOURSELF' : (options[myChoice] || '').toUpperCase()} ★
         </button>
       )}
       {amPlayer && !!myBet && !anteOpen && !betsLocked && !canRaise && (
@@ -223,7 +223,7 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
       {isHost && anteOpen && !challenge.anteLockAt && (
         <div className="host-lock">
           <button className="mega-btn lock-btn" onClick={lockAntes}>
-            🔒 LOCK PICKS
+            LOCK PICKS
           </button>
         </div>
       )}
@@ -235,14 +235,14 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
       {isHost && veiled && (
         <div className="host-lock">
           <button className="mega-btn" onClick={lockAntes}>
-            👁 REVEAL THE MARKET ★
+            REVEAL THE MARKET ★
           </button>
         </div>
       )}
       {isHost && !anteOpen && !challenge.betsLockAt && (
         <div className="host-lock">
           <button className="mega-btn lock-btn" onClick={lockBets}>
-            🔒 LOCK BETS
+            LOCK BETS
           </button>
         </div>
       )}

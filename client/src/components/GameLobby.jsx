@@ -146,7 +146,7 @@ function GameLobby({ spectator = false }) {
           {gameId}
         </button>
         <button className="copy-link" onClick={copyGameId}>
-          {copied ? '✓ Invite link copied!' : '🔗 Copy invite link'}
+          {copied ? '✓ Invite link copied!' : 'Copy invite link'}
         </button>
         {isHost && (
           <a

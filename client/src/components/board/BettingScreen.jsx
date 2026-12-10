@@ -150,7 +150,7 @@ function BettingScreen({ label, standings, spectator = false }) {
       {isHost && !betsLockAt && (
         <div className="host-lock">
           <button className="mega-btn lock-btn" onClick={lockBets}>
-            🔒 LOCK BETS
+            LOCK BETS
           </button>
         </div>
       )}
