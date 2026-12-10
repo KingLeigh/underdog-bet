@@ -329,11 +329,23 @@
   font-size: 1.3rem;
   font-weight: 600;
   color: #a7f3d0;
+  text-align: center;
 }
 
 .bet-locked b {
   text-transform: uppercase;
   color: #fde047;
+}
+
+/* Two lines: the position (stake on side), then the terms (price, win).
+   The price is a live market number, so it gets value styling of its own
+   — sky, not gold: it's the market's number, not your money. */
+.bet-locked .bet-line {
+  display: block;
+}
+
+.bet-locked .bet-price {
+  color: #7dd3fc;
 }
 
 /* The Bounty, under the Challenge title: prize money is a headline,

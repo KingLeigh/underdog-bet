@@ -183,9 +183,13 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
           contestant's ante was placed for them the moment betting opened. */}
       {myBet && (
         <div className="bet-locked">
-          ✓ {amContestant ? 'You’re in — ' : 'You have '}
-          {/* Keyed by value: a landed raise replays the pop — the press's receipt */}
-          <b key={myStake} className="stake-tick">{myStake}</b> on <b>{amContestant ? 'yourself' : options[myChoice]}</b> at {prices[myChoice]}×, to win <b>{myToWin}</b>
+          <span className="bet-line">
+            {/* The stake is keyed by value: a landed raise replays the pop */}
+            ✓ {amContestant ? 'You’re in — ' : 'You have '}<b key={myStake} className="stake-tick">{myStake}</b> on <b>{amContestant ? 'yourself' : options[myChoice]}</b>
+          </span>
+          <span className="bet-line">
+            at <b className="bet-price">{prices[myChoice]}×</b> to win <b>{myToWin}</b>
+          </span>
         </div>
       )}
 

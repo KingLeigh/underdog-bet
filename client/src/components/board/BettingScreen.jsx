@@ -111,10 +111,12 @@ function BettingScreen({ label, standings, spectator = false }) {
 
       {myBet && (
         <div className="bet-locked">
-          {/* Stated as a position, not an event: under pari-mutuel betting
-              the price and the win move with the tote, and this line simply
-              re-renders */}
-          ✓ You have <b>{myBet.points}</b> on <b>{options[myBet.choice]}</b> at {odds[myBet.choice] || 1}×, to win <b>{Math.floor(myBet.points * (odds[myBet.choice] || 1))}</b>
+          <span className="bet-line">
+            ✓ You have <b>{myBet.points}</b> on <b>{options[myBet.choice]}</b>
+          </span>
+          <span className="bet-line">
+            at <b className="bet-price">{odds[myBet.choice] || 1}×</b> to win <b>{Math.floor(myBet.points * (odds[myBet.choice] || 1))}</b>
+          </span>
         </div>
       )}
 
