@@ -48,9 +48,10 @@ test('the spec fixture: 7-vs-1 antes at seed 32/8', () => {
 
   assert.deepEqual(market.sides, [102, 18]);
   assert.equal(market.pot, 120);
-  // A favorite backer's 10 returns 11 (+1); the dog's self-ante returns 66 (+56)
-  assert.equal(market.payout(10, 0), 11);
-  assert.equal(market.payout(10, 1), 66);
+  // Payouts round UP (winners made whole): a favorite backer's 10 returns
+  // 12 (+2); the dog's self-ante returns 67 (+57)
+  assert.equal(market.payout(10, 0), 12);
+  assert.equal(market.payout(10, 1), 67);
   // Display multipliers are the same ratios, as floats
   assert.ok(Math.abs(market.multipliers[0] - 120 / 102) < 1e-12);
   assert.ok(Math.abs(market.multipliers[1] - 120 / 18) < 1e-12);

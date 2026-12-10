@@ -620,19 +620,20 @@ test('dynamic mode: a full market over the socket protocol', { timeout: 30000 },
   await raised;
 
   // Lock, then the favorite wins. Sides [56, 14], pot 70, m = 1.25:
-  // Bob +2 bet +20 House ticket, Carol +5, Dana +2, Alice −10.
+  // Bob +3 bet +20 Bounty, Carol +5, Dana +3, Alice −10 (payouts ceil:
+  // 10*70/56 = 12.5 rounds up to 13).
   const locking = waitState(host, gs => gs.challenge.phase === 'locking');
   host.emit('gameAction', { gameId, action: 'lockBets', payload: {} });
   await locking;
   const resolved = waitState(host, isResolved);
   host.emit('gameAction', { gameId, action: 'confirmWinner', payload: { correctChoice: 0 } });
   const after = await resolved;
-  assert.equal(after.challenge.result.bountyAmount, 20, 'the House ticket pays the Challenge winner');
+  assert.equal(after.challenge.result.bountyAmount, 20, 'the seed-sized Bounty pays the Challenge winner');
   assert.equal(after.challenge.result.multiplier, 1.25, 'the settled price rides in the result');
   assert.deepEqual(after.challenge.result.pool, { sides: [56, 14], pot: 70 });
-  assert.equal(after.playerPoints[hostId], 132, 'Bob: 110 + 2 bet + 20 Bounty');
+  assert.equal(after.playerPoints[hostId], 133, 'Bob: 110 + 3 bet + 20 Bounty');
   assert.equal(after.playerPoints[carolId], 115, 'Carol: 110 + 5 on a doubled stake');
-  assert.equal(after.playerPoints[danaId], 112, 'Dana: 110 + 2');
+  assert.equal(after.playerPoints[danaId], 113, 'Dana: 110 + 3');
   assert.equal(after.playerPoints[aliceId], 100, 'Alice: the ante, gone');
 
   // Challenge 2: the host's ante countdown is a clock deadline, not a flip

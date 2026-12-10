@@ -318,7 +318,7 @@ test('placeBet is ignored when no challenge is live', () => {
 
 // ---- confirmWinner -----------------------------------------------------------
 
-test('resolution pays winners points × odds (floored) and losers lose their stake', () => {
+test('resolution pays winners points × odds (rounded up) and losers lose their stake', () => {
   const game = makeGame();
   propose(io, game, { odds2: 2.5 });
 
@@ -329,8 +329,8 @@ test('resolution pays winners points × odds (floored) and losers lose their sta
   processGameAction(io, game, 'confirmWinner', { correctChoice: 1 }, 'p1');
 
   assert.equal(game.playerPoints.p1, 100 - 30);
-  assert.equal(game.playerPoints.p2, 100 + Math.floor(20 * 2.5)); // +50
-  assert.equal(game.playerPoints.p3, 100 + Math.floor(15 * 2.5)); // +37
+  assert.equal(game.playerPoints.p2, 100 + Math.ceil(20 * 2.5)); // +50
+  assert.equal(game.playerPoints.p3, 100 + Math.ceil(15 * 2.5)); // +38, the half rounds up
 
   const emitted = game.challenge.result;
   assert.equal(emitted.winnerPlayerId, 'p2');
@@ -1028,7 +1028,7 @@ function eightPlayerDynamic(overrides = {}) {
   return game;
 }
 
-test('dynamic resolution, the consensus favorite wins: +1 a backer, Bounty 40', () => {
+test('dynamic resolution, the consensus favorite wins: +2 a backer, Bounty 40', () => {
   const game = eightPlayerDynamic();
   assert.equal(game.challenge.phase, 'raising', 'all antes in');
   assert.deepEqual(game.challenge.seed, [32, 8]);
@@ -1036,26 +1036,27 @@ test('dynamic resolution, the consensus favorite wins: +1 a backer, Bounty 40', 
   processGameAction(io, game, 'confirmWinner', { correctChoice: 0 }, 'p1');
   const r = game.challenge.result;
   // Balances: everyone started 100 and was dealt 10. Favorite backers net
-  // +1 each (floor(10*120/102) - 10); the winner adds the flat seed-sized
-  // Bounty of 40 (8 players x House Bet 5; the house's own pool ticket
-  // burns); the dog forfeits their ante.
-  assert.equal(game.playerPoints.p1, 151, 'winner: 110 + 1 bet + 40 Bounty');
-  assert.equal(game.playerPoints.p3, 111, 'a backer nets +1');
+  // +2 each (ceil(10*120/102) - 10; payouts round UP, winners made whole);
+  // the winner adds the flat seed-sized Bounty of 40 (8 players x House
+  // Bet 5; the house's own pool ticket burns); the dog forfeits their ante.
+  assert.equal(game.playerPoints.p1, 152, 'winner: 110 + 2 bet + 40 Bounty');
+  assert.equal(game.playerPoints.p3, 112, 'a backer nets +2');
   assert.equal(game.playerPoints.p2, 100, 'the dog loses the ante');
   assert.equal(r.bountyAmount, 40);
   assert.equal(r.multiplier, 1.18, 'the winning side settled at 120/102');
   assert.deepEqual(r.pool, { sides: [102, 18], pot: 120 });
-  // Net injection: 7 x +1 bets - 10 dog ante + 40 Bounty = 37 (the house
-  // ticket of 37 burned; the flat 40 minted instead)
+  // Net injection: 7 x +2 bets - 10 dog ante + 40 Bounty = 44 (the house
+  // ticket burned; the flat 40 minted instead, plus a rounding Point per
+  // winner from the ceil)
   const total = Object.values(game.playerPoints).reduce((a, b) => a + b, 0);
-  assert.equal(total, 8 * 110 + 37);
+  assert.equal(total, 8 * 110 + 44);
 });
 
-test('dynamic resolution, the doubted dog upsets: self-ante +56, Bounty 40', () => {
+test('dynamic resolution, the doubted dog upsets: self-ante +57, Bounty 40', () => {
   const game = eightPlayerDynamic();
   processGameAction(io, game, 'confirmWinner', { correctChoice: 1 }, 'p1');
   const r = game.challenge.result;
-  assert.equal(game.playerPoints.p2, 206, 'the dog: 110 + 56 bet + 40 Bounty');
+  assert.equal(game.playerPoints.p2, 207, 'the dog: 110 + 57 bet + 40 Bounty');
   assert.equal(game.playerPoints.p1, 100, 'the favorite loses the ante');
   assert.equal(game.playerPoints.p3, 100, 'a backer loses the ante');
   assert.equal(r.bountyAmount, 40, 'the same flat Bounty on an upset');
@@ -1067,7 +1068,7 @@ test('dynamic ignores any bounty config: the seed is the Bounty', () => {
   // game carries, Dynamic pays House Bet x Players, nothing else
   const game = eightPlayerDynamic({ bounty: 'Fixed', bountyAmount: 25 });
   processGameAction(io, game, 'confirmWinner', { correctChoice: 0 }, 'p1');
-  assert.equal(game.playerPoints.p1, 151, 'winner: 110 + 1 bet + 40 seed Bounty');
+  assert.equal(game.playerPoints.p1, 152, 'winner: 110 + 2 bet + 40 seed Bounty');
   assert.equal(game.challenge.result.bountyAmount, 40);
 });
 

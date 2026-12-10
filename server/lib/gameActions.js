@@ -575,11 +575,12 @@ function processGameAction(io, game, action, payload, playerID) {
 
         if (choice === correctChoice) {
           // Correct: stake × odds in fixed mode, the pro-rata ticket in
-          // dynamic — both floored, both a pure balance delta
+          // dynamic — both rounded UP (2026-12-09: winners are made whole;
+          // the house eats the dust as inflation), both a pure balance delta
           statFor(pid).betWins++;
           const pointsAwarded = market
             ? market.payout(points, correctChoice) - points
-            : Math.floor(points * challenge.odds[choice]);
+            : Math.ceil(points * challenge.odds[choice]);
           ledger.payout(game, pid, pointsAwarded);
           results.push({ ...base, correct: true, pointsAwarded, pointsChange: `+${pointsAwarded}`, isWinner: isContestant });
         } else {

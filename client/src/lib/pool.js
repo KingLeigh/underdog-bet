@@ -1,8 +1,9 @@
 // Dynamic (pari-mutuel) pool math for display — a mirror of
 // server/lib/pool.js (CommonJS there, ESM here; keep the two in step).
 // The server's copy moves the money; this one only draws the tote, but it
-// uses the same integer-exact floor(stake * pot / side) so every number a
-// player sees is the number the ledger will pay.
+// uses the same integer-exact ceil(stake * pot / side) so every number a
+// player sees is the number the ledger will pay. Ceil, not floor
+// (2026-12-09): winners are always made whole — at least +1 Point.
 
 // The house's seed for a Challenge, split by the opening line:
 // seedF : seedU = dogOdds : 1, both sides floored at 1 Point.
@@ -30,7 +31,7 @@ export function sideTotals(challenge) {
 export function poolMath(challenge) {
   const sides = sideTotals(challenge)
   const pot = sides[0] + sides[1]
-  const payout = (stake, sideIdx) => Math.floor(stake * pot / sides[sideIdx])
+  const payout = (stake, sideIdx) => Math.ceil(stake * pot / sides[sideIdx])
   return {
     sides,
     pot,

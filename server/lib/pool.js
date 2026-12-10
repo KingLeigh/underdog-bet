@@ -1,7 +1,11 @@
 // Dynamic (pari-mutuel) pool math, pure and integer-exact. One pot: the
 // house seed plus every stake; the winning side splits it pro rata. All
-// payouts are computed as floor(stake * pot / side) on integers — never via
-// the float multiplier, whose only job is display.
+// payouts are computed as ceil(stake * pot / side) on integers — never via
+// the float multiplier, whose only job is display. Ceil, not floor
+// (decided 2026-12-09): winners are always made whole — the pot strictly
+// exceeds the winning side (the losing side holds seed), so every winner
+// nets at least +1 Point even on the heaviest favorite. The house eats
+// the rounding as up-to-a-Point-per-winner inflation.
 
 // The house's seed for a Challenge, split by the opening line: the same
 // dogOdds number the host steps through in fixed mode, read as odds-style
@@ -33,7 +37,7 @@ function sideTotals(challenge) {
 function poolMath(challenge) {
   const sides = sideTotals(challenge);
   const pot = sides[0] + sides[1];
-  const payout = (stake, sideIdx) => Math.floor(stake * pot / sides[sideIdx]);
+  const payout = (stake, sideIdx) => Math.ceil(stake * pot / sides[sideIdx]);
   return {
     sides,
     pot,

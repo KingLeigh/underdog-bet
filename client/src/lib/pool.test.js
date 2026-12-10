@@ -28,8 +28,9 @@ describe('poolMath', () => {
     const m = poolMath(challenge)
     expect(m.sides).toEqual([102, 18])
     expect(m.pot).toBe(120)
-    expect(m.payout(10, 0)).toBe(11)
-    expect(m.payout(10, 1)).toBe(66)
+    // Payouts round UP: winners are always made whole
+    expect(m.payout(10, 0)).toBe(12)
+    expect(m.payout(10, 1)).toBe(67)
   })
 
   it('totals sides from seed plus stakes', () => {
