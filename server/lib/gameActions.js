@@ -655,7 +655,6 @@ function processGameAction(io, game, action, payload, playerID) {
         return game;
       }
       const correctChoice = payload.correctChoice;
-      const bountyAmount = calculateBountyAmount(game, challenge);
       if (!game.challengesPlayed) game.challengesPlayed = {};
 
       // The challenge winner is the contestant at the correct choice index
@@ -715,15 +714,17 @@ function processGameAction(io, game, action, payload, playerID) {
         }
       }
 
-      // The Bounty: always flat — seed-sized in Dynamic, configured in fixed
-      const finalBounty = bountyAmount;
-      if (finalBounty && finalBounty > 0 && winnerPlayerId) {
-        ledger.payout(game, winnerPlayerId, finalBounty);
+      // The Bounty: seed-sized in Dynamic, configured in fixed. Worked out
+      // here, once, from the bets as they finally stand — the same sum that
+      // keeps challenge.bounty current, so the preview is what gets paid.
+      const bounty = calculateBountyAmount(game, challenge) || 0;
+      if (bounty > 0 && winnerPlayerId) {
+        ledger.payout(game, winnerPlayerId, bounty);
       }
 
       challenge.phase = 'resolved';
       challenge.result = {
-        correctChoice, winnerPlayerId, results, bountyAmount: finalBounty || 0,
+        correctChoice, winnerPlayerId, results, bountyAmount: bounty,
         ...(market ? {
           multiplier: Math.round(market.multipliers[correctChoice] * 100) / 100,
           pool: { sides: market.sides, pot: market.pot }
@@ -737,7 +738,7 @@ function processGameAction(io, game, action, payload, playerID) {
         if (played) played.played = true;
       }
 
-      console.log(`Game ${game.id}: challenge resolved, winner "${challenge.options[correctChoice]}"${finalBounty ? ` (bounty ${finalBounty})` : ''}`);
+      console.log(`Game ${game.id}: challenge resolved, winner "${challenge.options[correctChoice]}"${bounty ? ` (bounty ${bounty})` : ''}`);
 
       // Permanent record: the challenge, every bet and payout, the bounty
       persistence.logEvent(game.id, 'challengeResolved', {
@@ -749,7 +750,7 @@ function processGameAction(io, game, action, payload, playerID) {
         odds: challenge.odds,
         winnerPlayerId,
         winningOption: challenge.options[correctChoice],
-        bountyAmount: finalBounty || 0,
+        bountyAmount: bounty,
         results,
         ...(market ? {
           bettingMode: 'dynamic',
