@@ -31,6 +31,56 @@ function wholeNumber(value, min, max, fallback) {
 
 const BOUNTIES = ['None', 'Fixed', 'Average', 'Min', 'Max'];
 
+// The other idiom, kept for the two settings that have always had it: any
+// number is rounded down and pulled into range (a Free Bet of 5000 is 1000,
+// not the default), and only something that isn't a number takes the fallback.
+function clampedNumber(value, min, max, fallback) {
+  return Number.isFinite(value) ? Math.max(min, Math.min(Math.floor(value), max)) : fallback;
+}
+
+// Every game setting createGame takes off the wire, made safe in one place.
+// Pure: the config in, the settings out (in the order they sit in game
+// state), or null for a betting mode that doesn't exist — the one setting
+// that is refused rather than repaired.
+//
+//   startingPoints  whole, 1-100000, else 100
+//   freeBet         clamped to 0-1000 (1-1000 in Dynamic), 10 if not a number
+//   maxBet          whole, 1-100000, else null (no limit); always null in Dynamic
+//   bounty          one of BOUNTIES, else 'None'; always 'Seed' in Dynamic
+//   bountyAmount    whole, 0-100000, else 0 — but only for a 'Fixed' Bounty;
+//                   null for every other
+//   houseBet        Dynamic only: clamped to 1-20, 5 if not a number; else null
+//
+// Free Bet: Points dealt to every player as each Challenge's betting opens
+// (0 = none). Losses are never clamped and a player can bust; the Free Bet
+// puts them back in the game.
+//
+// Betting mode: 'fixed' (Host-set odds, the default) or 'dynamic' (one pot,
+// pari-mutuel prices); keys into FLOWS (lib/flow.js). In Dynamic the Free
+// Bet is the mandatory ante, so it must exist; the market self-caps so Max
+// Bet doesn't apply; the Bounty is not configurable — every Challenge
+// winner gets a flat prize equal to the total House seed (House Bet ×
+// Players; decided 2026-12-09, replacing the Fixed/House choice), and the
+// house's own pool ticket burns. The House Bet is the per-player seed
+// behind the opening line.
+function normaliseSettings(config) {
+  const bettingMode = config.bettingMode === undefined ? 'fixed' : config.bettingMode;
+  if (bettingMode !== 'fixed' && bettingMode !== 'dynamic') {
+    return null;
+  }
+  const dynamic = bettingMode === 'dynamic';
+  const bounty = dynamic ? 'Seed' : BOUNTIES.includes(config.bounty) ? config.bounty : 'None';
+  return {
+    bettingMode,
+    startingPoints: wholeNumber(config.startingPoints, 1, 100000, 100),
+    freeBet: clampedNumber(config.freeBet, dynamic ? 1 : 0, 1000, 10),
+    maxBet: dynamic ? null : wholeNumber(config.maxBet, 1, 100000, null),
+    bounty,
+    bountyAmount: bounty === 'Fixed' ? wholeNumber(config.bountyAmount, 0, 100000, 0) : null,
+    houseBet: dynamic ? clampedNumber(config.houseBet, 1, 20, 5) : null
+  };
+}
+
 function registerSocketHandlers(io) {
   io.on('connection', (socket) => {
     // Every handler runs behind this guard. socket.io does not catch a
@@ -153,37 +203,10 @@ function registerSocketHandlers(io) {
       // Emcee mode: hostPlays false creates a host who runs the game but is
       // not a player (no points, no betting, not on the leaderboard)
       const hostPlays = gameConfig.hostPlays !== false;
-      const startingPoints = wholeNumber(gameConfig.startingPoints, 1, 100000, 100);
-      // Free Bet: Points dealt to every player as each Challenge's betting
-      // opens (0 = none). Losses are never clamped and a player can bust;
-      // the Free Bet puts them back in the game.
-      const requestedFreeBet = Number.isFinite(gameConfig.freeBet) ? Math.floor(gameConfig.freeBet) : 10;
-      let freeBet = Math.max(0, Math.min(requestedFreeBet, 1000));
-      let maxBet = wholeNumber(gameConfig.maxBet, 1, 100000, null);
-      let bounty = BOUNTIES.includes(gameConfig.bounty) ? gameConfig.bounty : 'None';
-      let bountyAmount = bounty === 'Fixed' ? wholeNumber(gameConfig.bountyAmount, 0, 100000, 0) : null;
-      // How betting works for the night: 'fixed' (Host-set odds, the
-      // default) or 'dynamic' (one pot, pari-mutuel prices). Keys into
-      // FLOWS (lib/flow.js).
-      const bettingMode = gameConfig.bettingMode === undefined ? 'fixed' : gameConfig.bettingMode;
-      if (bettingMode !== 'fixed' && bettingMode !== 'dynamic') {
+      const settings = normaliseSettings(gameConfig);
+      if (!settings) {
         socket.emit('error', { message: 'Unknown betting mode' });
         return;
-      }
-      // Dynamic mode: the Free Bet is the mandatory ante, so it must exist;
-      // the market self-caps so Max Bet doesn't apply; the Bounty is not
-      // configurable — every Challenge winner gets a flat prize equal to
-      // the total House seed (House Bet × Players; decided 2026-12-09,
-      // replacing the Fixed/House choice), and the house's own pool ticket
-      // burns. The House Bet is the per-player seed behind the opening line.
-      let houseBet = null;
-      if (bettingMode === 'dynamic') {
-        freeBet = Math.max(1, freeBet);
-        maxBet = null;
-        bounty = 'Seed';
-        bountyAmount = null;
-        const requestedHouseBet = Number.isFinite(gameConfig.houseBet) ? Math.floor(gameConfig.houseBet) : 5;
-        houseBet = Math.max(1, Math.min(requestedHouseBet, 20));
       }
 
       const gameState = {
@@ -192,14 +215,8 @@ function registerSocketHandlers(io) {
         players: hostPlays ? [playerID] : [],
         status: 'waiting',
         createdAt: new Date().toISOString(),
-        bettingMode: bettingMode,
-        startingPoints: startingPoints,
-        freeBet: freeBet,
-        maxBet: maxBet,
-        bounty: bounty,
-        bountyAmount: bountyAmount,
-        houseBet: houseBet,
-        playerPoints: hostPlays ? { [playerID]: startingPoints } : {},
+        ...settings,
+        playerPoints: hostPlays ? { [playerID]: settings.startingPoints } : {},
         playerNames: {
           // The host always has a display name, player or not
           [playerID]: displayName(gameConfig.playerName) || `Player${playerID.slice(1)}`
@@ -346,4 +363,4 @@ function registerSocketHandlers(io) {
   });
 }
 
-module.exports = { registerSocketHandlers };
+module.exports = { registerSocketHandlers, normaliseSettings };
