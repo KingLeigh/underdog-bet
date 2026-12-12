@@ -636,7 +636,8 @@ test('dynamic mode: a full market over the socket protocol', { timeout: 30000 },
   assert.equal(after.playerPoints[danaId], 113, 'Dana: 110 + 3');
   assert.equal(after.playerPoints[aliceId], 100, 'Alice: the ante, gone');
 
-  // Challenge 2: the host's ante countdown is a clock deadline, not a flip
+  // Challenge 2: the 60-second pick clock starts at the open — a clock
+  // deadline the server timer enforces, not a phase flip
   const between = waitState(host, gs => gs.challenge === null);
   host.emit('gameAction', { gameId, action: 'dismissResult', payload: {} });
   await between;
@@ -645,12 +646,9 @@ test('dynamic mode: a full market over the socket protocol', { timeout: 30000 },
   await proposed2;
   const anteOpen2 = waitState(host, gs => gs.challenge && gs.challenge.phase === 'ante');
   host.emit('gameAction', { gameId, action: 'openBetting', payload: {} });
-  await anteOpen2;
-  const deadlineSet = waitState(host, gs => !!gs.challenge.anteLockAt);
-  host.emit('gameAction', { gameId, action: 'lockAntes', payload: {} });
-  const withDeadline = await deadlineSet;
+  const withDeadline = await anteOpen2;
   assert.equal(withDeadline.challenge.phase, 'ante', 'the deadline alone flips nothing');
-  assert.ok(withDeadline.challenge.anteLockAt > Date.now());
+  assert.ok(withDeadline.challenge.anteLockAt > Date.now(), 'the pick clock is running');
 
   // Cancelling a dynamic challenge touches no balances (no escrow)
   const cancelled = waitState(host, gs => gs.challenge === null);

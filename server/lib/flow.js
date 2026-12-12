@@ -38,7 +38,6 @@ const ACTIONS = {
   finishGame:       { status: 'playing', host: true,  phases: [null, 'resolved'] },
   openBetting:      { status: 'playing', host: true,  phases: ['verses'] },
   placeBet:         { status: 'playing',              phases: { fixed: ['betting', 'locking'], dynamic: ['ante', 'raising', 'locking'] } },
-  lockAntes:        { status: 'playing', host: true,  phases: { fixed: [], dynamic: ['ante'] } },
   lockBets:         { status: 'playing', host: true,  phases: { fixed: ['betting'], dynamic: ['raising'] } },
   confirmWinner:    { status: 'playing', host: true,  phases: { fixed: ['verses', 'betting', 'locking'], dynamic: ['verses', 'ante', 'raising', 'locking'] } },
   cancelChallenge:  { status: 'playing', host: true,  phases: { fixed: ['verses', 'betting', 'locking'], dynamic: ['verses', 'ante', 'raising', 'locking'] } },

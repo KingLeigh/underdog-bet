@@ -50,14 +50,31 @@ function isDynamic(game) {
   return game.bettingMode === 'dynamic';
 }
 
+// Dynamic clocks (timings settled 2026-12-11): picking gets 60 seconds
+// or everyone-in; raising opens on a 30-second clock that each raise
+// extends to at least 15 quiet seconds (chasing the timer at 10 felt too
+// tight); the host's CLOSE BETTING clamps whatever remains to 10.
+const PICK_CLOCK_MS = 60000;
+const RAISE_MIN_MS = 30000;
+const RAISE_QUIET_MS = 15000;
+const HOST_CLOSE_MS = 10000;
+
+// Dynamic: the market reveals — raising opens on its clock. Nothing fires
+// server-side when it passes: the deadline gates placeBet at action time
+// and every client derives "locked" from it, exactly as fixed mode's lock.
+function openRaising(game, challenge) {
+  challenge.phase = 'raising';
+  challenge.betsLockAt = Date.now() + RAISE_MIN_MS;
+  console.log(`Game ${game.id}: raising open on challenge ${challenge.number}, closes ${new Date(challenge.betsLockAt).toISOString()}`);
+}
+
 // Dynamic: every player has a bet in — the blind ante is complete and the
 // tote reveals (the one phase flip a player action triggers)
 function maybeAdvanceAnte(game) {
   const challenge = game.challenge;
   if (challenge.phase !== 'ante') return;
   if (game.players.every(pid => challenge.bets[pid])) {
-    challenge.phase = 'raising';
-    console.log(`Game ${game.id}: all antes in - raising open on challenge ${challenge.number}`);
+    openRaising(game, challenge);
   }
 }
 
@@ -84,8 +101,8 @@ function settleExpiredAnte(game) {
       challenge.bets[pid] = { choice: favorite, points: freeBet };
     }
   }
-  challenge.phase = 'raising';
-  console.log(`Game ${game.id}: ante deadline passed - stragglers auto-anted, raising open`);
+  console.log(`Game ${game.id}: pick deadline passed - stragglers auto-anted`);
+  openRaising(game, challenge);
 }
 
 // The server's ante clock: armed when lockAntes sets the deadline, and
@@ -343,6 +360,12 @@ function processGameAction(io, game, action, payload, playerID) {
             return game;
           }
           existing.points += points;
+          // A landed raise buys quiet time: the close moves out to at
+          // least 15 seconds from now (never closer — and never during
+          // the host's 10-second 'locking' countdown, which is final)
+          if (challenge.phase === 'raising') {
+            challenge.betsLockAt = Math.max(challenge.betsLockAt || 0, Date.now() + RAISE_QUIET_MS);
+          }
         }
         return game;
       }
@@ -520,6 +543,14 @@ function processGameAction(io, game, action, payload, playerID) {
           }
         }
         maybeAdvanceAnte(game);
+        if (challenge.phase === 'ante') {
+          // The pick clock starts the moment betting opens: 60 seconds or
+          // everyone-in, whichever comes first. No host button (LOCK PICKS
+          // retired 2026-12-11) — the server timer settles stragglers onto
+          // the Favorite and reveals the market by itself.
+          challenge.anteLockAt = Date.now() + PICK_CLOCK_MS;
+          armAnteTimer(io, game);
+        }
         console.log(`Game ${game.id}: ante open on challenge ${challenge.number}`);
       } else {
         console.log(`Game ${game.id}: betting open on challenge ${challenge.number}`);
@@ -527,24 +558,17 @@ function processGameAction(io, game, action, payload, playerID) {
       return game;
     }
 
-    case 'lockAntes': {
-      // Dynamic host fallback for a room that won't tap: a 10-second ante
-      // countdown, after which the server's own timer settles the
-      // stragglers and reveals the market (lazy settlement backstops a
-      // timer lost to a restart)
-      const challenge = game.challenge;
-      challenge.anteLockAt = Date.now() + 10000;
-      armAnteTimer(io, game);
-      console.log(`Game ${game.id}: antes locking at ${new Date(challenge.anteLockAt).toISOString()}`);
-      return game;
-    }
-
     case 'lockBets': {
-      // Host locks betting: a 10-second countdown starts, after which no
+      // Host closes betting: a 10-second countdown starts, after which no
       // further bets are accepted (enforced in placeBet by the deadline).
+      // In Dynamic the raising clock is already running, so the host's
+      // close only ever shortens it — never hands time back.
       const challenge = game.challenge;
       challenge.phase = 'locking';
-      challenge.betsLockAt = Date.now() + 10000;
+      const closeAt = Date.now() + HOST_CLOSE_MS;
+      challenge.betsLockAt = isDynamic(game) && challenge.betsLockAt
+        ? Math.min(challenge.betsLockAt, closeAt)
+        : closeAt;
       console.log(`Game ${game.id}: bets locking at ${new Date(challenge.betsLockAt).toISOString()}`);
       return game;
     }

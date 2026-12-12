@@ -11,11 +11,13 @@ import { openingLine } from '../../lib/odds'
 // Dynamic mode, phases 'ante' → 'raising' → 'locking': one pot, the market
 // sets the prices. The ante is blind — the board shows only the opening
 // line (the clean Skills ratio, it leaks nothing) while everyone commits
-// their Free Bet on a side; contestants are already anted on themselves. Once the
-// last ante lands (or the Host's countdown settles the stragglers) the tote
-// reveals: side totals, live prices and the Bounty pair, all moving in
-// 4-second batches so no movement can be pinned on a face — only your own
-// stake renders live, to you. On screen the ante phase is just "pick a
+// their Free Bet on a side; contestants are already anted on themselves.
+// The clocks run the show (2026-12-11): picking gets 60 seconds or
+// everyone-in, then the tote reveals on a 30-second raising clock that
+// every raise extends to at least 15 quiet seconds — the host's one
+// control is CLOSE BETTING, which clamps it to 10. The tote: side totals
+// and live prices, all moving in 4-second batches so no movement can be
+// pinned on a face — only your own stake renders live, to you. On screen the ante phase is just "pick a
 // winner" ("ante" is a code word, never UI copy); the pick and the raise
 // are the same placeBet underneath — every press exactly one Free Bet,
 // committed on the tap, the position line the whole feedback loop.
@@ -49,7 +51,6 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
     playerId,
     isHost,
     placeBet,
-    lockAntes,
     lockBets,
     confirmWinner
   } = useGame()
@@ -135,7 +136,7 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
       {spectator && anteOpen && !veiled && (
         <div className="tv-call">🎯 Pick Your Winner!</div>
       )}
-      {spectator && !anteOpen && !challenge.betsLockAt && (
+      {spectator && phase === 'raising' && !betsLocked && (
         <div className="tv-call">📈 Raise Your Bets!</div>
       )}
 
@@ -167,11 +168,11 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
         </div>
       )}
 
-      {/* Ante countdown: last chance for anyone who hasn't tapped */}
+      {/* The pick clock (60s or everyone-in), for anyone who hasn't tapped */}
       {anteOpen && amPlayer && !myBet && challenge.anteLockAt && !anteLock.expired && (
         <div className="lock-countdown">
           <span className="lock-count-num">{anteLock.secondsLeft}</span>
-          <span className="lock-count-label">Last chance to pick!</span>
+          <span className="lock-count-label">to pick your winner</span>
         </div>
       )}
 
@@ -244,18 +245,12 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
         </div>
       )}
 
-      {/* Host: settle a room that won't tap, then lock, then judge */}
-      {isHost && anteOpen && !challenge.anteLockAt && (
-        <div className="host-lock">
-          <button className="mega-btn lock-btn" onClick={lockAntes}>
-            LOCK PICKS
-          </button>
-        </div>
-      )}
-      {isHost && !anteOpen && !challenge.betsLockAt && (
+      {/* Host: the clocks run the picks and the raises by themselves —
+          the one host control left is closing the betting early */}
+      {isHost && !anteOpen && phase === 'raising' && !betsLocked && (
         <div className="host-lock">
           <button className="mega-btn lock-btn" onClick={lockBets}>
-            LOCK BETS
+            CLOSE BETTING
           </button>
         </div>
       )}

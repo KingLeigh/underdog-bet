@@ -11,8 +11,9 @@
 // One carve-out to "forbidden is an exact no-op": dynamic mode's expired
 // ante deadline settles at the top of processGameAction, BEFORE the gate —
 // settlement is the clock catching up, not part of the incoming action. The
-// matrix stays exact because its builders never set anteLockAt; the settle
-// has its own tests below.
+// matrix stays exact because the builders' clocks (the open's 60s pick
+// deadline, raising's 30s close) are never expired while it runs; the
+// settle has its own tests below.
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -48,7 +49,6 @@ const PAYLOADS = {
   finishGame: {},
   openBetting: {},
   placeBet: { choice: 0, points: 10 },
-  lockAntes: {},
   lockBets: {},
   confirmWinner: { correctChoice: 0 },
   cancelChallenge: {},
@@ -121,7 +121,6 @@ test('the ACTIONS table says exactly this', () => {
     finishGame:       { status: 'playing', host: true, phases: [null, 'resolved'] },
     openBetting:      { status: 'playing', host: true, phases: ['verses'] },
     placeBet:         { status: 'playing', phases: { fixed: ['betting', 'locking'], dynamic: ['ante', 'raising', 'locking'] } },
-    lockAntes:        { status: 'playing', host: true, phases: { fixed: [], dynamic: ['ante'] } },
     lockBets:         { status: 'playing', host: true, phases: { fixed: ['betting'], dynamic: ['raising'] } },
     confirmWinner:    { status: 'playing', host: true, phases: { fixed: ['verses', 'betting', 'locking'], dynamic: ['verses', 'ante', 'raising', 'locking'] } },
     cancelChallenge:  { status: 'playing', host: true, phases: { fixed: ['verses', 'betting', 'locking'], dynamic: ['verses', 'ante', 'raising', 'locking'] } },
@@ -205,13 +204,15 @@ test('each legal transition moves to its defined phase (fixed)', () => {
 
 test('each legal transition moves to its defined phase (dynamic)', () => {
   const cases = [
-    { action: 'lockAntes', from: 'ante', check: g => {
-      assert.equal(challengePhase(g), 'ante', 'the deadline does not flip the phase by itself');
-      assert.ok(g.challenge.anteLockAt > Date.now(), 'the ante deadline is set');
+    { action: 'openBetting', from: 'verses', check: g => {
+      assert.equal(challengePhase(g), 'ante');
+      assert.ok(g.challenge.anteLockAt > Date.now(), 'the 60s pick clock starts at the open');
     } },
     { action: 'lockBets', from: 'raising', check: g => {
       assert.equal(challengePhase(g), 'locking');
       assert.ok(g.challenge.betsLockAt > Date.now());
+      assert.ok(g.challenge.betsLockAt <= Date.now() + 10000,
+        'the host close clamps the raising clock to 10s, never extends it');
     } },
     { action: 'confirmWinner', from: 'verses', check: g => assert.equal(challengePhase(g), 'resolved') },
     { action: 'confirmWinner', from: 'ante', check: g => assert.equal(challengePhase(g), 'resolved') },
@@ -240,6 +241,26 @@ test('dynamic: the ante opens with the contestants already in, and the last ante
   processGameAction(io, game, 'placeBet', { choice: 0, points: 10 }, 'p3');
   assert.deepEqual(game.challenge.bets.p3, { choice: 0, points: 10 });
   assert.equal(challengePhase(game), 'raising', 'the last ante opens the market');
+  assert.ok(game.challenge.betsLockAt > Date.now() + 20000, 'raising opens on its 30s clock');
+});
+
+test('dynamic: the raising clock — raises buy quiet time, the host close is final', () => {
+  const game = gameInPhase('raising', 'dynamic');
+  // Plenty of clock left: a raise does not shorten it
+  const opened = game.challenge.betsLockAt;
+  processGameAction(io, game, 'placeBet', { choice: 0, points: 10 }, 'p3');
+  assert.equal(game.challenge.betsLockAt, opened, 'a raise never pulls the close nearer');
+  // Clock nearly out: a raise extends it to 15 quiet seconds
+  game.challenge.betsLockAt = Date.now() + 2000;
+  processGameAction(io, game, 'placeBet', { choice: 0, points: 10 }, 'p3');
+  assert.ok(game.challenge.betsLockAt > Date.now() + 13000, 'a late raise buys 15 quiet seconds');
+  // The host's close clamps whatever remains; a raise during it extends nothing
+  game.challenge.betsLockAt = Date.now() + 25000;
+  processGameAction(io, game, 'lockBets', {}, 'p1');
+  const closed = game.challenge.betsLockAt;
+  assert.ok(closed <= Date.now() + 10000, 'CLOSE BETTING clamps to 10s');
+  processGameAction(io, game, 'placeBet', { choice: 0, points: 10 }, 'p3');
+  assert.equal(game.challenge.betsLockAt, closed, 'the locking countdown is final');
 });
 
 test('dynamic: raises are one-press Free Bet increments, same side forever', () => {
@@ -274,8 +295,7 @@ test('an expired ante deadline settles on the next action, whoever sends it', ()
   // Settlement runs before the gate, so lockBets (illegal in 'ante') lands
   // on the settled 'raising' phase and proceeds.
   const game = gameInPhase('ante', 'dynamic');
-  processGameAction(io, game, 'lockAntes', {}, 'p1');
-  game.challenge.anteLockAt = Date.now() - 1;
+  game.challenge.anteLockAt = Date.now() - 1; // the open's 60s clock, expired
   processGameAction(io, game, 'lockBets', {}, 'p1');
   assert.ok(game.challenge.bets.p3, 'the straggler was auto-anted');
   assert.equal(game.challenge.bets.p3.points, 10, 'at the Free Bet');
@@ -290,9 +310,8 @@ test('an expired ante deadline settles on the next action, whoever sends it', ()
   assert.equal(game2.challenge.bets.p3.choice, 0, 'on the Favorite here too');
   assert.equal(challengePhase(game2), 'raising');
 
-  // An unexpired deadline settles nothing
+  // An unexpired deadline settles nothing (the open set the 60s clock)
   const game3 = gameInPhase('ante', 'dynamic');
-  processGameAction(io, game3, 'lockAntes', {}, 'p1');
   processGameAction(io, game3, 'lockBets', {}, 'p1');
   assert.equal(challengePhase(game3), 'ante', 'before the deadline the ante holds');
   assert.equal(game3.challenge.bets.p3, undefined);

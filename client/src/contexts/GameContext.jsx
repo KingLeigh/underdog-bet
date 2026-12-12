@@ -242,11 +242,6 @@ export function GameProvider({ children, socket }) {
     sendGameAction('lockBets', {})
   }
 
-  // Dynamic mode (host): start the ante countdown for a room that won't tap
-  const lockAntes = () => {
-    sendGameAction('lockAntes', {})
-  }
-
   // Leave the Result screen (host): the game goes back to between challenges
   const dismissResult = () => {
     sendGameAction('dismissResult', {})
@@ -302,7 +297,6 @@ export function GameProvider({ children, socket }) {
     cancelChallenge,
     openBetting,
     lockBets,
-    lockAntes,
     dismissResult,
     startChallenge,
     finishGame,
