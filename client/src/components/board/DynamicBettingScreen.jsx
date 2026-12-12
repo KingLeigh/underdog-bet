@@ -6,6 +6,7 @@ import FighterDuel from './FighterDuel'
 import WinnerForm from './WinnerForm'
 import CancelChallengeButton from './CancelChallengeButton'
 import useBatchedPool from '../../hooks/useBatchedPool'
+import useDeadline from '../../hooks/useDeadline'
 import { openingLine } from '../../lib/odds'
 
 // Dynamic mode, phases 'ante' → 'raising' → 'locking': one pot, the market
@@ -23,25 +24,6 @@ import { openingLine } from '../../lib/odds'
 // committed on the tap, the position line the whole feedback loop.
 // (BettingScreen is fixed mode's, untouched; this screen is keyed by
 // challenge id like it.)
-
-// Countdown against a server deadline, re-rendering while it runs — the
-// same clock-derived pattern as fixed mode's bet lock.
-function useDeadline(at) {
-  const [now, setNow] = useState(Date.now())
-  useEffect(() => {
-    if (!at || Date.now() >= at + 1000) return
-    const tick = setInterval(() => {
-      setNow(Date.now())
-      if (Date.now() >= at + 1000) clearInterval(tick)
-    }, 250)
-    return () => clearInterval(tick)
-  }, [at])
-  const expired = !!at && now >= at
-  return {
-    expired,
-    secondsLeft: at && !expired ? Math.max(0, Math.ceil((at - now) / 1000)) : null
-  }
-}
 
 function DynamicBettingScreen({ label, standings, spectator = false }) {
   const {
@@ -74,6 +56,12 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
   const anteLock = useDeadline(challenge.anteLockAt)
   const betsLock = useDeadline(challenge.betsLockAt)
   const betsLocked = !!challenge.betsLockAt && betsLock.expired
+  // The winner form lives only while betting is closed: if a late raise
+  // reopens the clock under it, its selection goes with it (and stops
+  // holding the Cancel button disabled)
+  useEffect(() => {
+    if (!betsLocked) setHasResolutionSelected(false)
+  }, [betsLocked])
 
   // The ante is blind: the board quotes the opening line — the clean
   // ratio off the Skills, leaking nothing about players. After the
@@ -102,7 +90,7 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
     myStake + freeBet <= myBalance
 
   const pressAnte = () => {
-    placeBet(selectedOption, freeBet)
+    placeBet(selectedOption, freeBet, false)
     setSelectedOption(null)
   }
 
@@ -117,7 +105,7 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
   useEffect(() => () => clearTimeout(coolRef.current), [])
   const pressRaise = () => {
     if (cooling) return
-    placeBet(myChoice, freeBet)
+    placeBet(myChoice, freeBet, true)
     setCooling(true)
     coolRef.current = setTimeout(() => setCooling(false), RAISE_COOLDOWN_MS)
   }
@@ -140,8 +128,13 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
       {spectator && anteOpen && !veiled && (
         <div className="tv-call">🎯 Pick Your Winner!</div>
       )}
-      {spectator && phase === 'raising' && !betsLocked && (
+      {/* ...through the Host's final 10 seconds too, and on to the lock:
+          the call's slot never empties, so the cards never jump */}
+      {spectator && !anteOpen && !betsLocked && (
         <div className="tv-call">📈 Raise Your Bets!</div>
+      )}
+      {spectator && !anteOpen && betsLocked && (
+        <div className="tv-call">🔒 Bets Are Locked</div>
       )}
 
       {/* The one non-obvious tap on the phone: the cards are the choice */}
@@ -152,7 +145,9 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
       <FighterDuel
         challenge={challenge}
         interactive={amPlayer && anteOpen && !myBet && !veiled}
-        selectedOption={selectedOption}
+        // A card tapped but never confirmed stops being "selected" once
+        // the pick clock has put this Player on the Favorite
+        selectedOption={myBet ? null : selectedOption}
         myBet={myBet}
         onPick={setSelectedOption}
         prices={prices}
@@ -196,15 +191,22 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
           {anteLock.secondsLeft > 10 ? (
             <div className={`lock-status${tv}`}>{anteLock.secondsLeft}s to pick your winner</div>
           ) : (
-            <div className="lock-countdown">
+            <div className={`lock-countdown${tv}`}>
               <span className="lock-count-num">{anteLock.secondsLeft}</span>
               <span className="lock-count-label">Last chance to pick!</span>
             </div>
           )}
         </div>
       )}
+      {/* Everyone who has nothing left to tap — the Host running the
+          show, the contestants, the Players already in — still needs to
+          know how long the room has: one quiet line, never the shout */}
+      {anteOpen && !spectator && !(amPlayer && !myBet) && challenge.anteLockAt && !anteLock.expired && (
+        <div className="lock-status">Picks close in {anteLock.secondsLeft}s</div>
+      )}
 
-      {/* The veil: antes are in, the next tap reveals the market */}
+      {/* The veil: the pick clock has run out here, and the server is
+          about to open the market */}
       {veiled && (
         <div className={`lock-status${tv}`}>🙈 Picks are in — opening the market…</div>
       )}
@@ -241,8 +243,8 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
       {challenge.betsLockAt && !betsLocked && (
         <div className={`lock-status${tv}`}>🔒 Betting closes in {betsLock.secondsLeft}s</div>
       )}
-      {betsLocked && (
-        <div className={`lock-status locked${tv}`}>🔒 Bets are locked</div>
+      {betsLocked && !spectator && (
+        <div className="lock-status locked">🔒 Bets are locked</div>
       )}
 
       {/* During the ante: who's in, who's still deciding — participation

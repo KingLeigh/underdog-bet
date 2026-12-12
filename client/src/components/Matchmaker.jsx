@@ -388,7 +388,7 @@ function Matchmaker() {
             {!playing && challenges && challenges.length > 0 && (
               <div className="mm-share">
                 <button className="mega-btn" onClick={saveSchedule} disabled={saved}>
-                  {saved ? 'SCHEDULE SAVED ✓' : 'SAVE SCHEDULE'}
+                  {saved ? 'SCHEDULE SAVED' : 'SAVE SCHEDULE'}
                 </button>
                 {shareStatus && <div className="mm-share-status">{shareStatus}</div>}
                 {saved && !shareStatus && (

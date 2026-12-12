@@ -114,7 +114,7 @@ function GameLobby({ spectator = false }) {
           <div className="round-strip">Connecting…</div>
           <h2>Joining the game</h2>
           <button onClick={() => window.location.href = '/'} className="mega-btn violet">
-            ← Back to Home
+            BACK TO HOME
           </button>
         </div>
       </div>
@@ -130,6 +130,9 @@ function GameLobby({ spectator = false }) {
   const readyIds = players.filter(pid => playerSkillsets[pid]).sort()
   const readyCount = readyIds.length
   const notReadyCount = players.length - readyCount
+  // A playing Host who hasn't ranked their Categories is one of the "not
+  // ready": the start benches them to Host only (never removes them)
+  const hostNotReady = isHost && players.includes(playerId) && !playerSkillsets[playerId]
   const savedFor = [...(gameState?.scheduleFor || [])].sort()
   const hasSchedule = Array.isArray(gameState?.schedule) && gameState.schedule.length > 0
   const inSchedule = new Set((gameState?.schedule || []).flatMap(m => [m.highId, m.lowId]))
@@ -332,6 +335,7 @@ function GameLobby({ spectator = false }) {
             {readyCount >= MIN_PLAYERS && notReadyCount > 0 && (
               <p className="start-note warn">
                 Starting now will drop {notReadyCount} not ready Player{notReadyCount === 1 ? '' : 's'}
+                {hostNotReady ? ' — including you. Save your Skillset to play, or start now and run the show as Host only' : ''}
               </p>
             )}
           </div>

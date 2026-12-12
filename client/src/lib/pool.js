@@ -6,9 +6,10 @@
 // (2026-12-09): winners are always made whole — at least +1 Point.
 
 // The house's seed for a Challenge, split by the opening line:
-// seedF : seedU = dogOdds : 1, both sides floored at 1 Point.
+// seedF : seedU = dogOdds : 1, both sides floored at 1 Point, the
+// Underdog never above half (mirrors server/lib/pool.js exactly).
 export function splitSeed(totalSeed, dogOdds) {
-  const seedU = Math.max(1, Math.round(totalSeed / (dogOdds + 1)))
+  const seedU = Math.max(1, Math.min(Math.floor(totalSeed / 2), Math.round(totalSeed / (dogOdds + 1))))
   const seedF = Math.max(1, totalSeed - seedU)
   return [seedF, seedU]
 }

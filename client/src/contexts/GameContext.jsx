@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useReducer, useEffect, useRef } from 'react'
+import { syncClock } from '../lib/clock'
 
 // The client is a thin renderer of server state. The server sends the whole
 // game (current challenge included) on every change and on every join, so
@@ -82,8 +83,13 @@ export function GameProvider({ children, socket }) {
     }
 
     // Every (re)connection — a refresh, a network blip, a phone waking —
-    // rejoins and resyncs
-    const handleConnect = () => { resync() }
+    // rejoins and resyncs. The clock goes first: the server answers in
+    // order, so this device knows the server's time before the game state
+    // (and its deadlines) arrives.
+    const handleConnect = () => {
+      syncClock(socket)
+      resync()
+    }
 
     // A locked phone suspends the page, and its socket can look connected
     // while actually dead, missing everything the host did meanwhile. When
@@ -102,6 +108,7 @@ export function GameProvider({ children, socket }) {
       hiddenAt = null
       if (away < 3000 || !socket.connected) return // reconnect logic covers a dropped socket
       const askedAt = Date.now()
+      syncClock(socket)
       if (!resync()) return
       clearTimeout(watchdog)
       watchdog = setTimeout(() => {
@@ -170,7 +177,7 @@ export function GameProvider({ children, socket }) {
 
     // The socket may have connected before these handlers were registered
     // (its 'connect' already fired): ask for the state now
-    if (socket.connected) resync()
+    if (socket.connected) handleConnect()
 
     return () => {
       document.removeEventListener('visibilitychange', handleVisibility)
@@ -220,8 +227,13 @@ export function GameProvider({ children, socket }) {
   }
 
   // Betting and Challenge actions
-  const placeBet = (choice, points) => {
-    sendGameAction('placeBet', { choice, points })
+  // A tap says which Challenge it was made on, and (Dynamic) whether it
+  // was the PICK or a RAISE — they are the same message underneath, and
+  // without the label a pick that lands just after the pick clock would
+  // count as a raise, and a tap replayed after a reconnect could land on
+  // the next Challenge.
+  const placeBet = (choice, points, raise = false) => {
+    sendGameAction('placeBet', { choice, points, raise, challengeId: state.gameState?.challenge?.id })
   }
 
   const confirmWinner = (correctChoice) => {

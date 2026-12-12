@@ -10,6 +10,7 @@ describe('splitSeed', () => {
   })
   it('splits evens down the middle: 40 at 1x -> 20/20', () => {
     expect(splitSeed(40, 1)).toEqual([20, 20])
+    expect(splitSeed(15, 1)).toEqual([8, 7])
   })
   it('floors both sides at 1 Point', () => {
     expect(splitSeed(3, 10)).toEqual([2, 1])

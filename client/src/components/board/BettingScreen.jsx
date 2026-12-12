@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useState } from 'react'
 import { useGame } from '../../contexts/GameContext'
 import Character from '../Character'
 import ChallengeHeader from './ChallengeHeader'
@@ -6,6 +6,7 @@ import FighterDuel from './FighterDuel'
 import ChipBetForm from './ChipBetForm'
 import WinnerForm from './WinnerForm'
 import CancelChallengeButton from './CancelChallengeButton'
+import useDeadline from '../../hooks/useDeadline'
 
 // Phases 'betting' and 'locking': the market is open. Players pick a side
 // and stack chips; the host locks the bets ('locking' starts the 10-second
@@ -38,30 +39,24 @@ function BettingScreen({ label, standings, spectator = false }) {
   const [selectedOption, setSelectedOption] = useState(null)
   const [hasResolutionSelected, setHasResolutionSelected] = useState(false)
 
-  // Tick while a bet-lock countdown is running so the remaining seconds
-  // (and the flip to "locked") render without any server round trip
-  const [lockNow, setLockNow] = useState(Date.now())
-  useEffect(() => {
-    if (!betsLockAt || Date.now() >= betsLockAt + 1000) return
-    const tick = setInterval(() => {
-      setLockNow(Date.now())
-      if (Date.now() >= betsLockAt + 1000) clearInterval(tick)
-    }, 250)
-    return () => clearInterval(tick)
-  }, [betsLockAt])
-  const betsLocked = !!betsLockAt && lockNow >= betsLockAt
-  const lockSecondsLeft = betsLockAt && !betsLocked
-    ? Math.max(0, Math.ceil((betsLockAt - lockNow) / 1000))
-    : null
+  // The bet lock: a deadline in game state, counted down against the
+  // server's clock (the flip to "locked" needs no server round trip)
+  const lock = useDeadline(betsLockAt)
+  const betsLocked = lock.expired
+  const lockSecondsLeft = lock.secondsLeft
 
   return (
     <div className="challenge-area">
       <ChallengeHeader label={label} challenge={challenge} />
 
-      {/* The TV announces what the room is doing; once the Host starts the
-          lock countdown the closing-in status line takes over */}
-      {spectator && !betsLockAt && (
+      {/* The TV announces what the room is doing, through the Host's
+          10-second countdown and on to the lock: the call's slot never
+          empties, so the cards never jump */}
+      {spectator && !betsLocked && (
         <div className="tv-call">🎲 Place Your Bets!</div>
+      )}
+      {spectator && betsLocked && (
+        <div className="tv-call">🔒 Bets Are Locked</div>
       )}
 
       {/* The one non-obvious tap on the phone: the cards are the choice.
@@ -115,16 +110,16 @@ function BettingScreen({ label, standings, spectator = false }) {
             ✓ You have <b>{myBet.points}</b> on <b>{options[myBet.choice]}</b>
           </span>
           <span className="bet-line">
-            at <b className="bet-price">{odds[myBet.choice] || 1}×</b> to win <b>{Math.floor(myBet.points * (odds[myBet.choice] || 1))}</b>
+            at <b className="bet-price">{odds[myBet.choice] || 1}×</b> to win <b>{Math.ceil(myBet.points * (odds[myBet.choice] || 1))}</b>
           </span>
         </div>
       )}
 
       {/* Status line for everyone who isn't facing the big countdown */}
       {betsLockAt && !betsLocked && (!amPlayer || !!myBet) && (
-        <div className="lock-status">🔒 Betting closes in {lockSecondsLeft}s</div>
+        <div className={`lock-status${spectator ? ' tv' : ''}`}>🔒 Betting closes in {lockSecondsLeft}s</div>
       )}
-      {betsLocked && (!amPlayer || !!myBet) && (
+      {betsLocked && !spectator && (!amPlayer || !!myBet) && (
         <div className="lock-status locked">🔒 Bets are locked</div>
       )}
 

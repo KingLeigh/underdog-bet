@@ -29,7 +29,7 @@ function ChipBetForm({ selectedName, selectedOdds, currentPoints, maxBet, freeBe
   // What this bet pays if it lands, at the picked side's price — the same
   // numbers the position line shows once the bet is placed
   const winPreview = selectedName !== null && selectedOdds && bet > 0
-    ? Math.floor(bet * selectedOdds)
+    ? Math.ceil(bet * selectedOdds)
     : null
 
   return (
