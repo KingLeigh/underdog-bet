@@ -127,12 +127,22 @@ function writeSnapshot(gameId) {
     .catch(err => console.error(`Persisting game ${gameId} failed:`, err.message));
 }
 
+// Event-log writes still on their way to the database. Events need no
+// queue (each is its own row, and bigserial ids order them), but close()
+// has to know what is in flight: the last tap before a deploy is usually
+// confirmWinner, and its challengeResolved event is the only record of
+// those payouts.
+const pendingEvents = new Set();
+
 // Append one event to the permanent record (fire-and-forget, as above)
 function logEvent(gameId, type, payload) {
   if (!enabled) return Promise.resolve();
-  return pool
+  const write = pool
     .query(INSERT_EVENT, [gameId, type, JSON.stringify(payload || {})])
-    .catch(err => console.error(`Logging ${type} for game ${gameId} failed:`, err.message));
+    .catch(err => console.error(`Logging ${type} for game ${gameId} failed:`, err.message))
+    .then(() => { pendingEvents.delete(write); });
+  pendingEvents.add(write);
+  return write;
 }
 
 // Remove a game's snapshot row. Its events stay: they are the permanent
@@ -148,9 +158,14 @@ function deleteGame(gameId) {
     .catch(err => console.error(`Deleting game ${gameId} failed:`, err.message));
 }
 
-// Wait for every queued snapshot write, then disconnect
+// Wait for every write on its way to the database — queued snapshots and
+// event-log inserts alike — then disconnect. Round again until both are
+// empty, so a write that started during the wait is not cut off by the
+// pool closing under it. Neither kind of write ever rejects.
 async function close() {
-  await Promise.all([...writers.values()].map(w => w.done));
+  while (writers.size > 0 || pendingEvents.size > 0) {
+    await Promise.all([...[...writers.values()].map(w => w.done), ...pendingEvents]);
+  }
   if (pool) await pool.end();
   pool = null;
   enabled = false;

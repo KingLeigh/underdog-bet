@@ -72,8 +72,9 @@ persistence
 // without this the process died with the last action's write still in
 // flight and the game came back one tap behind. Stop taking taps (the
 // phones reconnect to the next process by themselves), finish the queued
-// writes, then go. A hard crash can still lose that last write; what it
-// restores is always one whole earlier moment.
+// writes (snapshots and the event log both), then go. A hard crash can
+// still lose that last write; what it restores is always one whole
+// earlier moment.
 let stopping = false;
 process.on('SIGTERM', () => {
   if (stopping) return;
