@@ -213,3 +213,9 @@
   font-weight: 600;
   font-size: 0.9rem;
 }
+
+/* Five pills don't fit a phone's width; three over two beats four over
+   one orphan */
+.bounty-pills {
+  max-width: 17.5rem;
+}

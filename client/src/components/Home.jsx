@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useGame } from '../contexts/GameContext'
 import CharacterPicker, { takenBy, freeCharacter } from './CharacterPicker'
+import PlayerCard from './PlayerCard'
+import { characterById } from '../lib/characters'
 import './Home.css'
 
 function Home() {
@@ -110,10 +112,16 @@ function Home() {
   const gameStarted = !!inviteGame && inviteGame.status !== 'waiting'
   const gameFinished = inviteGame?.status === 'finished'
   const rejoining = gameStarted || !!matchedId
+  // The card shows who you'll be: a returning Player's own Character once
+  // their name matches, otherwise the one picked below (none to show while
+  // a running game is still waiting for a name it knows)
+  const cardCharacter = characterById(
+    matchedId ? inviteGame.playerCharacters?.[matchedId] : (gameStarted ? null : character)
+  )
 
   return (
     <div className="home">
-      <div className="home-hero">
+      <div className={`home-hero${hasGameParam ? ' compact' : ''}`}>
         <div className="round-strip">A Gambling Party Game</div>
         <h1 className="home-title">UNDERDOGS</h1>
       </div>
@@ -130,14 +138,10 @@ function Home() {
             </p>
           )}
           <form onSubmit={handleJoinGame} className="join-form">
-            <input
-              type="text"
-              placeholder="Your name"
-              value={playerName}
-              onChange={(e) => { setPlayerName(e.target.value); setJoinError('') }}
-              className="stage-input"
-              maxLength={20}
-              required
+            <PlayerCard
+              character={cardCharacter}
+              name={playerName}
+              onNameChange={(name) => { setPlayerName(name); setJoinError('') }}
               autoFocus
             />
             {!gameStarted && !matchedId && (

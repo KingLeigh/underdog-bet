@@ -3,6 +3,8 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useGame } from '../contexts/GameContext'
 import ScheduleSafetyMeter from './ScheduleSafetyMeter'
 import CharacterPicker, { freeCharacter } from './CharacterPicker'
+import PlayerCard from './PlayerCard'
+import { characterById } from '../lib/characters'
 import './CreateGame.css'
 
 // Chunky -/+ control used for all the numeric game settings.
@@ -150,15 +152,10 @@ function CreateGame() {
           </div>
           {hostPlays && (
             <>
-              <div className="cg-label">Your name</div>
-              <input
-                type="text"
-                value={createPlayerName}
-                onChange={(e) => setCreatePlayerName(e.target.value)}
-                placeholder="Your name"
-                className="stage-input"
-                maxLength={20}
-                required
+              <PlayerCard
+                character={characterById(character)}
+                name={createPlayerName}
+                onNameChange={setCreatePlayerName}
               />
               <CharacterPicker value={character} onChange={setCharacter} />
             </>
@@ -235,7 +232,7 @@ function CreateGame() {
               Every Challenge winner gets the house&rsquo;s whole seed as their Bounty: House Bet × Players.
             </div>
           ) : (
-            <div className="cat-pills">
+            <div className="cat-pills bounty-pills">
               {['None', 'Fixed', 'Average', 'Min', 'Max'].map(option => (
                 <button
                   type="button"

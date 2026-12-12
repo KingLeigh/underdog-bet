@@ -20,6 +20,16 @@
   line-height: 1.05;
 }
 
+/* On the invite card the Player's own card is the star: the logo steps
+   back to a masthead */
+.home-hero.compact {
+  margin-bottom: 0;
+}
+
+.home-hero.compact .home-title {
+  font-size: clamp(2rem, 6vw, 3rem);
+}
+
 .host-btn {
   font-size: 1.6rem;
   padding: 1.3rem 3.4rem;

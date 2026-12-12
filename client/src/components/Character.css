@@ -31,9 +31,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: clamp(1.5rem, 7vw, 2rem);
-  background: rgba(255, 255, 255, 0.06);
-  border: 2px solid transparent;
+  font-size: clamp(1.9rem, 8.6vw, 2.5rem);
+  background: rgba(255, 255, 255, 0.11);
+  border: 3px solid transparent;
   border-radius: 14px;
   cursor: pointer;
   transition: transform 0.12s ease, background 0.12s ease, border-color 0.12s ease;
@@ -41,30 +41,34 @@
 }
 
 .character-option:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.2);
   transform: translateY(-2px);
 }
 
 .character-option.picked {
-  background: rgba(253, 224, 71, 0.16);
+  background: rgba(253, 224, 71, 0.3);
   border-color: #fde047;
-  box-shadow: 0 0 18px rgba(253, 224, 71, 0.35);
-  transform: scale(1.06);
+  box-shadow: 0 0 0 4px rgba(253, 224, 71, 0.22), 0 0 26px rgba(253, 224, 71, 0.55);
+  transform: scale(1.12);
+  z-index: 1;
 }
 
-/* A tap picks; the keyboard focus ring stays for keyboard users only */
-.character-option:focus:not(:focus-visible) {
-  outline: none;
-}
 .character-option:focus-visible {
   outline: 2px solid #fde047;
   outline-offset: 2px;
 }
 
-/* Someone else has it */
+/* Someone else has it: still plainly a Character, plainly not yours to
+   take. Dashed is the app's mark for "not in play" (the chips of Players
+   who haven't bet yet wear the same border). */
 .character-option:disabled {
   cursor: not-allowed;
-  opacity: 0.22;
+  background: transparent;
+  border: 2px dashed rgba(255, 255, 255, 0.22);
+}
+
+.character-option:disabled .character-glyph {
+  opacity: 0.55;
   filter: grayscale(1);
 }
 
@@ -77,4 +81,73 @@
   color: rgba(255, 255, 255, 0.55);
   margin-bottom: 0.5rem;
   text-align: center;
+}
+
+/* ---- the player card: who you are tonight (join screen, Setup) ---- */
+.player-card {
+  width: 100%;
+  max-width: 420px;
+  border-radius: 28px;
+  padding: 1.1rem 1rem 1.2rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  background: linear-gradient(160deg, #7c3aed, #4f46e5);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+}
+
+.player-card-character {
+  font-size: 4.6rem;
+  line-height: 1;
+  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.5));
+  animation: player-card-pop 0.3s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+
+@keyframes player-card-pop {
+  from { transform: scale(0.55) rotate(-10deg); opacity: 0.3; }
+  to { transform: none; opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player-card-character { animation: none; }
+}
+
+/* The name is typed straight onto the card, in the type the stage uses.
+   Empty, it is plainly a field (dashed, like every "not yet" in the app);
+   filled, it is simply your name on your card. */
+.player-card-name {
+  width: 100%;
+  padding: 0.4rem 0.6rem;
+  border: 2px dashed rgba(255, 255, 255, 0.45);
+  border-radius: 16px;
+  background: rgba(0, 0, 0, 0.22);
+  backdrop-filter: none;
+  color: #fff;
+  font-family: 'Lilita One', 'Space Grotesk', sans-serif;
+  font-size: 1.9rem;
+  font-weight: 400;
+  letter-spacing: 0.03em;
+  line-height: 1.2;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.player-card-name.mid { font-size: 1.5rem; }
+.player-card-name.long { font-size: 1.15rem; }
+
+.player-card-name::placeholder {
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.player-card-name:not(:placeholder-shown):not(:focus) {
+  border-color: transparent;
+  background: transparent;
+}
+
+.player-card-name:focus {
+  outline: none;
+  border-style: solid;
+  border-color: #fde047;
+  background: rgba(0, 0, 0, 0.3);
 }

@@ -22,8 +22,10 @@ html {
   scroll-behavior: smooth;
 }
 
-/* Focus styles for accessibility */
-button:focus,
+/* Focus styles for accessibility. Buttons show the ring to keyboards only:
+   after a tap it would sit on the last thing touched and read as
+   "selected", which on this app's pills and cards means something. */
+button:focus-visible,
 input:focus,
 select:focus {
   outline: 2px solid #4f46e5;

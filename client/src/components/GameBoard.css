@@ -53,14 +53,6 @@
   width: min(760px, 100%);
 }
 
-/* A fighter card says "chosen" one way: the gold ring of .picked. The
-   browser's focus ring stays on whichever card was tapped last, so a card
-   tapped but never confirmed kept looking selected after the pick clock
-   had put the Player on the other one. Keyboard focus still shows. */
-.fighter:focus:not(:focus-visible) {
-  outline: none;
-}
-
 .fighter {
   flex: 1;
   border-radius: 28px;
