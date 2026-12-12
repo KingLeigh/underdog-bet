@@ -4,8 +4,21 @@
     {
       "name": "underdog",
       "runtimeExecutable": "env",
-      "runtimeArgs": ["NODE_ENV=production", "DATABASE_URL=", "node", "server/index.js"],
+      "runtimeArgs": [
+        "NODE_ENV=production",
+        "DATABASE_URL=",
+        "node",
+        "server/index.js"
+      ],
       "port": 3001
+    },
+    {
+      "name": "image-review",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "design/review-tool/server.js"
+      ],
+      "port": 3310
     }
   ]
 }

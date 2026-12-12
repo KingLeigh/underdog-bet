@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Image review</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    background: #15161a;
+    color: #e8e8ea;
+    font: 14px/1.4 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+  button, select, textarea { font: inherit; color: inherit; }
+  button, select {
+    background: #2a2c33;
+    border: 1px solid #3c3f48;
+    border-radius: 6px;
+    padding: 6px 10px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  button:hover:not(:disabled) { background: #353842; }
+  button:disabled { opacity: 0.4; cursor: default; }
+
+  header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    border-bottom: 1px solid #2a2c33;
+  }
+  #where { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  #status { margin-left: auto; color: #8b8e98; white-space: nowrap; }
+  #status.bad { color: #ff8a8a; }
+
+  main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    min-height: 0;
+  }
+  #stage {
+    overflow: auto;
+    padding: 16px;
+    display: flex;
+    background: #0d0e11;
+  }
+  #frame {
+    position: relative;
+    margin: auto;
+    line-height: 0;
+    cursor: crosshair;
+    box-shadow: 0 0 0 1px #3c3f48;
+  }
+  #frame img { display: block; max-width: 100%; max-height: calc(100vh - 190px); }
+  #stage.full #frame img { max-width: none; max-height: none; }
+  .pin {
+    position: absolute;
+    width: 26px;
+    height: 26px;
+    margin: -13px 0 0 -13px;
+    border-radius: 50%;
+    background: #ffd60a;
+    color: #111;
+    border: 2px solid #111;
+    box-shadow: 0 0 0 2px #fff, 0 2px 6px rgba(0, 0, 0, 0.6);
+    font: 700 13px/22px -apple-system, sans-serif;
+    text-align: center;
+    padding: 0;
+    cursor: pointer;
+  }
+  .pin.on { background: #ff4fa3; color: #fff; }
+
+  aside {
+    border-left: 1px solid #2a2c33;
+    padding: 12px;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  label, .hint { color: #8b8e98; font-size: 12px; }
+  label { text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; }
+  textarea {
+    width: 100%;
+    background: #1d1f25;
+    border: 1px solid #3c3f48;
+    border-radius: 6px;
+    padding: 8px;
+    resize: vertical;
+  }
+  textarea:focus { outline: none; border-color: #ffd60a; }
+  #note { min-height: 110px; }
+  .marker { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 8px; align-items: start; }
+  .marker .num {
+    width: 26px; height: 26px; border-radius: 50%;
+    background: #ffd60a; color: #111; font-weight: 700; text-align: center; line-height: 26px;
+  }
+  .marker textarea { min-height: 52px; }
+  .marker button { padding: 3px 8px; color: #8b8e98; }
+
+  footer {
+    display: flex;
+    gap: 6px;
+    padding: 8px 12px;
+    overflow-x: auto;
+    border-top: 1px solid #2a2c33;
+  }
+  .thumb {
+    position: relative;
+    flex: none;
+    height: 64px;
+    padding: 0;
+    border: 2px solid transparent;
+    border-radius: 4px;
+    background: #0d0e11;
+    overflow: hidden;
+  }
+  .thumb img { display: block; height: 100%; }
+  .thumb.on { border-color: #ffd60a; }
+  .thumb .badge {
+    position: absolute; top: 2px; right: 2px;
+    min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px;
+    background: #ff4fa3; color: #fff; font: 700 10px/16px -apple-system, sans-serif;
+  }
+  #empty { margin: auto; color: #8b8e98; }
+</style>
+</head>
+<body>
+<header>
+  <select id="folder" aria-label="Folder"></select>
+  <button id="prev" title="Previous (←)">‹ Prev</button>
+  <button id="next" title="Next (→)">Next ›</button>
+  <button id="zoom" title="Fit to window, or actual size">Actual size</button>
+  <span id="where"></span>
+  <span id="status"></span>
+</header>
+
+<main>
+  <div id="stage"><div id="frame"><img id="image" alt=""></div></div>
+  <aside>
+    <label for="note">Notes on this image</label>
+    <textarea id="note" placeholder="Anything about the whole screen"></textarea>
+    <label>Markers</label>
+    <div class="hint">Click the image to drop a numbered marker, then say what it points at.</div>
+    <div id="markers"></div>
+  </aside>
+</main>
+
+<footer id="strip"></footer>
+
+<script>
+const $ = (id) => document.getElementById(id)
+const state = { dir: null, images: [], review: { images: {} }, i: 0, selected: -1 }
+let saveTimer = null
+let dirty = false
+
+const imgUrl = (file) => `/img?dir=${encodeURIComponent(state.dir)}&file=${encodeURIComponent(file)}`
+const entry = (file) => (state.review.images[file] ||= { note: '', markers: [] })
+const current = () => state.images[state.i]
+const used = (e) => !!e && ((e.note || '').trim() !== '' || (e.markers || []).length > 0)
+
+function setStatus(text, bad) {
+  $('status').textContent = text
+  $('status').className = bad ? 'bad' : ''
+}
+
+async function save() {
+  clearTimeout(saveTimer)
+  if (!dirty || !state.dir) return
+  dirty = false
+  // Only images with something said about them are worth writing down
+  const images = {}
+  for (const file of state.images) {
+    const e = state.review.images[file]
+    if (used(e)) {
+      images[file] = {
+        note: e.note || '',
+        markers: e.markers.map((m, n) => ({ n: n + 1, x: m.x, y: m.y, note: m.note || '' }))
+      }
+    }
+  }
+  try {
+    const res = await fetch(`/api/review?dir=${encodeURIComponent(state.dir)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ folder: state.dir, images })
+    })
+    if (!res.ok) throw new Error((await res.json()).error || res.statusText)
+    if (!dirty) setStatus(`Saved to design/${state.dir === '.' ? '' : state.dir + '/'}review.json`)
+  } catch (e) {
+    dirty = true
+    setStatus(`Not saved: ${e.message}`, true)
+  }
+}
+
+function changed() {
+  dirty = true
+  setStatus('Saving…')
+  clearTimeout(saveTimer)
+  saveTimer = setTimeout(save, 400)
+  renderBadges()
+}
+
+function renderPins() {
+  const frame = $('frame')
+  frame.querySelectorAll('.pin').forEach(p => p.remove())
+  entry(current()).markers.forEach((m, n) => {
+    const pin = document.createElement('button')
+    pin.className = 'pin' + (n === state.selected ? ' on' : '')
+    pin.textContent = n + 1
+    pin.style.left = `${m.x * 100}%`
+    pin.style.top = `${m.y * 100}%`
+    pin.title = m.note || `Marker ${n + 1}`
+    pin.onclick = (ev) => { ev.stopPropagation(); select(n, true) }
+    frame.appendChild(pin)
+  })
+}
+
+function renderMarkers() {
+  const list = $('markers')
+  list.replaceChildren()
+  const e = entry(current())
+  e.markers.forEach((m, n) => {
+    const row = document.createElement('div')
+    row.className = 'marker'
+    const num = document.createElement('div')
+    num.className = 'num'
+    num.textContent = n + 1
+    const text = document.createElement('textarea')
+    text.value = m.note || ''
+    text.placeholder = `What marker ${n + 1} points at`
+    text.oninput = () => { m.note = text.value; changed() }
+    text.onfocus = () => select(n, false)
+    const remove = document.createElement('button')
+    remove.textContent = '✕'
+    remove.title = `Remove marker ${n + 1}`
+    remove.onclick = () => { e.markers.splice(n, 1); state.selected = -1; changed(); renderPins(); renderMarkers() }
+    row.append(num, text, remove)
+    list.appendChild(row)
+  })
+  list.style.display = e.markers.length ? 'grid' : 'none'
+  list.style.gap = '10px'
+}
+
+function select(n, focus) {
+  state.selected = n
+  renderPins()
+  if (focus) $('markers').children[n]?.querySelector('textarea').focus()
+}
+
+function renderBadges() {
+  ;[...$('strip').children].forEach((thumb, n) => {
+    const e = state.review.images[state.images[n]]
+    let badge = thumb.querySelector('.badge')
+    if (!used(e)) { badge?.remove(); return }
+    if (!badge) { badge = document.createElement('span'); badge.className = 'badge'; thumb.appendChild(badge) }
+    badge.textContent = e.markers.length || '✎'
+  })
+}
+
+function renderStrip() {
+  const strip = $('strip')
+  strip.replaceChildren()
+  state.images.forEach((file, n) => {
+    const thumb = document.createElement('button')
+    thumb.className = 'thumb'
+    thumb.title = file
+    const img = document.createElement('img')
+    img.loading = 'lazy'
+    img.src = imgUrl(file)
+    img.alt = file
+    thumb.appendChild(img)
+    thumb.onclick = () => show(n)
+    strip.appendChild(thumb)
+  })
+  renderBadges()
+}
+
+function show(n) {
+  if (!state.images.length) return
+  state.i = Math.max(0, Math.min(state.images.length - 1, n))
+  state.selected = -1
+  const file = current()
+  $('image').src = imgUrl(file)
+  $('image').alt = file
+  $('where').textContent = `${state.i + 1} of ${state.images.length} · ${file}`
+  $('note').value = entry(file).note || ''
+  $('prev').disabled = state.i === 0
+  $('next').disabled = state.i === state.images.length - 1
+  ;[...$('strip').children].forEach((t, k) => t.classList.toggle('on', k === state.i))
+  $('strip').children[state.i]?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  $('stage').scrollTo(0, 0)
+  renderPins()
+  renderMarkers()
+  history.replaceState(null, '', `?dir=${encodeURIComponent(state.dir)}&i=${state.i + 1}`)
+}
+
+async function openFolder(dir, i = 0) {
+  await save()
+  const data = await (await fetch(`/api/review?dir=${encodeURIComponent(dir)}`)).json()
+  state.dir = dir
+  state.images = data.images || []
+  state.review = { images: {} }
+  for (const [file, e] of Object.entries((data.review && data.review.images) || {})) {
+    state.review.images[file] = {
+      note: e.note || '',
+      markers: (e.markers || []).map(m => ({ x: m.x, y: m.y, note: m.note || '' }))
+    }
+  }
+  $('folder').value = dir
+  setStatus('')
+  renderStrip()
+  show(i)
+}
+
+$('frame').onclick = (ev) => {
+  const rect = $('image').getBoundingClientRect()
+  if (!rect.width || !current()) return
+  const x = (ev.clientX - rect.left) / rect.width
+  const y = (ev.clientY - rect.top) / rect.height
+  if (x < 0 || x > 1 || y < 0 || y > 1) return
+  const round = (v) => Math.round(v * 1000) / 1000
+  const markers = entry(current()).markers
+  markers.push({ x: round(x), y: round(y), note: '' })
+  changed()
+  renderMarkers()
+  select(markers.length - 1, true)
+}
+$('note').oninput = () => { entry(current()).note = $('note').value; changed() }
+$('prev').onclick = () => show(state.i - 1)
+$('next').onclick = () => show(state.i + 1)
+$('zoom').onclick = () => {
+  const full = $('stage').classList.toggle('full')
+  $('zoom').textContent = full ? 'Fit to window' : 'Actual size'
+}
+$('folder').onchange = () => openFolder($('folder').value)
+
+document.addEventListener('keydown', (ev) => {
+  const typing = ['TEXTAREA', 'SELECT', 'INPUT'].includes(document.activeElement.tagName)
+  if (ev.key === 'Escape') { document.activeElement.blur(); return }
+  if (typing || ev.metaKey || ev.ctrlKey || ev.altKey) return
+  if (ev.key === 'ArrowLeft') show(state.i - 1)
+  if (ev.key === 'ArrowRight') show(state.i + 1)
+})
+window.addEventListener('beforeunload', () => { if (dirty) save() })
+
+;(async () => {
+  const folders = await (await fetch('/api/folders')).json()
+  if (!folders.length) {
+    $('stage').innerHTML = '<div id="empty">No images found under design/</div>'
+    return
+  }
+  for (const f of folders) {
+    const opt = document.createElement('option')
+    opt.value = f.name
+    opt.textContent = `${f.name === '.' ? 'design/' : f.name} (${f.count})`
+    $('folder').appendChild(opt)
+  }
+  const params = new URLSearchParams(location.search)
+  const wanted = params.get('dir')
+  const dir = folders.some(f => f.name === wanted) ? wanted : folders[0].name
+  openFolder(dir, (parseInt(params.get('i'), 10) || 1) - 1)
+})()
+</script>
+</body>
+</html>
