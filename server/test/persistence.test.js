@@ -216,6 +216,82 @@ test('a delete waits for an in-flight save, so the game cannot come back', async
   await persistence.close();
 });
 
+// ---- the shutdown flush ------------------------------------------------------
+//
+// close() is what SIGTERM runs (index.js). A stand-in pool that records the
+// order things finish in, with event inserts as slow as the test says.
+
+function shutdownPool({ snapshotMs = 0, eventMs = 0 } = {}) {
+  const order = [];
+  return {
+    order,
+    async query(sql, params) {
+      if (sql.includes('information_schema')) {
+        return { rows: [{ table_name: 'games' }, { table_name: 'events' }] };
+      }
+      if (sql.includes('INSERT INTO games')) {
+        await sleep(snapshotMs);
+        order.push(`snapshot ${params[0]}`);
+      } else if (sql.includes('INSERT INTO events')) {
+        await sleep(eventMs);
+        order.push(`event ${params[1]}`);
+      }
+      return { rows: [] };
+    },
+    async end() {
+      order.push('end');
+    }
+  };
+}
+
+test('shutdown waits for event-log writes still in flight', async () => {
+  const pool = shutdownPool({ eventMs: 40 });
+  await persistence.init({ pool });
+
+  // Fire-and-forget, as every caller does: nobody awaits these
+  persistence.logEvent('G7', 'challengeResolved', { winnerPlayerId: 'p1' });
+  persistence.logEvent('G7', 'gameFinished', {});
+  await persistence.close();
+
+  assert.deepEqual(pool.order, ['event challengeResolved', 'event gameFinished', 'end'],
+    'both events landed before the pool was closed');
+});
+
+test('shutdown flushes snapshots and events together, whichever is slower', async () => {
+  for (const [snapshotMs, eventMs] of [[60, 10], [10, 60]]) {
+    const pool = shutdownPool({ snapshotMs, eventMs });
+    await persistence.init({ pool });
+    gameSessions.set('G8', sampleGame('G8'));
+
+    persistence.saveGame('G8');
+    persistence.logEvent('G8', 'confirmWinner', {});
+    await persistence.close();
+
+    assert.equal(pool.order.length, 3);
+    assert.deepEqual([...pool.order].sort(), ['end', 'event confirmWinner', 'snapshot G8']);
+    assert.equal(pool.order[2], 'end', 'the pool closes last');
+  }
+});
+
+test('an event-log write that fails does not hold up or break the shutdown', async () => {
+  const pool = shutdownPool();
+  const query = pool.query;
+  pool.query = async (sql, params) => {
+    if (sql.includes('INSERT INTO events') && params[1] === 'doomed') {
+      await sleep(20);
+      throw new Error('connection reset');
+    }
+    return query(sql, params);
+  };
+  await persistence.init({ pool });
+
+  persistence.logEvent('G9', 'doomed', {});
+  persistence.logEvent('G9', 'fine', {});
+  await persistence.close(); // must not reject
+
+  assert.deepEqual(pool.order, ['event fine', 'end']);
+});
+
 test('with no database configured, persistence is inert', async () => {
   const on = await persistence.init({ databaseUrl: null });
   assert.equal(on, false);

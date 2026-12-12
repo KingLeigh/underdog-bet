@@ -29,6 +29,28 @@ test('neither side of the seed can be empty', () => {
   assert.ok(f >= 1 && u >= 1, 'even a 2-Point seed covers both sides');
 });
 
+test('the seed never exceeds its total, except where two sides cannot fit', () => {
+  // From 2 Points up, whatever the line, the sides are whole, non-empty
+  // and sum to exactly the total: the 1-Point floor costs nothing
+  const lines = [1, 1.33, 1.5, 2, 2.5, 4, 7.25, 10];
+  for (let total = 2; total <= 200; total++) {
+    for (const dogOdds of lines) {
+      const [f, u] = splitSeed(total, dogOdds);
+      assert.ok(Number.isInteger(f) && Number.isInteger(u), `${total} at ${dogOdds}x splits into whole Points`);
+      assert.ok(f >= 1 && u >= 1, `${total} at ${dogOdds}x leaves no side empty`);
+      assert.ok(u <= f, `${total} at ${dogOdds}x never seeds the Underdog above the Favorite`);
+      assert.equal(f + u, total, `${total} at ${dogOdds}x sums to the total`);
+    }
+  }
+  // Below 2 the floor wins: two non-empty sides need 2 Points, so the seed
+  // is 2 from a smaller total. Unreachable in play (House Bet >= 1, two
+  // Players to start), and the safe way to be wrong: no empty pool.
+  for (const dogOdds of lines) {
+    assert.deepEqual(splitSeed(1, dogOdds), [1, 1]);
+    assert.deepEqual(splitSeed(0, dogOdds), [1, 1]);
+  }
+});
+
 test('side totals are seed plus stakes', () => {
   const challenge = {
     seed: [32, 8],

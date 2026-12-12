@@ -16,8 +16,10 @@ const FLOWS = {
 // Challenge phases it is legal in (null = between Challenges, when
 // game.challenge is null). A flat phases array applies in every betting
 // mode; a { fixed, dynamic } object keys the legality by game.bettingMode.
-// An action with no entry here (setCharacter, saveSkillset) does its own
-// identity checks and is not phase-gated.
+// A key left out is not checked: setCharacter's empty row means any game
+// status and any phase (the action itself checks the sender is a Player).
+// A name with no row at all is refused — the table is the whole list of
+// actions, so a new one has to be decided here before it can do anything.
 //
 // Decisions this table records on purpose:
 // - confirmWinner is legal from 'verses': the host can resolve a Challenge
@@ -42,6 +44,8 @@ const ACTIONS = {
   confirmWinner:    { status: 'playing', host: true,  phases: { fixed: ['verses', 'betting', 'locking'], dynamic: ['verses', 'ante', 'raising', 'locking'] } },
   cancelChallenge:  { status: 'playing', host: true,  phases: { fixed: ['verses', 'betting', 'locking'], dynamic: ['verses', 'ante', 'raising', 'locking'] } },
   dismissResult:    { status: 'playing', host: true,  phases: ['resolved'] },
+  setCharacter:     {},
+  saveSkillset:     { status: 'waiting' },
 };
 
 // The Challenge phase the game is in, or null between Challenges
@@ -52,9 +56,11 @@ function challengePhase(game) {
 // Whether the table allows this action right now. Business-logic checks
 // (bet sizes, the lock deadline, schedule freshness) stay in the action.
 function actionAllowed(game, action, playerID) {
-  const spec = ACTIONS[action];
+  // Own rows only: 'constructor' or 'toString' must not find a spec on
+  // the prototype and slip through as an action with no conditions
+  const spec = Object.prototype.hasOwnProperty.call(ACTIONS, action) ? ACTIONS[action] : null;
   if (!spec) {
-    return true;
+    return false;
   }
   if (spec.status && game.status !== spec.status) {
     return false;
