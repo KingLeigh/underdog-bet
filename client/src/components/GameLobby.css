@@ -272,10 +272,11 @@ a.copy-link.tv-link {
   color: rgba(255, 255, 255, 0.55);
 }
 
-.matchmaker-btn {
-  margin-top: 1.7rem;
-  font-size: 1.15rem;
-  padding: 0.9rem 2.2rem;
+/* The saved schedule, one tap away from the START button it unlocked */
+a.copy-link.schedule-link {
+  display: inline-block;
+  margin-top: 0.9rem;
+  text-decoration: none;
 }
 
 /* ---- start / waiting ---- */

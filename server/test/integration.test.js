@@ -301,6 +301,55 @@ test('a finished game refuses new players', { timeout: 30000 }, async () => {
   assert.equal((await once(pat2, 'gameJoined')).playerID, patId);
 });
 
+test('the schedule is the Host\u2019s to save, and the whole room hears it', { timeout: 30000 }, async () => {
+  const host = connect();
+  const pat = connect();
+  host.emit('createGame', { playerName: 'Host', startingPoints: 100, ...CATEGORIES });
+  const created = await once(host, 'gameCreated');
+  const gameId = created.id;
+  const hostId = created.playerID;
+  pat.emit('joinGame', { gameId, playerName: 'Pat' });
+  const patId = (await once(pat, 'gameJoined')).playerID;
+
+  const ready = waitState(host, gs => gs.skillsetsComplete);
+  host.emit('gameAction', { gameId, action: 'saveSkillset', payload: { skillset: { Trivia: 1, Cardio: 2 } } });
+  pat.emit('gameAction', { gameId, action: 'saveSkillset', payload: { skillset: { Trivia: 2, Cardio: 1 } } });
+  await ready;
+
+  const payload = {
+    schedule: [{ category: 'Trivia', name: 'Pub quiz', highId: hostId, lowId: patId, highSkill: 1, lowSkill: 2 }],
+    scheduleFor: [hostId, patId]
+  };
+
+  // A Player's save is answered with the game as it stands: no schedule
+  const refused = waitState(pat, () => true);
+  pat.emit('gameAction', { gameId, action: 'saveSchedule', payload });
+  assert.deepEqual((await refused).schedule || [], [], 'a Player cannot save a schedule');
+
+  // The socket is the only way in: the old REST save is gone
+  const rest = await fetch(`${URL}/api/games/${gameId}/schedule`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  assert.equal(rest.status, 404, 'no REST route saves a schedule');
+  const untouched = await fetch(`${URL}/api/games/${gameId}`).then(r => r.json());
+  assert.deepEqual(untouched.schedule || [], []);
+
+  // The Host's save reaches every screen in the room, the lobby included
+  const heard = waitState(pat, gs => Array.isArray(gs.schedule) && gs.schedule.length === 1);
+  host.emit('gameAction', { gameId, action: 'saveSchedule', payload });
+  const saved = await heard;
+  assert.equal(saved.schedule[0].name, 'Pub quiz');
+  assert.deepEqual([...saved.scheduleFor].sort(), [hostId, patId].sort());
+
+  // A Skillset changing under a saved schedule drops it, for every screen
+  // at once: the Matchmaker redraws from the same broadcast the lobby gets
+  const dropped = waitState(host, gs => !gs.schedule || gs.schedule.length === 0);
+  pat.emit('gameAction', { gameId, action: 'saveSkillset', payload: { skillset: { Trivia: 1, Cardio: 2 } } });
+  await dropped;
+});
+
 test('a screen replaced by a newer one gets its action handed back', { timeout: 30000 }, async () => {
   // The same Player's link open on two screens: the newer one joined last,
   // so the server no longer hears the older one. Its action comes back as

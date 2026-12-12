@@ -1,233 +1,291 @@
-import React, { useState, useEffect } from 'react'
-import { Navigate } from 'react-router-dom'
+import React, { useEffect, useRef, useState } from 'react'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { useGame } from '../contexts/GameContext'
 import { generateSeed } from '../lib/matchmakerSolver'
 import { runSolveSchedule } from '../lib/matchmakerRunner'
+import { readyPlayers, scheduleStatus, scheduleProgress, sameSchedule } from '../lib/schedule'
 import Character from './Character'
 import './Matchmaker.css'
 
-// The Matchmaker loads a game's real Players and Skillsets (?game=CODE) and
-// builds its schedule of Challenges. Skillsets come from the lobby; without
-// a game code there is nothing to show, so it goes back to Home.
+// The Matchmaker: the Host's step between the lobby and the start, where
+// the night's Challenges are drawn up from the ready Players' Skillsets.
+// It is a screen of the game like any other — the Host's own seat, at
+// /game/:gameId/player/:playerId/matchmaker — so it renders the live game
+// state and saves through the Host's own saveSchedule action. Someone
+// saving a Skillset or leaving while the Host is here simply redraws the
+// schedule in front of them; nothing is ever a reload away.
+//
+// Before the start it builds and saves. Once the game is running the
+// schedule is fixed, and the same screen is the night's running order:
+// what has been played, what was skipped, what is up next.
 
-// Abandoned Challenges are counted apart, so a skip never reads as played
-function progressNote(gameId, challenges) {
-  const played = challenges.filter(m => m.played).length
-  const skipped = challenges.filter(m => m.skipped).length
-  return `Game ${gameId} · ${played} of ${challenges.length} played` +
-    (skipped ? ` · ${skipped} skipped` : '') + ' · reload to see progress'
+// A Challenge on this screen: { number, category, highId, lowId,
+// highSkill, lowSkill, name } — the shape the game saves, so a schedule
+// goes from solver to screen to server without translation.
+const fromGame = (m) => ({
+  number: m.number,
+  category: m.category,
+  highId: m.highId,
+  lowId: m.lowId,
+  highSkill: m.highSkill,
+  lowSkill: m.lowSkill,
+  name: m.name || ''
+})
+
+// The solver knows Players by an opaque key it calls a name: it is handed
+// their ids, so its `high`/`low` are ids already
+const fromSolver = (m) => ({
+  number: m.number,
+  category: m.category,
+  highId: m.high,
+  lowId: m.low,
+  highSkill: m.highSkill,
+  lowSkill: m.lowSkill,
+  name: ''
+})
+
+// One Challenge of the schedule, laid out like the stage will lay it out:
+// Favorite on the left, Underdog on the right, VS between
+function Fight({ m, total, names, mark, editable, onName }) {
+  const status = mark === 'next' ? 'Up next · '
+    : mark === 'skipped' ? 'Skipped · '
+    : mark === 'played' ? 'Played · '
+    : ''
+  return (
+    <li className={`mm-fight${mark ? ` ${mark}` : ''}`}>
+      <div className="mm-fight-meta">{status}Challenge {m.number} of {total}</div>
+      <div className="mm-fight-category">{m.category}</div>
+      <div className="mm-duel">
+        <div className="mm-fighter favorite">
+          <span className="mm-fighter-name"><Character pid={m.highId} /> {names[m.highId] || 'Unknown Player'}</span>
+          <span className="mm-fighter-skill">Skill #{m.highSkill}</span>
+        </div>
+        <div className="mm-vs">VS</div>
+        <div className="mm-fighter underdog">
+          <span className="mm-fighter-name"><Character pid={m.lowId} /> {names[m.lowId] || 'Unknown Player'}</span>
+          <span className="mm-fighter-skill">Skill #{m.lowSkill}</span>
+        </div>
+      </div>
+      {editable ? (
+        // The one editable field: name the actual Challenge and it becomes
+        // the Challenge's title on the night
+        <input
+          className="mm-challenge-input"
+          type="text"
+          maxLength={80}
+          placeholder="Name this Challenge (optional)"
+          aria-label={`Name for Challenge ${m.number}`}
+          value={m.name || ''}
+          onChange={e => onName(m.number, e.target.value)}
+        />
+      ) : (
+        m.name && <div className="mm-challenge-name">{m.name}</div>
+      )}
+    </li>
+  )
 }
 
 function Matchmaker() {
-  const params = new URLSearchParams(window.location.search)
-  const gameCode = (params.get('game') || '').toUpperCase()
+  const { gameId, playerId: seat } = useParams()
+  const navigate = useNavigate()
+  const { gameState, isHost, sendGameAction } = useGame()
+  const home = `/game/${gameId}/player/${seat}`
 
-  const [gameInfo, setGameInfo] = useState(null) // { gameId, players, categories, cats, status }
-  const [loadError, setLoadError] = useState('')
-  // Every schedule shown this visit, oldest first, and which one is on
-  // screen: ‹ › step through them, and each RESHUFFLE adds one as far from
-  // all the others as the solver can find. Each schedule is
-  // [{ number, category, high, low, challenge, highSkill, lowSkill, gap, challenge }]
-  const [schedules, setSchedules] = useState({ list: [], pos: -1 })
-  const challenges = schedules.list[schedules.pos] || null
-  // Change the schedule on screen (or start the list with one)
-  const setChallenges = (next) => setSchedules(s => {
-    const value = typeof next === 'function' ? next(s.list[s.pos]) : next
-    if (s.pos < 0) return { list: [value], pos: 0 }
-    const list = s.list.slice()
-    list[s.pos] = value
-    return { ...s, list }
-  })
-  const showSchedule = (pos) => setSchedules(s => ({ ...s, pos: Math.max(0, Math.min(s.list.length - 1, pos)) }))
-  // Which schedule in the list is the one saved into the game, if any
-  const [savedPos, setSavedPos] = useState(null)
-  const saved = savedPos !== null && savedPos === schedules.pos
-  const setSaved = (isSaved) => setSavedPos(isSaved ? schedules.pos : null)
-  const [solveStatus, setSolveStatus] = useState('')
+  const loaded = !!gameState && gameState.id === gameId
+  const waiting = loaded && gameState.status === 'waiting'
+  const names = (loaded && gameState.playerNames) || {}
+  const categories = (loaded && gameState.categories) || []
+  const cats = categories.map((name, i) => ({
+    name,
+    count: (gameState.challengesPerCategory && gameState.challengesPerCategory[i]) || 1
+  }))
+  const ready = loaded
+    ? readyPlayers(gameState).map(pid => ({ pid, skills: gameState.playerSkillsets[pid] }))
+    : []
+  const status = loaded ? scheduleStatus(gameState) : 'none'
+  // Everything a schedule is built from. When it changes, every schedule
+  // drawn up so far is for a different game.
+  const rosterKey = loaded
+    ? JSON.stringify([ready.map(p => [p.pid, categories.map(c => p.skills[c])]), cats])
+    : ''
+
+  // Every schedule drawn up this visit, oldest first, and which one is on
+  // screen: ‹ › step through them, and each NEW SCHEDULE adds one as far
+  // from all the others as the solver can find
+  const [candidates, setCandidates] = useState({ list: [], pos: -1 })
+  const [solving, setSolving] = useState(false)
   const [solveError, setSolveError] = useState('')
-  const [shareStatus, setShareStatus] = useState('')
+  const [notice, setNotice] = useState('')
+  // null | 'sending' | 'failed'
+  const [saving, setSaving] = useState(null)
+  // A solve belongs to the roster it was started for: a result that comes
+  // back after the roster moved on is dropped
+  const run = useRef(0)
+  const seenRoster = useRef(null)
+  useEffect(() => () => { run.current++ }, [])
 
-  // Load the live game
-  useEffect(() => {
-    if (!gameCode) return
-
-    let cancelled = false
-    const load = async () => {
-      try {
-        const res = await fetch(`/api/games/${gameCode}`)
-        if (!res.ok) throw new Error(`No game found with code ${gameCode}`)
-        const game = await res.json()
-        if (cancelled) return
-        if (!game.categories || game.categories.length < 2) {
-          throw new Error('This game has no Categories, so there is nothing to schedule.')
-        }
-
-        const players = game.players
-          .filter(pid => game.playerSkillsets[pid])
-          .map(pid => ({
-            pid,
-            name: game.playerNames[pid] || 'Unknown Player',
-            skills: game.playerSkillsets[pid]
-          }))
-
-        const cats = game.categories.map((name, i) => ({
-          name,
-          count: (game.challengesPerCategory && game.challengesPerCategory[i]) || 1
-        }))
-
-        // In the lobby, a saved schedule made for a different ready roster
-        // can't run the game: don't show it as saved, make a new one instead
-        const hasSaved = Array.isArray(game.schedule) && game.schedule.length > 0
-        const readyIds = players.map(p => p.pid).sort().join(',')
-        const savedFor = [...(game.scheduleFor || [])].sort().join(',')
-        const inSchedule = new Set((game.schedule || []).flatMap(m => [m.highId, m.lowId]))
-        const savedIsStale = hasSaved && game.status === 'waiting' &&
-          (readyIds !== savedFor || players.some(p => !inSchedule.has(p.pid)))
-
-        setGameInfo({
-          gameId: game.id,
-          players,
-          categories: game.categories,
-          cats,
-          status: game.status,
-          savedIsStale,
-          playerCharacters: game.playerCharacters || {}
-        })
-
-        // A schedule already saved into the game is the starting display
-        if (hasSaved && !savedIsStale) {
-          setChallenges(game.schedule.map(m => ({
-            number: m.number,
-            category: m.category,
-            high: game.playerNames[m.highId] || 'Unknown',
-            low: game.playerNames[m.lowId] || 'Unknown',
-            skills: `${m.highSkill} vs ${m.lowSkill}`,
-            highSkill: m.highSkill,
-            lowSkill: m.lowSkill,
-            gap: m.gap,
-            name: m.name || '',
-            played: !!m.played,
-            skipped: !!m.skipped
-          })))
-          setSavedPos(0)
-        }
-      } catch (e) {
-        if (!cancelled) setLoadError(e.message)
-      }
-    }
-    load()
-    return () => { cancelled = true }
-  }, [gameCode])
-
-  // A lobby-stage game with no saved schedule solves itself on open — the
-  // first set of challenges is one click fewer for the host
-  useEffect(() => {
-    if (gameInfo && gameInfo.status === 'waiting' && !challenges && !solveStatus && !solveError) {
-      makeMatches()
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gameInfo])
-
-  const makeMatches = async () => {
-    if (!gameInfo || solveStatus) return
-    const { players, categories, cats } = gameInfo
+  const solve = async (history) => {
+    const mine = ++run.current
+    setSolving(true)
     setSolveError('')
-    setSolveStatus('Scheduling…')
     const result = await runSolveSchedule({
-      players: players.map(p => ({ name: p.name, skills: p.skills })),
+      players: ready.map(p => ({ name: p.pid, skills: p.skills })),
       categories,
       cats,
       seed: generateSeed(),
-      history: schedules.list
+      history: history.map(rows => rows.map(m => ({ high: m.highId, low: m.lowId, category: m.category })))
     })
-    setSolveStatus('')
+    if (mine !== run.current) return
+    setSolving(false)
     if (!result.ok) {
       setSolveError(result.error)
       return
     }
-    setSchedules(s => ({ list: [...s.list, result.schedule], pos: s.list.length }))
+    setCandidates(s => ({ list: [...s.list, result.schedule.map(fromSolver)], pos: s.list.length }))
   }
 
-  // Save the schedule into the game itself: it becomes the running order of
-  // the night, and unlocks Start Game in the lobby
-  const saveSchedule = async () => {
-    if (!challenges || challenges.length === 0 || !gameInfo) return
-    const nameToPid = {}
-    gameInfo.players.forEach(p => { nameToPid[p.name] = p.pid })
-    const payload = challenges.map(m => ({
-      category: m.category,
-      name: m.name || '',
-      highId: nameToPid[m.high],
-      lowId: nameToPid[m.low],
-      highSkill: m.highSkill,
-      lowSkill: m.lowSkill,
-      gap: m.gap
-    }))
-    try {
-      const res = await fetch(`/api/games/${gameInfo.gameId}/schedule`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        // The ready roster this page was built for: the server refuses the
-        // save if anyone became ready (or was removed) since it loaded
-        body: JSON.stringify({ schedule: payload, scheduleFor: gameInfo.players.map(p => p.pid) })
-      })
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}))
-        throw new Error(body.error || `HTTP ${res.status}`)
-      }
-      setSaved(true)
-      setShareStatus('Saved — this schedule will run the game ✓')
-      setTimeout(() => setShareStatus(''), 4000)
-    } catch (err) {
-      // Stays up: the host has to act on it (usually by reloading)
-      setShareStatus(`Could not save: ${err.message}`)
+  // Arriving, and again whenever the ready Players or their Skillsets
+  // change underneath: start from the schedule saved for this roster if
+  // there is one, else draw one up — one tap fewer for the Host
+  useEffect(() => {
+    if (!waiting || !isHost) return
+    const changed = seenRoster.current !== null && seenRoster.current !== rosterKey
+    seenRoster.current = rosterKey
+    setSaving(null)
+    if (status === 'fresh') {
+      run.current++
+      setSolving(false)
+      setSolveError('')
+      setNotice('')
+      setCandidates({ list: [gameState.schedule.map(fromGame)], pos: 0 })
+      return
     }
+    setCandidates({ list: [], pos: -1 })
+    setNotice(
+      changed ? 'The ready Players changed, so this is a new schedule.'
+        : status === 'stale' ? 'The ready Players changed since the last schedule was saved, so this is a new one.'
+        : ''
+    )
+    solve([])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rosterKey, waiting, isHost])
+
+  // Before the start: the schedule on screen. After it: the game's own.
+  const shown = waiting ? candidates.list[candidates.pos] || null : (loaded && gameState.schedule) || null
+  // "Saved" is read off the game, never remembered: the schedule on screen
+  // is the saved one when the game's schedule says so
+  const savedPos = waiting && status === 'fresh'
+    ? candidates.list.findIndex(rows => sameSchedule(gameState.schedule, rows))
+    : -1
+  const saved = savedPos !== -1 && savedPos === candidates.pos
+
+  const showSchedule = (pos) => {
+    setSaving(null)
+    setCandidates(s => ({ ...s, pos: Math.max(0, Math.min(s.list.length - 1, pos)) }))
   }
 
-  // Schedule report card: challenges used per category, gap spread as a
-  // small histogram, and which skills appear anywhere in the schedule
-  const reportCard = challenges && challenges.length > 0 && (() => {
+  const setName = (number, value) => {
+    setSaving(null)
+    setCandidates(s => {
+      const list = s.list.slice()
+      list[s.pos] = list[s.pos].map(m => (m.number === number ? { ...m, name: value } : m))
+      return { ...s, list }
+    })
+  }
+
+  // Save the schedule into the game: it becomes the running order of the
+  // night and unlocks START THE GAME. The answer is the game state itself
+  // — the lobby is one step back once the game's schedule is this one.
+  const save = () => {
+    if (!shown || saved) return
+    sendGameAction('saveSchedule', {
+      schedule: shown.map(m => ({
+        category: m.category,
+        name: m.name || '',
+        highId: m.highId,
+        lowId: m.lowId,
+        highSkill: m.highSkill,
+        lowSkill: m.lowSkill
+      })),
+      // The ready roster this schedule was drawn up for: the server
+      // refuses the save if it has changed in the instant since
+      scheduleFor: ready.map(p => p.pid)
+    })
+    setSaving('sending')
+  }
+
+  useEffect(() => {
+    if (saving !== 'sending') return
+    if (saved) {
+      navigate(home)
+      return
+    }
+    const t = setTimeout(() => setSaving('failed'), 4000)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [saving, saved])
+
+  if (!loaded) {
+    return (
+      <div className="matchmaker">
+        <div className="mm-content">
+          <div className="round-strip">Matchmaker</div>
+          <h2>Loading game...</h2>
+        </div>
+      </div>
+    )
+  }
+
+  // The schedule is the Host's to draw up and to consult
+  if (!isHost) return <Navigate to={home} replace />
+
+  const total = shown ? shown.length : 0
+  const progress = scheduleProgress(waiting ? null : gameState.schedule)
+  const markOf = (m) => {
+    if (waiting) return ''
+    if (m.skipped) return 'skipped'
+    if (m.played) return 'played'
+    return m.number === progress.nextNumber ? 'next' : ''
+  }
+
+  // Schedule summary: Challenges used per Category, the spread of Skill
+  // gaps as a small histogram, and which Skills appear anywhere
+  const summary = shown && shown.length > 0 && (() => {
     const used = {}
-    for (const m of challenges) used[m.category] = (used[m.category] || 0) + 1
-
-    const catEntries = gameInfo.cats.map(c => ({ name: c.name, used: used[c.name] || 0, total: c.count }))
-
-    const entries = challenges.filter(m => Number.isFinite(m.gap) && m.gap > 0)
-
-    // Skill scale: #1 to the number of Categories
-    const M = gameInfo.categories.length
+    for (const m of shown) used[m.category] = (used[m.category] || 0) + 1
+    const M = categories.length
     const maxGap = M - 1
-
     const gapCounts = {}
-    for (const m of entries) gapCounts[m.gap] = (gapCounts[m.gap] || 0) + 1
+    for (const m of shown) {
+      const gap = m.lowSkill - m.highSkill
+      gapCounts[gap] = (gapCounts[gap] || 0) + 1
+    }
     const tallest = Math.max(1, ...Object.values(gapCounts))
-
-    const skillsUsed = new Set(entries.flatMap(m => [m.highSkill, m.lowSkill]))
+    const skillsUsed = new Set(shown.flatMap(m => [m.highSkill, m.lowSkill]))
 
     return (
-      <div className="mm-report">
-        <div className="mm-report-title">Schedule Summary</div>
-
-        <div className="report-row">
-          <div className="report-label">Challenges used</div>
-          <div className="report-value">
-            {catEntries.map(c => (
-              <span
-                key={c.name}
-                className={`rep-cat ${c.used === 0 ? 'unused' : ''}`}
-                title={`${c.used} of ${c.total} ${c.name} Challenges used`}
-              >
-                {c.name}
-                <span className="mm-dots">
-                  {Array.from({ length: c.total }, (_, i) => (
-                    <span key={i} className={i < c.used ? 'dot on' : 'dot'} />
-                  ))}
+      <section className="mm-report" aria-label="Schedule summary">
+        <div className="mm-report-title">Schedule summary</div>
+          <div className="report-row">
+            <div className="report-label">Challenges used</div>
+            <div className="report-value">
+              {cats.map(c => (
+                <span
+                  key={c.name}
+                  className={`rep-cat ${used[c.name] ? '' : 'unused'}`}
+                  title={`${used[c.name] || 0} of ${c.count} ${c.name} Challenges used`}
+                >
+                  {c.name}
+                  <span className="mm-dots">
+                    {Array.from({ length: c.count }, (_, i) => (
+                      <span key={i} className={i < (used[c.name] || 0) ? 'dot on' : 'dot'} />
+                    ))}
+                  </span>
                 </span>
-              </span>
-            ))}
+              ))}
+            </div>
           </div>
-        </div>
 
-        {entries.length > 0 && (
           <div className="report-row">
             <div className="report-label">Gap spread</div>
             <div className="report-value">
@@ -249,9 +307,7 @@ function Matchmaker() {
               </div>
             </div>
           </div>
-        )}
 
-        {entries.length > 0 && (
           <div className="report-row">
             <div className="report-label">Skills in play</div>
             <div
@@ -265,165 +321,147 @@ function Matchmaker() {
               </span>
             </div>
           </div>
-        )}
-      </div>
+      </section>
     )
   })()
 
-  // In a running game, the table shows progress: played rows dim (✕ for a
-  // no-challenge), the earliest unresolved one gets the ▶ marker
-  // Started, whether still playing or finished: the schedule is fixed
-  const playing = gameInfo && gameInfo.status !== 'waiting'
-  const nextNumber = playing && challenges
-    ? (challenges.find(m => !m.played && !m.skipped) || {}).number
-    : null
-
-  // Before the start, the challenge column is the page's one editable
-  // field: name the actual challenge and it becomes the challenge's title
-  const editableNames = gameInfo && !playing
-  const setChallenge = (number, value) => {
-    setChallenges(rows => rows.map(r => r.number === number ? { ...r, name: value } : r))
-    if (saved) setSavedPos(null) // the saved copy no longer matches
-  }
-
-  const challengesTable = challenges && challenges.length > 0 && (
-    <table className="mm-table">
-      <thead>
-        <tr><th>#</th><th>Category</th><th>Favorite</th><th>Underdog</th><th>Skill</th><th>Name</th></tr>
-      </thead>
-      <tbody>
-        {challenges.map((m) => {
-          const done = playing && (m.played || m.skipped)
-          const next = playing && m.number === nextNumber
-          return (
-            <tr key={m.number} className={done ? 'mm-done' : next ? 'mm-next' : ''}>
-              <td>{m.skipped ? '✕' : next ? '▶' : m.number}</td>
-              <td>{m.category}</td>
-              <td className="mm-fav">{m.high}</td>
-              <td>{m.low}</td>
-              <td>{m.skills}</td>
-              <td>
-                {editableNames ? (
-                  <input
-                    className="mm-challenge-input"
-                    type="text"
-                    maxLength={80}
-                    placeholder="name it…"
-                    value={m.name || ''}
-                    onChange={e => setChallenge(m.number, e.target.value)}
-                  />
-                ) : (
-                  <span className="mm-challenge">{m.name || '–'}</span>
-                )}
-              </td>
-            </tr>
-          )
-        })}
-      </tbody>
-    </table>
-  )
-
-  if (!gameCode) return <Navigate to="/" replace />
+  // With a schedule on screen and the room for it (a laptop), the screen
+  // is two columns: the Challenges, and beside them the summary and the
+  // next step. On a phone the same pieces stack in the same order.
+  const hasSchedule = !!shown && shown.length > 0
 
   return (
     <div className="matchmaker">
-      <div className="mm-content">
+      <div className={`mm-content${hasSchedule ? ' wide' : ''}`}>
         <div className="round-strip">Matchmaker</div>
+        <h1 className="mm-title">Tonight&rsquo;s Schedule</h1>
+        <div className="mm-meta">
+          {waiting
+            ? `${ready.length} ready Player${ready.length === 1 ? '' : 's'}${total ? ` · ${total} Challenge${total === 1 ? '' : 's'}` : ''}`
+            : `${progress.played} of ${progress.total} played${progress.skipped ? ` · ${progress.skipped} skipped` : ''}`}
+        </div>
 
-        {loadError && (
-          <>
-            <h1 className="mm-title">Hmm.</h1>
-            <p className="mm-note">{loadError}</p>
-          </>
+        {!waiting && (
+          <Link className="mm-back" to={home}>← Back to the game</Link>
         )}
 
-        {/* Live game mode */}
-        {gameInfo && (
-          <>
-            <h1 className="mm-title">{playing ? 'Saved Schedule' : `Game ${gameInfo.gameId}`}</h1>
-            <p className="mm-note">
-              {playing
-                ? progressNote(gameInfo.gameId, challenges || [])
-                : `${gameInfo.players.length} ready Player${gameInfo.players.length === 1 ? '' : 's'} · ${gameInfo.cats.reduce((s, c) => s + c.count, 0)} Challenges · reload to pick up new Skillsets`}
-            </p>
-
-            {!playing && (
-              <div className="mm-shuffle">
-                {schedules.list.length > 1 && (
-                  <button
-                    className="mm-step"
-                    onClick={() => showSchedule(schedules.pos - 1)}
-                    disabled={schedules.pos === 0 || !!solveStatus}
-                    aria-label="Previous schedule"
-                  >‹</button>
-                )}
-                <button className="mega-btn violet" onClick={makeMatches} disabled={!!solveStatus}>
-                  {solveStatus || 'NEW SCHEDULE'}
-                </button>
-                {schedules.list.length > 1 && (
-                  <button
-                    className="mm-step"
-                    onClick={() => showSchedule(schedules.pos + 1)}
-                    disabled={schedules.pos === schedules.list.length - 1 || !!solveStatus}
-                    aria-label="Next schedule"
-                  >›</button>
-                )}
-              </div>
+        {/* Another schedule is a second opinion, not the next step: a quiet
+            control, with ‹ › back through the ones already drawn up */}
+        {waiting && (
+          <div className="mm-shuffle">
+            {candidates.list.length > 1 && (
+              <button
+                type="button"
+                className="mm-step"
+                onClick={() => showSchedule(candidates.pos - 1)}
+                disabled={candidates.pos === 0 || solving}
+                aria-label="Previous schedule"
+              >‹</button>
             )}
-            {!playing && schedules.list.length > 1 && (
-              <div className="mm-step-note">
-                Schedule {schedules.pos + 1} of {schedules.list.length}
-                {savedPos !== null && !saved ? ` · #${savedPos + 1} is saved` : ''}
-              </div>
+            <button
+              type="button"
+              className="mm-shuffle-btn"
+              onClick={() => { setSaving(null); setNotice(''); solve(candidates.list) }}
+              disabled={solving}
+            >
+              {solving ? 'Scheduling…' : 'New schedule'}
+            </button>
+            {candidates.list.length > 1 && (
+              <button
+                type="button"
+                className="mm-step"
+                onClick={() => showSchedule(candidates.pos + 1)}
+                disabled={candidates.pos === candidates.list.length - 1 || solving}
+                aria-label="Next schedule"
+              >›</button>
             )}
-
-            {!playing && gameInfo.savedIsStale && savedPos === null && (
-              <div className="mm-share-status">The saved schedule is out of date: the ready Players changed since it was saved. Save a new one to start.</div>
-            )}
-            {solveError && <div className="mm-error">{solveError}</div>}
-
-            {reportCard}
-            {challengesTable}
-
-            {!playing && challenges && challenges.length > 0 && (
-              <div className="mm-share">
-                <button className="mega-btn" onClick={saveSchedule} disabled={saved}>
-                  {saved ? 'SCHEDULE SAVED' : 'SAVE SCHEDULE'}
-                </button>
-                {shareStatus && <div className="mm-share-status">{shareStatus}</div>}
-                {saved && !shareStatus && (
-                  <div className="mm-share-status">This schedule will run the game — make a new one any time before the start</div>
-                )}
-              </div>
-            )}
-
-            <details className="game-details">
-              <summary>Skillset matrix</summary>
-              <div className="mm-matrix-wrap">
-                <table className="mm-matrix">
-                  <thead>
-                    <tr>
-                      <th></th>
-                      {gameInfo.categories.map(c => <th key={c}>{c}</th>)}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {gameInfo.players.map(p => (
-                      <tr key={p.pid}>
-                        <td className="mx-player"><Character pid={p.pid} playerCharacters={gameInfo.playerCharacters} /> {p.name}</td>
-                        {gameInfo.categories.map(c => {
-                          const r = p.skills[c]
-                          const cls = r === 1 ? 'top' : r === gameInfo.categories.length ? 'bottom' : ''
-                          return <td key={c} className={`mx-skill ${cls}`}>{r}</td>
-                        })}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </details>
-          </>
+          </div>
         )}
+        {waiting && candidates.list.length > 1 && (
+          <div className="mm-step-note">
+            Schedule {candidates.pos + 1} of {candidates.list.length}
+            {savedPos !== -1 && !saved ? ` · #${savedPos + 1} is saved` : ''}
+          </div>
+        )}
+
+        {waiting && notice && shown && <div className="mm-notice">{notice}</div>}
+        {solveError && <div className="mm-error">{solveError}</div>}
+
+        <div className="mm-body">
+        {hasSchedule && (
+          <ol className="mm-fights">
+            {shown.map(m => (
+              <Fight
+                key={m.number}
+                m={m}
+                total={shown.length}
+                names={names}
+                mark={markOf(m)}
+                editable={waiting}
+                onName={setName}
+              />
+            ))}
+          </ol>
+        )}
+
+        <div className="mm-side">
+        {summary}
+
+        {/* The Host's next step, and the screen's one big button: save the
+            schedule (which leads back to the lobby), or — it is saved —
+            go and start the game */}
+        {waiting && hasSchedule && (
+          <div className="mm-save">
+            {saved ? (
+              <>
+                <div className="mm-notice ready">This schedule will run the game</div>
+                <Link className="mega-btn" to={home}>BACK TO THE LOBBY</Link>
+              </>
+            ) : (
+              <>
+                <button type="button" className="mega-btn" onClick={save} disabled={solving || saving === 'sending'}>
+                  SAVE SCHEDULE
+                </button>
+                {saving === 'failed' && (
+                  <div className="mm-error">That didn&rsquo;t save. Try again.</div>
+                )}
+              </>
+            )}
+          </div>
+        )}
+        {waiting && !saved && (
+          <Link className="mm-back" to={home}>← Back to the lobby</Link>
+        )}
+        </div>
+        </div>
+
+        {/* Under both columns, at the screen's full width: the matrix is as
+            wide as the game has Categories */}
+        <details className="game-details">
+          <summary>Skillset matrix</summary>
+          <div className="mm-matrix-wrap">
+            <table className="mm-matrix">
+              <thead>
+                <tr>
+                  <th></th>
+                  {categories.map(c => <th key={c}>{c}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {ready.map(p => (
+                  <tr key={p.pid}>
+                    <td className="mx-player"><Character pid={p.pid} /> {names[p.pid] || 'Unknown Player'}</td>
+                    {categories.map(c => {
+                      const r = p.skills[c]
+                      const cls = r === 1 ? 'top' : r === categories.length ? 'bottom' : ''
+                      return <td key={c} className={`mx-skill ${cls}`}>{r}</td>
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
       </div>
     </div>
   )

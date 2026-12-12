@@ -1,4 +1,5 @@
-/* Read-only Matchmaker: loaded from a game, no editing */
+/* The Matchmaker: a screen of the Host's game, between the lobby and the
+   start. Phone first — the Host runs the night from one hand. */
 
 .matchmaker {
   min-height: calc(100vh - 4rem);
@@ -12,29 +13,301 @@
   flex-direction: column;
   align-items: center;
   padding: 0.5rem 0 2rem;
-  gap: 1.1rem;
-}
-
-/* breathing room around the big action button */
-.mm-content .mega-btn {
-  margin: 0.6rem 0 1rem;
+  gap: 1rem;
 }
 
 .mm-content .game-details {
-  margin-top: 0.8rem;
+  margin-top: 0.4rem;
+  width: 100%;
+}
+
+/* The schedule, and beside it (below it, on a phone) the summary and the
+   Host's next step */
+.mm-body,
+.mm-side {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
 }
 
 .mm-title {
   margin-bottom: 0;
 }
 
-.mm-note {
-  color: rgba(255, 255, 255, 0.6);
+/* The quiet layer under the title: how big the night is, or how far in */
+.mm-meta,
+.mm-step-note {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.mm-back {
+  color: rgba(255, 255, 255, 0.5);
+  font-weight: 700;
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+.mm-back:hover {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* NEW SCHEDULE between ‹ › arrows that step back through earlier ones */
+.mm-shuffle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.7rem;
+  margin-top: 0.3rem;
+}
+
+.mm-shuffle-btn {
+  min-width: 11rem;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: rgba(255, 255, 255, 0.85);
+  font-weight: 700;
+  font-size: 0.9rem;
+  padding: 0.65rem 1.4rem;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.mm-shuffle-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.mm-shuffle-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.mm-step {
+  width: 2.6rem;
+  height: 2.6rem;
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font-size: 1.6rem;
+  line-height: 1;
+  padding-bottom: 0.2rem;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.mm-step:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.mm-step:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+
+.mm-notice {
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: #fdba74;
+  max-width: 460px;
+}
+
+.mm-notice.ready {
+  color: #6ee7b7;
+}
+
+.mm-error {
+  background: rgba(244, 63, 94, 0.15);
+  border: 1px solid rgba(244, 63, 94, 0.4);
+  color: #fda4af;
+  padding: 0.7rem 1.2rem;
+  border-radius: 12px;
   font-weight: 600;
   max-width: 460px;
 }
 
+/* ---- the schedule: one card per Challenge, laid out like the stage ---- */
+.mm-fights {
+  list-style: none;
+  width: 100%;
+  margin: 0.2rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
 
+.mm-fight {
+  border-radius: 22px;
+  border: 2px solid transparent;
+  background: rgba(255, 255, 255, 0.06);
+  padding: 0.85rem 0.9rem 1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.mm-fight-meta {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.mm-fight-category {
+  font-family: 'Lilita One', 'Space Grotesk', sans-serif;
+  font-size: 1.35rem;
+  letter-spacing: 0.03em;
+  line-height: 1.1;
+}
+
+.mm-duel {
+  width: 100%;
+  margin-top: 0.35rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.mm-fighter {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+/* The stage's colours: the Favorite's card is violet, the Underdog's pink */
+.mm-fighter-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: 'Lilita One', 'Space Grotesk', sans-serif;
+  font-size: clamp(1.05rem, 4.6vw, 1.45rem);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.mm-fighter.favorite .mm-fighter-name { color: #c4b5fd; }
+.mm-fighter.underdog .mm-fighter-name { color: #f9a8d4; }
+
+.mm-fighter-skill {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.mm-vs {
+  width: 2.1rem;
+  height: 2.1rem;
+  flex: none;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fde047;
+  color: #111;
+  font-family: 'Lilita One', 'Space Grotesk', sans-serif;
+  font-size: 0.8rem;
+}
+
+/* Host-typed Challenge names */
+.mm-challenge-input {
+  width: 100%;
+  margin-top: 0.6rem;
+  padding: 0.6rem 1rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(0, 0, 0, 0.2);
+  backdrop-filter: none;
+  color: #fff;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 1rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.mm-challenge-input:focus {
+  border-color: #fde047;
+  outline: none;
+  background: rgba(0, 0, 0, 0.3);
+}
+
+.mm-challenge-input::placeholder {
+  color: rgba(255, 255, 255, 0.35);
+  font-weight: 500;
+}
+
+.mm-challenge-name {
+  margin-top: 0.4rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* Progress, once the game is running */
+.mm-fight.played,
+.mm-fight.skipped {
+  opacity: 0.4;
+}
+
+.mm-fight.skipped .mm-fighter-name {
+  text-decoration: line-through;
+}
+
+.mm-fight.next {
+  border-color: #fde047;
+  background: rgba(253, 224, 71, 0.08);
+}
+
+.mm-fight.next .mm-fight-meta {
+  color: #fde047;
+}
+
+.mm-save {
+  width: 100%;
+  margin-top: 0.8rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.mm-save .mega-btn {
+  width: min(420px, 100%);
+}
+
+.mm-dots {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.mm-dots .dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(253, 224, 71, 0.55);
+}
+
+.mm-dots .dot.on {
+  background: #fde047;
+  border-color: #fde047;
+}
 
 .mm-skill-pips {
   display: flex;
@@ -61,207 +334,38 @@
   color: #111;
 }
 
-/* RESHUFFLE between ‹ › arrows that step back through earlier schedules */
-.mm-shuffle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.8rem;
-}
-
-.mm-step {
-  width: 3rem;
-  height: 3rem;
-  flex: none;
-  border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.3);
-  background: rgba(255, 255, 255, 0.08);
-  color: #fff;
-  font-size: 1.8rem;
-  line-height: 1;
-  padding-bottom: 0.2rem;
-  cursor: pointer;
-  transition: background 0.15s ease, transform 0.15s ease;
-}
-
-.mm-step:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.18);
-  transform: scale(1.06);
-}
-
-.mm-step:disabled {
-  opacity: 0.25;
-  cursor: default;
-}
-
-.mm-step-note {
-  font-family: 'Space Mono', monospace;
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.55);
-}
-
-.mm-error {
-  background: rgba(244, 63, 94, 0.15);
-  border: 1px solid rgba(244, 63, 94, 0.4);
-  color: #fda4af;
-  padding: 0.7rem 1.2rem;
-  border-radius: 12px;
-  font-weight: 600;
-  max-width: 460px;
-}
-
-
-
-
-
-.mm-dots {
-  display: flex;
-  gap: 0.25rem;
-}
-
-.mm-dots .dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  border: 1.5px solid rgba(253, 224, 71, 0.55);
-}
-
-.mm-dots .dot.on {
-  background: #fde047;
-  border-color: #fde047;
-}
-
-.mm-table {
-  width: 100%;
-  border-collapse: collapse;
-  margin-top: 0.6rem;
-}
-
-.mm-table th {
-  font-size: 0.68rem;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.45);
-  font-weight: 700;
-  padding: 0.4rem 0.6rem;
-  text-align: left;
-}
-
-.mm-table td {
-  padding: 0.55rem 0.6rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-  font-weight: 600;
-  text-align: left;
-}
-
-.mm-table td:first-child {
-  font-family: 'Space Mono', monospace;
-  color: rgba(255, 255, 255, 0.5);
-}
-
-.mm-table td:last-child {
-  font-family: 'Space Mono', monospace;
-  color: rgba(255, 255, 255, 0.7);
-}
-
-/* Host-typed challenge names */
-.mm-challenge-input {
-  width: 150px;
-  padding: 0.35rem 0.6rem;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  background: rgba(255, 255, 255, 0.06);
-  color: #fff;
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: 0.85rem;
-}
-
-.mm-challenge-input:focus {
-  border-color: #fde047;
-  outline: none;
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.mm-challenge-input::placeholder {
-  color: rgba(255, 255, 255, 0.3);
-}
-
-.mm-challenge {
-  color: rgba(255, 255, 255, 0.85);
-}
-
-/* Progress marks while a game is running */
-.mm-table tr.mm-done td {
-  opacity: 0.4;
-}
-
-.mm-table tr.mm-next td {
-  background: rgba(253, 224, 71, 0.08);
-}
-
-.mm-table tr.mm-next td:first-child {
-  color: #fde047;
-}
-
-.mm-fav {
-  color: #fde047;
-  text-transform: uppercase;
-  font-family: 'Lilita One', 'Space Grotesk', sans-serif;
-  letter-spacing: 0.03em;
-}
-
-.mm-table td:nth-child(4) {
-  text-transform: uppercase;
-  font-family: 'Lilita One', 'Space Grotesk', sans-serif;
-  letter-spacing: 0.03em;
-}
-
-.mm-share {
-  margin-top: 0.2rem;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.6rem;
-}
-
-.mm-share-status {
-  font-weight: 600;
-  font-size: 0.85rem;
-  color: #a7f3d0;
-}
-
 /* ---- schedule report card ---- */
 .mm-report {
-  width: min(540px, 100%);
+  width: 100%;
+  border-radius: 22px;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 18px;
   background: rgba(255, 255, 255, 0.04);
-  padding: 0.9rem 1.3rem 1.1rem;
+  padding: 0.9rem 1.2rem 0.6rem;
 }
 
 .mm-report-title {
-  font-weight: 700;
-  letter-spacing: 0.25em;
+  font-family: 'Space Mono', monospace;
   font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
   text-transform: uppercase;
   color: rgba(255, 255, 255, 0.5);
   text-align: center;
-  padding-bottom: 0.5rem;
+  padding-bottom: 0.4rem;
 }
 
+/* Label above value: the panel is a narrow column, on a phone and beside
+   the schedule on a laptop alike */
 .report-row {
   display: flex;
-  align-items: center;
-  gap: 1rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
   padding: 0.7rem 0;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .report-label {
-  flex: 0 0 120px;
   text-align: left;
   font-weight: 700;
   letter-spacing: 0.1em;
@@ -338,11 +442,60 @@
   color: rgba(255, 255, 255, 0.3);
 }
 
-@media (max-width: 560px) {
+/* Between a phone and a laptop the panel is one wide column: label
+   beside value */
+@media (min-width: 561px) and (max-width: 959px) {
   .report-row {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.5rem;
+    flex-direction: row;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .report-label {
+    flex: 0 0 120px;
+  }
+}
+
+/* ---- a laptop: the Challenges two abreast, the summary and the next
+   step in a column beside them that stays put while the list scrolls ---- */
+@media (min-width: 960px) {
+  .mm-content.wide {
+    width: min(1120px, 100%);
+  }
+
+  .mm-content.wide .mm-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    align-items: start;
+    gap: 1.5rem;
+    margin-top: 0.4rem;
+  }
+
+  .mm-content.wide .mm-fights {
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .mm-content.wide .mm-side {
+    position: sticky;
+    top: 1rem;
+  }
+
+  .mm-content.wide .mm-fighter-name {
+    font-size: 1.2rem;
+  }
+
+  .mm-content.wide .mm-save {
+    margin-top: 0;
+  }
+}
+
+/* A small laptop: the cards are narrower than a phone's, so the hint in
+   the name field steps down to fit */
+@media (min-width: 960px) and (max-width: 1199px) {
+  .mm-content.wide .mm-challenge-input::placeholder {
+    font-size: 0.82rem;
   }
 }
 

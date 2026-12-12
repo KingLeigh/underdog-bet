@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter as Router, Routes, Route, Navigate, useSearchParams } from 'react-router-dom'
 import io from 'socket.io-client'
 import Home from './components/Home'
 import CreateGame from './components/CreateGame'
@@ -21,6 +21,16 @@ const getSocketUrl = () => {
 };
 
 const socket = io(getSocketUrl())
+
+// The Matchmaker used to be a page of its own at /matchmaker?game=CODE,
+// with no seat in the game. It is now a screen of the Host's seat, so an
+// old link lands on the game's invite card, where the Host's name puts
+// them back in that seat.
+function OldMatchmakerLink() {
+  const [params] = useSearchParams()
+  const code = (params.get('game') || '').toUpperCase()
+  return <Navigate to={code ? `/?game=${code}` : '/'} replace />
+}
 
 function App() {
   const [isConnected, setIsConnected] = useState(false)
@@ -48,10 +58,11 @@ function App() {
             <Routes>
               <Route path="/" element={<Home />} />
               <Route path="/create-game" element={<CreateGame />} />
-              <Route path="/matchmaker" element={<Matchmaker />} />
+              <Route path="/matchmaker" element={<OldMatchmakerLink />} />
               <Route path="/gamemanager" element={<GameManager />} />
               <Route path="/game/:gameId" element={<GameBoard />} />
               <Route path="/game/:gameId/player/:playerId" element={<GameBoard />} />
+              <Route path="/game/:gameId/player/:playerId/matchmaker" element={<Matchmaker />} />
               <Route path="/tv/:gameId" element={<GameBoard spectator />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

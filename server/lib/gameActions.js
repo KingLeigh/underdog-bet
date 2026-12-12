@@ -249,11 +249,13 @@ function openingDogOdds(game, m, requested) {
 // parking an enormous schedule in memory.
 const MAX_SCHEDULE = 500;
 
-// Why a schedule can't be saved into the game, in the host's words, or null.
-// payload.scheduleFor is the ready roster the Matchmaker built the schedule
-// for: if someone saved a Skillset (or was removed) after the page loaded,
-// the schedule would leave a ready player out, so it is refused rather than
-// recorded as covering everyone.
+// Why a schedule can't be saved into the game, or null. The Matchmaker is a
+// live screen of the Host's game, so it redraws its schedule the moment the
+// ready Players change; this is the backstop for the instant in between.
+// payload.scheduleFor is the ready roster the schedule was drawn up for: if
+// someone saved a Skillset (or was removed) since, the schedule would leave
+// a ready player out, so it is refused rather than recorded as covering
+// everyone.
 function scheduleProblem(game, payload) {
   if (game.status !== 'waiting') {
     return 'The game has already started, so its schedule can no longer change';
@@ -268,7 +270,7 @@ function scheduleProblem(game, payload) {
   const ready = game.players.filter(pid => game.playerSkillsets[pid]).sort();
   const builtFor = Array.isArray(payload.scheduleFor) ? [...payload.scheduleFor].sort() : [];
   if (builtFor.length !== ready.length || builtFor.some((pid, i) => pid !== ready[i])) {
-    return 'The ready Players changed since this page loaded. Reload to make a schedule for everyone who is ready';
+    return 'The ready Players changed since this schedule was drawn up';
   }
   const readySet = new Set(ready);
   const valid = list.every(m => m &&
@@ -278,13 +280,13 @@ function scheduleProblem(game, payload) {
     return 'Every Challenge must pair two ready Players in a game Category';
   }
   // The Skills on each Challenge must be today's: a Player who changed their
-  // Skillset after the page loaded may no longer be the Favorite
+  // Skillset since may no longer be the Favorite
   const current = list.every(m =>
     game.playerSkillsets[m.highId][m.category] === m.highSkill &&
     game.playerSkillsets[m.lowId][m.category] === m.lowSkill &&
     m.highSkill < m.lowSkill);
   if (!current) {
-    return 'A Skillset changed since this page loaded. Reload to make a schedule from the latest Skillsets';
+    return 'A Skillset changed since this schedule was drawn up';
   }
   const inPlay = new Set(list.flatMap(m => [m.highId, m.lowId]));
   if (ready.some(pid => !inPlay.has(pid))) {

@@ -126,7 +126,6 @@ the protocol/pure-logic layers only, so they should survive UI iteration.
 
 - `GET /api/games` - List all active games
 - `GET /api/games/:id` - The whole game state, current Challenge included
-- `POST /api/games/:id/schedule` - Save a Matchmaker schedule (lobby only)
 - `GET /api/games/:id/points` - Get player points for a game
 - `DELETE /api/games/:id` - Delete a game (the Game Manager)
 

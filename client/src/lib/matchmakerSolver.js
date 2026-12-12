@@ -397,7 +397,7 @@ export function optimizeMatchOrdering(assignments, seedValue = null) {
 // purpose: a changed Skillset or a new game with more Challenges is the
 // host's call (see TODO.md for why naming Players or adding Challenges
 // was dropped)
-const NO_SCHEDULE = 'No valid schedule exists for these Skillsets. Ask a Player to change their Skillset in the lobby, then reload this page, or start a new game with more Challenges.'
+const NO_SCHEDULE = 'No valid schedule exists for these Skillsets. Ask a Player to change their Skillset, or start a new game with more Challenges.'
 
 // Everything MAKE MATCHES / RESHUFFLE does, as plain data in and out so it
 // can run in a Web Worker (lib/matchmakerWorker.js). Every valid schedule is

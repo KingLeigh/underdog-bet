@@ -1,7 +1,6 @@
 // REST API endpoints.
 
 const { gameSessions, getPlayerPoints, deleteGame } = require('./store');
-const { processGameAction, scheduleProblem } = require('./gameActions');
 const persistence = require('./persistence');
 
 function registerRoutes(app, io) {
@@ -16,26 +15,6 @@ function registerRoutes(app, io) {
       playerPoints: game.playerPoints
     }));
     res.json(games);
-  });
-
-  // Save a matchmaker schedule into a waiting game. The Matchmaker tab is
-  // fetch-based (no socket), so this is its write path; the lobby hears
-  // about it through the gameStateUpdate broadcast.
-  app.post('/api/games/:id/schedule', (req, res) => {
-    const game = gameSessions.get(req.params.id);
-    if (!game) {
-      return res.status(404).json({ error: 'Game not found' });
-    }
-    const payload = { schedule: req.body && req.body.schedule, scheduleFor: req.body && req.body.scheduleFor };
-    const problem = scheduleProblem(game, payload);
-    if (problem) {
-      return res.status(400).json({ error: problem });
-    }
-    processGameAction(io, game, 'saveSchedule', payload, game.host);
-    if (io) io.to(game.id).emit('gameStateUpdate', game);
-    persistence.saveGame(game.id);
-    persistence.logEvent(game.id, 'saveSchedule', { count: game.schedule.length });
-    res.json({ ok: true, count: game.schedule.length });
   });
 
   // Delete a game entirely (game manager). Connected players are told and

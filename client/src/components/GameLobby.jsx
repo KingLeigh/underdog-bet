@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { useGame } from '../contexts/GameContext'
 import SettingsPanel from './SettingsPanel'
 import Character from './Character'
 import CharacterPicker, { takenBy } from './CharacterPicker'
+import { readyPlayers, scheduleStatus } from '../lib/schedule'
 import './GameLobby.css'
 
 // The Matchmaker needs 3 ready Players: everyone plays two Challenges, as
@@ -126,20 +127,20 @@ function GameLobby({ spectator = false }) {
   // Every game runs from a Matchmaker schedule: Start unlocks only once
   // saved challenges cover exactly the current set of ready players.
   // A roster change (player removed, or someone newly ready) makes a saved
-  // schedule stale.
-  const readyIds = players.filter(pid => playerSkillsets[pid]).sort()
-  const readyCount = readyIds.length
+  // schedule stale (lib/schedule).
+  const readyCount = readyPlayers(gameState).length
   const notReadyCount = players.length - readyCount
   // A playing Host who hasn't ranked their Categories is one of the "not
   // ready": the start benches them to Host only (never removes them)
   const hostNotReady = isHost && amPlayer && !playerSkillsets[playerId]
-  const savedFor = [...(gameState?.scheduleFor || [])].sort()
-  const hasSchedule = Array.isArray(gameState?.schedule) && gameState.schedule.length > 0
-  const inSchedule = new Set((gameState?.schedule || []).flatMap(m => [m.highId, m.lowId]))
-  const scheduleFresh = hasSchedule &&
-    readyIds.length === savedFor.length &&
-    readyIds.every((pid, i) => pid === savedFor[i] && inSchedule.has(pid))
-  const scheduleStale = hasSchedule && !scheduleFresh
+  const schedule = scheduleStatus(gameState)
+  const scheduleFresh = schedule === 'fresh'
+  const scheduleStale = schedule === 'stale'
+  // The Host's next step is one of two: draw up the schedule, or — it is
+  // saved and still covers everyone ready — start the game. Each is the
+  // screen's one big button in its turn.
+  const matchmakerUrl = `/game/${gameId}/player/${playerId}/matchmaker`
+  const needsSchedule = readyCount >= MIN_PLAYERS && !scheduleFresh
 
   return (
     <div className="lobby">
@@ -228,7 +229,7 @@ function GameLobby({ spectator = false }) {
             <p className="skillset-hint">
               Rank your own ability in these Categories, from strongest (1) to weakest.
             </p>
-            {changingSkillset && hasSchedule && (
+            {changingSkillset && schedule !== 'none' && (
               <p className="skillset-hint warn">
                 Saving a different Skillset clears the saved schedule: the Host will need to make a new one.
               </p>
@@ -295,19 +296,25 @@ function GameLobby({ spectator = false }) {
           {readyCount} of {players.length} Players ready
         </div>
 
-        {isHost && readyCount >= MIN_PLAYERS && (
-          <a
-            className="mega-btn violet matchmaker-btn"
-            href={`/matchmaker?game=${gameId}`}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            OPEN MATCHMAKER
-          </a>
+        {/* A ready room with no schedule for it: the Matchmaker is the
+            Host's next step (and comes back here when the schedule is saved) */}
+        {isHost && needsSchedule && (
+          <div className="start-area">
+            <Link className="mega-btn violet start-btn" to={matchmakerUrl}>
+              OPEN MATCHMAKER
+            </Link>
+            {scheduleStale ? (
+              <p className="start-note warn">
+                The ready Players changed since the schedule was saved — make a new one to start the game
+              </p>
+            ) : (
+              <p className="start-note">Draw up the Challenge schedule, then start the game</p>
+            )}
+          </div>
         )}
 
         {/* Start / waiting */}
-        {isHost && players.length >= MIN_PLAYERS && (
+        {isHost && players.length >= MIN_PLAYERS && !needsSchedule && (
           <div className="start-area">
             <button
               onClick={startGame}
@@ -319,18 +326,15 @@ function GameLobby({ spectator = false }) {
             {readyCount < MIN_PLAYERS && (
               <p className="start-note">Waiting for at least {MIN_PLAYERS} Players to save their Skillsets…</p>
             )}
-            {readyCount >= MIN_PLAYERS && !hasSchedule && (
-              <p className="start-note">Generate a schedule via the Matchmaker to begin</p>
-            )}
-            {readyCount >= MIN_PLAYERS && scheduleStale && (
-              <p className="start-note warn">
-                The ready Players changed since the schedule was saved — open the Matchmaker to make a new one
-              </p>
-            )}
             {scheduleFresh && (
-              <p className="start-note ready">
-                Challenge schedule is ready
-              </p>
+              <>
+                <p className="start-note ready">
+                  Challenge schedule is ready
+                </p>
+                <Link className="copy-link schedule-link" to={matchmakerUrl}>
+                  View or change the schedule
+                </Link>
+              </>
             )}
             {readyCount >= MIN_PLAYERS && notReadyCount > 0 && (
               <p className="start-note warn">

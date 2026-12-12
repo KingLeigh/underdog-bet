@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { useGame } from '../contexts/GameContext'
 import SettingsPanel from './SettingsPanel'
 import GameLobby from './GameLobby'
@@ -193,14 +193,11 @@ function GameBoard({ spectator = false }) {
 
         {isHost && (
           <div className="host-links">
-            <a
-              className="show-schedule-link"
-              href={`/matchmaker?game=${gameId}`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
+            {/* The night's running order: the Matchmaker screen, read-only
+                once the game is running, one tap from here and back */}
+            <Link className="show-schedule-link" to={`/game/${gameId}/player/${playerId}/matchmaker`}>
               🎲 Saved Schedule
-            </a>
+            </Link>
             <a
               className="show-schedule-link"
               href={`/tv/${gameId}`}
