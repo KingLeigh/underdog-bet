@@ -128,6 +128,10 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
   // timer lost to a restart, where any next action still reveals it).
   const veiled = anteOpen && anteLock.expired
 
+  // The TV reads from across the room: its clock and status lines get
+  // the room-sized voice (.lock-status.tv)
+  const tv = spectator ? ' tv' : ''
+
   return (
     <div className="challenge-area">
       <ChallengeHeader label={label} challenge={challenge} />
@@ -184,11 +188,13 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
           a quiet meta line for most of the minute, then the loud number
           for the last 10 seconds — the quiet layer is what makes the
           last chance read as one. Both voices live in one fixed-height
-          slot (.pick-clock), so the switch shifts nothing on the page. */}
-      {anteOpen && amPlayer && !myBet && challenge.anteLockAt && !anteLock.expired && (
+          slot (.pick-clock), so the switch shifts nothing on the page.
+          The TV carries it too: the room's shared screen is where a
+          countdown does its work. */}
+      {anteOpen && (spectator || (amPlayer && !myBet)) && challenge.anteLockAt && !anteLock.expired && (
         <div className="pick-clock">
           {anteLock.secondsLeft > 10 ? (
-            <div className="lock-status">{anteLock.secondsLeft}s to pick your winner</div>
+            <div className={`lock-status${tv}`}>{anteLock.secondsLeft}s to pick your winner</div>
           ) : (
             <div className="lock-countdown">
               <span className="lock-count-num">{anteLock.secondsLeft}</span>
@@ -200,7 +206,7 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
 
       {/* The veil: antes are in, the next tap reveals the market */}
       {veiled && (
-        <div className="lock-status">🙈 Picks are in — opening the market…</div>
+        <div className={`lock-status${tv}`}>🙈 Picks are in — opening the market…</div>
       )}
 
       {/* My position: the line that re-renders after every press. A
@@ -233,10 +239,10 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
 
       {/* Status lines around the final lock, as in fixed mode */}
       {challenge.betsLockAt && !betsLocked && (
-        <div className="lock-status">🔒 Betting closes in {betsLock.secondsLeft}s</div>
+        <div className={`lock-status${tv}`}>🔒 Betting closes in {betsLock.secondsLeft}s</div>
       )}
       {betsLocked && (
-        <div className="lock-status locked">🔒 Bets are locked</div>
+        <div className={`lock-status locked${tv}`}>🔒 Bets are locked</div>
       )}
 
       {/* During the ante: who's in, who's still deciding — participation

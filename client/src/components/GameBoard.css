@@ -885,6 +885,11 @@
   color: rgba(255, 255, 255, 0.55);
 }
 
+/* On the TV the clocks are the room's clocks: readable from the sofa */
+.lock-status.tv {
+  font-size: clamp(1.2rem, 2.4vw, 1.9rem);
+}
+
 /* The pick clock's slot: tall enough for the loud last-10-seconds voice
    (4.2rem number + label), held at that height while the quiet line is
    showing, so the switch between voices never shifts the page under a
