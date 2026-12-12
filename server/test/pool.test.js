@@ -14,6 +14,8 @@ test('the seed splits by the opening line, favorite-heavy', () => {
   assert.deepEqual(splitSeed(80, 4), [64, 16]);
   // An even line splits evenly
   assert.deepEqual(splitSeed(40, 1), [20, 20]);
+  // An even line on an odd total: the spare Point goes to the Favorite
+  assert.deepEqual(splitSeed(15, 1), [8, 7]);
   // Non-integer shares round, and the two sides always sum to the seed
   assert.deepEqual(splitSeed(40, 2.5), [29, 11]);
   assert.deepEqual(splitSeed(40, 1.5), [24, 16]);

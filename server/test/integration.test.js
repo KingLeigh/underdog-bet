@@ -650,9 +650,83 @@ test('dynamic mode: a full market over the socket protocol', { timeout: 30000 },
   assert.equal(withDeadline.challenge.phase, 'ante', 'the deadline alone flips nothing');
   assert.ok(withDeadline.challenge.anteLockAt > Date.now(), 'the pick clock is running');
 
-  // Cancelling a dynamic challenge touches no balances (no escrow)
+  // Cancelling a dynamic challenge moves no stakes (no escrow); the only
+  // thing that goes back is the Free Bet its opening dealt
   const cancelled = waitState(host, gs => gs.challenge === null);
   host.emit('gameAction', { gameId, action: 'cancelChallenge', payload: {} });
   const final = await cancelled;
-  assert.equal(final.playerPoints[carolId], 125, 'Carol holds her resolved winnings + this round deal');
+  assert.equal(final.playerPoints[carolId], 115, 'Carol holds her resolved winnings; the cancelled deal went back');
+});
+
+// Found in the 2026-12-11 pre-launch pass: any one of these packets used to
+// throw inside a socket handler, which socket.io does not catch — the
+// process exited and every game in memory went with it. The last thing this
+// test does is play on, in a game created before the junk arrived.
+test('no malformed packet can take the server down', { timeout: 30000 }, async () => {
+  const host = connect();
+  host.emit('createGame', { playerName: 'Bob', ...CATEGORIES });
+  const created = await once(host, 'gameCreated');
+  const gameId = created.id;
+
+  const vandal = connect();
+  const hostile = { toString: 1, valueOf: 1 }; // cannot be turned into text
+  for (const event of ['createGame', 'joinGame', 'rejoinGame', 'gameAction', 'watchGame', 'timeSync']) {
+    vandal.emit(event);
+    vandal.emit(event, null);
+    vandal.emit(event, 7);
+    vandal.emit(event, 'junk');
+  }
+  vandal.emit('createGame', { playerName: hostile, ...CATEGORIES });
+  vandal.emit('createGame', { playerName: 'V', categories: [hostile, 'B'], challengesPerCategory: [1, 1] });
+  vandal.emit('joinGame', { gameId, playerName: hostile });
+  vandal.emit('joinGame', { gameId });
+  assert.equal((await once(vandal, 'error')).message, 'A game needs at least 2 Categories, each with at least 1 Challenge',
+    'junk is answered or ignored, never fatal');
+  vandal.emit('gameAction', { gameId, action: hostile, payload: {} });
+  // ...and the same from a seat at the table (the gate used to throw on it)
+  host.emit('gameAction', { gameId, action: { toString: 'confirmWinner' }, payload: { correctChoice: 0 } });
+  host.emit('gameAction', { gameId, action: null });
+  host.emit('gameAction', { gameId, action: 'placeBet', payload: 'junk' });
+
+  // Still here: a second Player joins the game that was already running
+  const alice = connect();
+  alice.emit('joinGame', { gameId, playerName: 'Alice' });
+  const joined = await once(alice, 'gameJoined');
+  assert.equal(joined.gameState.players.length, 2, 'the server is up and the game is intact');
+  assert.equal(joined.gameState.playerNames[created.playerID], 'Bob');
+});
+
+test('createGame keeps only whole-number settings in range', { timeout: 30000 }, async () => {
+  const create = async (config) => {
+    const s = connect();
+    s.emit('createGame', { playerName: 'Bob', ...CATEGORIES, ...config });
+    return once(s, 'gameCreated');
+  };
+  // A string would concatenate into balances ("100" + 10 = "10010")
+  const texty = await create({ startingPoints: '100', maxBet: 'abc', bounty: 'Fixed', bountyAmount: '25' });
+  assert.equal(texty.startingPoints, 100);
+  assert.equal(texty.playerPoints[texty.playerID], 100);
+  assert.equal(texty.maxBet, null);
+  assert.equal(texty.bountyAmount, 0, 'a Fixed Bounty with no usable amount pays nothing');
+
+  const wild = await create({ startingPoints: -50, maxBet: -5, bounty: 'Bogus', bountyAmount: 2.5 });
+  assert.equal(wild.startingPoints, 100);
+  assert.equal(wild.maxBet, null);
+  assert.equal(wild.bounty, 'None');
+  assert.equal(wild.bountyAmount, null);
+
+  const fine = await create({ startingPoints: 250, maxBet: 30, bounty: 'Fixed', bountyAmount: 25 });
+  assert.equal(fine.playerPoints[fine.playerID], 250);
+  assert.equal(fine.maxBet, 30);
+  assert.equal(fine.bounty, 'Fixed');
+  assert.equal(fine.bountyAmount, 25);
+});
+
+test('the server tells a phone the time', { timeout: 30000 }, async () => {
+  const s = connect();
+  await once(s, 'connect');
+  const before = Date.now();
+  const serverNow = await new Promise(resolve => s.emit('timeSync', resolve));
+  assert.ok(Number.isInteger(serverNow));
+  assert.ok(serverNow >= before - 5 && serverNow <= Date.now() + 5, 'the same machine: the same time');
 });

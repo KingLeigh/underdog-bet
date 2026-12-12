@@ -360,7 +360,8 @@ test('Points are conserved by every legal fixed-mode action except the defined i
 
 test('Points are conserved by every legal dynamic action short of resolution', () => {
   // Antes and raises never move balances (no escrow), so only openBetting
-  // (the Free Bet deal) may change the total before confirmWinner — whose
+  // (the Free Bet deal) and cancelChallenge (which hands that deal back)
+  // may change the total before confirmWinner — whose
   // own exact injection (the pot's dust and the House ticket) is asserted
   // with the payout fixtures in gameActions.test.js.
   for (const action of Object.keys(ACTIONS)) {
@@ -370,7 +371,9 @@ test('Points are conserved by every legal dynamic action short of resolution', (
       if (!actionAllowed(game, action, 'p1')) continue;
       const before = totalPoints(game);
       processGameAction(io, game, action, PAYLOADS[action], 'p1');
-      const dealt = action === 'openBetting' ? 10 * game.players.length : 0;
+      const dealt = action === 'openBetting' ? 10 * game.players.length
+        : action === 'cancelChallenge' && phase !== 'verses' ? -10 * game.players.length
+        : 0;
       assert.equal(totalPoints(game), before + dealt,
         `dynamic ${action} during ${phase ?? 'between challenges'} must conserve Points`);
     }

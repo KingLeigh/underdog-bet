@@ -21,14 +21,56 @@ const { processGameAction } = require('./gameActions');
 const persistence = require('./persistence');
 const characters = require('./characters');
 
+// Whole-number game settings from the Setup screen. The steppers clamp on
+// the phone, but the socket is open to anything: a string here would
+// concatenate into balances ("100" + 10), a negative would start everyone
+// in debt. Anything that isn't a whole number in range takes the fallback.
+function wholeNumber(value, min, max, fallback) {
+  return Number.isInteger(value) && value >= min && value <= max ? value : fallback;
+}
+
+const BOUNTIES = ['None', 'Fixed', 'Average', 'Min', 'Max'];
+
 function registerSocketHandlers(io) {
   io.on('connection', (socket) => {
+    // Every handler runs behind this guard. socket.io does not catch a
+    // listener that throws, and an uncaught throw exits the process —
+    // every game in memory gone because of one malformed packet (found in
+    // the 2026-12-11 pre-launch pass: a bare socket.emit('gameAction')
+    // was enough). A handler always receives an object, and a throw costs
+    // only the packet that caused it.
+    const on = (event, handler) => {
+      socket.on(event, (data) => {
+        try {
+          handler(data && typeof data === 'object' ? data : {});
+        } catch (err) {
+          console.error(`Socket ${socket.id}: '${event}' threw and was dropped -`, err);
+        }
+      });
+    };
+
+    // The server's clock, for phones whose own is wrong. Every deadline in
+    // game state (anteLockAt, betsLockAt) is server time; a client asks
+    // once per connection and counts down against the answer instead of
+    // its own Date.now() (a phone 90 seconds fast used to see the pick
+    // clock already expired and could never pick).
+    socket.on('timeSync', (ack) => {
+      if (typeof ack === 'function') ack(Date.now());
+    });
+
     // Join a game session
-    socket.on('joinGame', (data) => {
+    on('joinGame', (data) => {
       const { gameId, playerName, character } = data;
 
       if (gameSessions.has(gameId)) {
         const game = gameSessions.get(gameId);
+        // A seat needs a name: it is how a Player is told apart, and how
+        // they get back in. (Nameless joiners used to match each other
+        // and share one seat.)
+        if (!displayName(playerName)) {
+          socket.emit('error', { message: 'Type your name to join' });
+          return;
+        }
         const playerID = getOrCreatePlayerID(socket, playerName, gameId);
 
         // Update player registry with game ID
@@ -90,11 +132,11 @@ function registerSocketHandlers(io) {
     });
 
     // Create a new game session
-    socket.on('createGame', (gameConfig) => {
+    on('createGame', (gameConfig) => {
       // Every game runs from a Matchmaker schedule, which needs 2+ distinct
       // Categories, each with at least one Challenge
       const categories = Array.isArray(gameConfig.categories)
-        ? gameConfig.categories.map(c => String(c).trim()).filter(Boolean)
+        ? gameConfig.categories.map(c => (typeof c === 'string' ? c.trim() : '')).filter(Boolean)
         : [];
       const counts = Array.isArray(gameConfig.challengesPerCategory) ? gameConfig.challengesPerCategory : [];
       if (categories.length < 2 || new Set(categories).size !== categories.length ||
@@ -114,15 +156,15 @@ function registerSocketHandlers(io) {
       // Emcee mode: hostPlays false creates a host who runs the game but is
       // not a player (no points, no betting, not on the leaderboard)
       const hostPlays = gameConfig.hostPlays !== false;
-      const startingPoints = gameConfig.startingPoints || 100;
+      const startingPoints = wholeNumber(gameConfig.startingPoints, 1, 100000, 100);
       // Free Bet: Points dealt to every player as each Challenge's betting
       // opens (0 = none). Losses are never clamped and a player can bust;
       // the Free Bet puts them back in the game.
       const requestedFreeBet = Number.isFinite(gameConfig.freeBet) ? Math.floor(gameConfig.freeBet) : 10;
       let freeBet = Math.max(0, Math.min(requestedFreeBet, 1000));
-      let maxBet = gameConfig.maxBet || null;
-      let bounty = gameConfig.bounty || 'None';
-      let bountyAmount = gameConfig.bountyAmount || null;
+      let maxBet = wholeNumber(gameConfig.maxBet, 1, 100000, null);
+      let bounty = BOUNTIES.includes(gameConfig.bounty) ? gameConfig.bounty : 'None';
+      let bountyAmount = bounty === 'Fixed' ? wholeNumber(gameConfig.bountyAmount, 0, 100000, 0) : null;
       // How betting works for the night: 'fixed' (Host-set odds, the
       // default) or 'dynamic' (one pot, pari-mutuel prices). Keys into
       // FLOWS (lib/flow.js).
@@ -184,8 +226,10 @@ function registerSocketHandlers(io) {
     });
 
     // Handle game actions
-    socket.on('gameAction', (data) => {
+    on('gameAction', (data) => {
       const { gameId, action, payload } = data;
+      // An action is a name; anything else is noise
+      if (typeof action !== 'string') return;
       const game = gameSessions.get(gameId);
       const playerID = getPlayerID(socket);
 
@@ -222,8 +266,8 @@ function registerSocketHandlers(io) {
     // joins the game room, so it receives every broadcast the players do, but
     // it has no player identity — gameAction ignores it, choices stay hidden,
     // and it never appears in the roster.
-    socket.on('watchGame', (data) => {
-      const gameId = data && data.gameId;
+    on('watchGame', (data) => {
+      const gameId = data.gameId;
       const game = gameId && gameSessions.get(gameId);
       if (!game) {
         socket.emit('error', { message: 'Game not found' });
@@ -241,7 +285,7 @@ function registerSocketHandlers(io) {
     });
 
     // Handle player reconnection using playerID
-    socket.on('rejoinGame', (data) => {
+    on('rejoinGame', (data) => {
       const { gameId, playerID } = data;
 
       if (!gameId || !playerID) {

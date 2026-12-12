@@ -151,6 +151,39 @@ test('startGame drops players who have not saved a Skillset', () => {
   assert.equal(result.skillsetsComplete, true, 'all remaining players are ready');
 });
 
+test('a playing Host with no Skillset is not thrown out of their own game', () => {
+  const game = makeGame({
+    status: 'waiting',
+    playerSkillsets: { p2: { A: 1, B: 2 }, p3: { A: 2, B: 1 } } // p1, the Host, never ranked
+  });
+  saveSchedule(game, { schedule: [{ category: 'A', highId: 'p2', lowId: 'p3' }],
+    scheduleFor: ['p2', 'p3'] }, 'p1');
+  const result = processGameAction(io, game, 'startGame', {}, 'p1');
+
+  assert.equal(result.status, 'playing');
+  assert.equal(result.host, 'p1', 'still the Host');
+  assert.deepEqual(result.players, ['p2', 'p3'], 'off the roster: Host only');
+  assert.equal(result.playerNames.p1, 'Bob', 'name kept');
+  assert.equal(result.playerPoints.p1, undefined, 'no Points: not a Player');
+  assert.equal(events.filter(([event]) => event === 'removedFromGame').length, 0,
+    'nobody is told they were removed');
+  // ...and they can run the show
+  processGameAction(io, result, 'startChallenge', { number: 1 }, 'p1');
+  assert.ok(result.challenge, 'the Host starts a Challenge');
+});
+
+test('a saved schedule derives each gap from the Skills, never from the sender', () => {
+  const game = makeGame({
+    status: 'waiting',
+    playerSkillsets: { p1: { A: 1, B: 2 }, p2: { A: 2, B: 1 }, p3: { A: 2, B: 1 } }
+  });
+  processGameAction(io, game, 'saveSchedule', { schedule: [
+    { category: 'A', highId: 'p1', lowId: 'p2', highSkill: 1, lowSkill: 2, gap: 'abc' },
+    { category: 'A', highId: 'p1', lowId: 'p3', highSkill: 1, lowSkill: 2, gap: 7 }
+  ], scheduleFor: ['p1', 'p2', 'p3'] }, 'p1');
+  assert.deepEqual(game.schedule.map(m => m.gap), [1, 1]);
+});
+
 test('startGame refuses when fewer than 2 players have Skillsets', () => {
   const game = makeGame({
     status: 'waiting',
@@ -428,18 +461,20 @@ test('the free bet is dealt when the host opens betting, not on the VERSES scree
     'everyone is dealt the free bet, contestants included');
 });
 
-test('a cancelled challenge restarts without dealing the free bet again', () => {
+test('a cancelled challenge hands its free bet back, and deals it again when it restarts', () => {
   const game = makeGame({ freeBet: 10 });
   propose(io, game);
   assert.equal(game.playerPoints.p1, 110);
 
   processGameAction(io, game, 'cancelChallenge', {}, 'p1');
+  assert.deepEqual(game.playerPoints, { p1: 100, p2: 100, p3: 100 },
+    'a cancelled challenge never happened: its deal goes back');
   processGameAction(io, game, 'startChallenge', { number: 1 }, 'p1');
   processGameAction(io, game, 'openBetting', {}, 'p1');
 
   assert.ok(game.challenge, 'the challenge restarted');
   assert.deepEqual(game.playerPoints, { p1: 110, p2: 110, p3: 110 },
-    'no second free bet for the same challenge');
+    'one free bet for the challenge, however many times it opened');
 });
 
 test('the free bet puts a busted player back in the game', () => {
@@ -1129,11 +1164,94 @@ test('dynamic resolved from VERSES: no bets, just the seed Bounty', () => {
   assert.equal(game.playerPoints.p1, 115, 'no deal happened; just the Bounty');
 });
 
-test('dynamic cancel leaves every balance untouched', () => {
+test('dynamic cancel takes back the Free Bet it dealt, and nothing else', () => {
   const game = eightPlayerDynamic();
   processGameAction(io, game, 'placeBet', { choice: 0, points: 10 }, 'p3');
-  const before = { ...game.playerPoints };
+  assert.equal(game.playerPoints.p3, 110, 'dealt at the open; the stake never left the balance');
   processGameAction(io, game, 'cancelChallenge', {}, 'p1');
-  assert.deepEqual(game.playerPoints, before, 'no escrow, nothing to refund');
+  for (const pid of game.players) {
+    assert.equal(game.playerPoints[pid], 100, 'back to where the Challenge found them');
+  }
   assert.equal(game.challenge, null);
+});
+
+// The replay hole (found in the 2026-12-11 pre-launch pass): a Challenge
+// opened and cancelled, then replayed after a Player went bust elsewhere,
+// used to ante that Player a Free Bet they no longer held.
+test('a replayed dynamic Challenge never stakes Points a Player does not hold', () => {
+  const game = eightPlayerDynamic();          // #1 open, everyone dealt to 110
+  processGameAction(io, game, 'cancelChallenge', {}, 'p1');
+
+  // #2: p3 goes all-in on the Underdog and loses everything
+  propose(io, game, { odds2: 4 });
+  processGameAction(io, game, 'placeBet', { choice: 1, points: 10 }, 'p3');
+  for (const p of ['p4', 'p5', 'p6', 'p7', 'p8']) {
+    processGameAction(io, game, 'placeBet', { choice: 0, points: 10 }, p);
+  }
+  for (let i = 0; i < 10; i++) {
+    processGameAction(io, game, 'placeBet', { choice: 1, points: 10 }, 'p3');
+  }
+  assert.equal(betOf(game, 'p3').points, 110, 'all-in');
+  processGameAction(io, game, 'confirmWinner', { correctChoice: 0 }, 'p1');
+  assert.equal(game.playerPoints.p3, 0, 'bust');
+  processGameAction(io, game, 'dismissResult', {}, 'p1');
+
+  // #1 again: dealt again as it reopens, so the pick is covered
+  processGameAction(io, game, 'startChallenge', { number: 1, dogOdds: 4 }, 'p1');
+  processGameAction(io, game, 'openBetting', {}, 'p1');
+  assert.equal(game.playerPoints.p3, 10, 'the reopened Challenge deals its Free Bet again');
+  processGameAction(io, game, 'placeBet', { choice: 0, points: 10 }, 'p3');
+  for (const [pid, bet] of Object.entries(game.challenge.bets)) {
+    assert.ok(bet.points <= game.playerPoints[pid], `${pid}'s stake fits their balance`);
+  }
+});
+
+test('a pick that lands after the pick clock is late, not a raise', () => {
+  const game = eightPlayerDynamic();
+  assert.equal(game.challenge.phase, 'raising');
+  // p3 is already in at 10 on the Favorite. Their phone's PICK tap (the
+  // same message as a raise, but marked as a pick) arrives now:
+  processGameAction(io, game, 'placeBet', { choice: 0, points: 10, raise: false }, 'p3');
+  assert.equal(betOf(game, 'p3').points, 10, 'not doubled');
+  processGameAction(io, game, 'placeBet', { choice: 0, points: 10, raise: true }, 'p3');
+  assert.equal(betOf(game, 'p3').points, 20, 'a tap on RAISE raises');
+});
+
+test('a Bet tapped on another Challenge is refused', () => {
+  const game = eightPlayerDynamic();
+  const stale = game.challenge.id - 1;
+  processGameAction(io, game, 'placeBet', { choice: 0, points: 10, raise: true, challengeId: stale }, 'p3');
+  assert.equal(betOf(game, 'p3').points, 10, 'a buffered tap from the last Challenge does not land here');
+  processGameAction(io, game, 'placeBet', { choice: 0, points: 10, raise: true, challengeId: game.challenge.id }, 'p3');
+  assert.equal(betOf(game, 'p3').points, 20);
+});
+
+test('the dynamic opening line is the Skills ratio, not a half-step', () => {
+  const game = makeGame({ bettingMode: 'dynamic', houseBet: 3, freeBet: 10,
+    players: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'],
+    playerPoints: Object.fromEntries(['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'].map(p => [p, 100])) });
+  // #3 v #4: the Host's screen quotes 1.33 and sends it
+  propose(io, game, { odds2: 1.33, open: false });
+  assert.deepEqual(game.challenge.odds, [1, 1.33], 'the line the Host was shown is the line that opens');
+  assert.deepEqual(game.challenge.seed, [12, 9], '21 split at 1.33 : 1');
+
+  // Nothing sent: the server reads the ratio off the schedule itself
+  processGameAction(io, game, 'cancelChallenge', {}, 'p1');
+  game.schedule.push({ number: 2, category: 'A', name: '', highId: 'p1', lowId: 'p2',
+    highSkill: 3, lowSkill: 5, gap: 2, played: false, skipped: false });
+  processGameAction(io, game, 'startChallenge', { number: 2 }, 'p1');
+  assert.deepEqual(game.challenge.odds, [1, 1.67]);
+});
+
+test('Classic still steps its odds in halves', () => {
+  const game = makeGame();
+  propose(io, game, { odds2: 1.33, open: false });
+  assert.deepEqual(game.challenge.odds, [1, 1.5], 'off the stepper: the Skill gap decides');
+});
+
+test('Challenges Played counts both contestants, Bet or no Bet', () => {
+  const game = makeGame();
+  propose(io, game);                       // p1 v p2, nobody bets
+  processGameAction(io, game, 'confirmWinner', { correctChoice: 0 }, 'p1');
+  assert.deepEqual(game.challengesPlayed, { p1: 1, p2: 1 });
 });

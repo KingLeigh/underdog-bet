@@ -12,9 +12,11 @@
 // weight — seedF : seedU = dogOdds : 1, so the Underdog's opening price is
 // (dogOdds + 1)× total return, i.e. the dogOdds× profit the number has
 // always meant. Both sides keep at least 1 Point so no side's pool can be
-// empty (division-safe whatever the crowd does).
+// empty (division-safe whatever the crowd does), and the Underdog never
+// opens with more than half — on an even line with an odd total the
+// rounding used to hand the side labelled Favorite the smaller seed.
 function splitSeed(totalSeed, dogOdds) {
-  const seedU = Math.max(1, Math.round(totalSeed / (dogOdds + 1)));
+  const seedU = Math.max(1, Math.min(Math.floor(totalSeed / 2), Math.round(totalSeed / (dogOdds + 1))));
   const seedF = Math.max(1, totalSeed - seedU);
   return [seedF, seedU];
 }

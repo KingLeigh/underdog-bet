@@ -2,7 +2,8 @@
 // money story of a game is readable in one place. Two kinds of movement:
 //
 //   injections — deal (the Free Bet) and payout (winnings, the Bounty)
-//     create Points; forfeit (a lost stake) destroys them. These are the
+//     create Points; forfeit (a lost stake) and recall (a cancelled
+//     Challenge's Free Bet) destroy them. These are the
 //     only ways the total in play changes.
 //   escrow — a stake moved out of a balance into challenge.escrow while a
 //     Challenge is in flight, and back out via refund/release. Escrow moves
@@ -21,6 +22,16 @@ const { addPoints } = require('./store');
 function deal(game, amount) {
   for (const pid of game.players) {
     addPoints(game, pid, amount);
+  }
+}
+
+// Take a dealt Free Bet back from every player: a cancelled Challenge
+// never happened, so its deal didn't either (it is dealt again if the
+// Challenge reopens). Always solvent — no balance moves while a Challenge
+// is live, so everyone still holds what they were dealt.
+function recall(game, amount) {
+  for (const pid of game.players) {
+    addPoints(game, pid, -amount);
   }
 }
 
@@ -68,7 +79,7 @@ function releaseEscrow(game, challenge) {
 }
 
 // Every Point in the game, balances and escrow together. Constant under
-// escrow moves; changed only by deal, payout and forfeit — the conservation
+// escrow moves; changed only by deal, recall, payout and forfeit — the conservation
 // invariant the tests assert.
 function totalPoints(game) {
   let total = 0;
@@ -83,4 +94,4 @@ function totalPoints(game) {
   return total;
 }
 
-module.exports = { deal, payout, forfeit, escrowStake, refundEscrow, releaseEscrow, totalPoints };
+module.exports = { deal, recall, payout, forfeit, escrowStake, refundEscrow, releaseEscrow, totalPoints };

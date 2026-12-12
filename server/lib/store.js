@@ -24,7 +24,8 @@ function generateGameId() {
 // across the standings and the TV. The name inputs stop there too.
 const MAX_NAME = 20;
 function cleanName(name) {
-  return Array.from(String(name || '').trim()).slice(0, MAX_NAME).join('').trim();
+  // Only text is a name (an object here used to throw inside String())
+  return Array.from(typeof name === 'string' ? name.trim() : '').slice(0, MAX_NAME).join('').trim();
 }
 
 // Case-insensitive key used for matching player names on reconnection

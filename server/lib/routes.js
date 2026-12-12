@@ -46,7 +46,7 @@ function registerRoutes(app, io) {
       return res.status(404).json({ error: 'Game not found' });
     }
     if (io) {
-      io.to(gameId).emit('removedFromGame', { gameId, reason: 'This game was deleted by the host.' });
+      io.to(gameId).emit('removedFromGame', { gameId, reason: 'This game was deleted by the Host.' });
       io.in(gameId).socketsLeave(gameId);
     }
     deleteGame(gameId);
