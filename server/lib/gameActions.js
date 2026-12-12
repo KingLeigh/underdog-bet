@@ -31,11 +31,6 @@ const { actionAllowed } = require('./flow');
 const ledger = require('./ledger');
 const pool = require('./pool');
 
-// The challenge still taking bets or awaiting a winner (not yet resolved)
-function liveChallenge(game) {
-  return game.challenge && game.challenge.phase !== 'resolved' ? game.challenge : null;
-}
-
 function newChallenge(game, fields) {
   const challenge = {
     id: Date.now(), seed: null, ...fields, phase: 'verses', bets: {},
