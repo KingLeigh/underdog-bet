@@ -15,6 +15,16 @@
 // empty (division-safe whatever the crowd does), and the Underdog never
 // opens with more than half — on an even line with an odd total the
 // rounding used to hand the side labelled Favorite the smaller seed.
+//
+// The two sides sum to totalSeed exactly whenever totalSeed >= 2. Below
+// that the 1-Point floor wins, because two non-empty sides cannot fit in
+// fewer than 2 Points: splitSeed(1, d) and splitSeed(0, d) both return
+// [1, 1], a seed of 2 from a smaller total. That is deliberate (an empty
+// side divides by zero; a Point of extra seed does not) and out of reach
+// in play: the total is House Bet × Players, createGame holds the House
+// Bet to 1-20, and a game needs 2 ready Players to start. The client's
+// copy (client/src/lib/pool.js) mirrors this exactly; change both or
+// neither.
 function splitSeed(totalSeed, dogOdds) {
   const seedU = Math.max(1, Math.min(Math.floor(totalSeed / 2), Math.round(totalSeed / (dogOdds + 1))));
   const seedF = Math.max(1, totalSeed - seedU);
