@@ -27,7 +27,7 @@ function SettingsPanel({ gameState, challengesPlayed, categories }) {
           </tr>
           {gameState?.bettingMode === 'dynamic' ? (
             <tr>
-              <td className="info-label">House Bet</td>
+              <td className="info-label">Seed Bet</td>
               <td className="info-value">{gameState?.houseBet || 0} Points per Player seeds each pot</td>
             </tr>
           ) : (

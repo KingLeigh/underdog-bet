@@ -3,6 +3,9 @@
   min-height: 100vh;
   background:
     radial-gradient(ellipse 80% 55% at 50% 30%, rgba(124, 58, 237, 0.45), transparent 65%),
+    /* a second, softer wash lower down: a long page (a schedule, a full
+       leaderboard) keeps some colour to its foot */
+    radial-gradient(ellipse 120% 42% at 50% 74%, rgba(91, 33, 182, 0.3), transparent 70%),
     radial-gradient(ellipse 100% 40% at 50% 110%, rgba(236, 72, 153, 0.25), transparent 60%),
     #0b0d16;
   color: white;

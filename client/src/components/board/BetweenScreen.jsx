@@ -81,10 +81,10 @@ function BetweenScreen({ label, viewed, pos, maxPos, setPos }) {
                 {viewed.name ? <div className="category-sub">{viewed.category}</div> : null}
                 <p className="next-teaser">
                   <b>{playerNames[viewed.highId] || '?'}</b>
-                  <span className="teaser-skill">Skill #{viewed.highSkill}</span>
+                  <span className="teaser-skill" title={`Skill #${viewed.highSkill} in ${viewed.category}`}>#{viewed.highSkill}</span>
                   {' vs '}
                   <b>{playerNames[viewed.lowId] || '?'}</b>
-                  <span className="teaser-skill">Skill #{viewed.lowSkill}</span>
+                  <span className="teaser-skill" title={`Skill #${viewed.lowSkill} in ${viewed.category}`}>#{viewed.lowSkill}</span>
                 </p>
               </div>
               <button
@@ -156,7 +156,7 @@ function BetweenScreen({ label, viewed, pos, maxPos, setPos }) {
         )
       ) : (
         <>
-          <div className="category-title">Get Ready…</div>
+          <div className="category-title">Hold Tight…</div>
           <p className="waiting-line">The Host is setting up the next Challenge</p>
         </>
       )}

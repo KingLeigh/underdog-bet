@@ -1,8 +1,9 @@
 import React, { useState } from 'react'
+import BetSlip from './BetSlip'
 import { classicToWin } from '../../lib/odds'
 
 // Additive chip betting: chips stack (5 then 10 = 15), clamped at the max.
-// selectedOdds (the picked side's payout) drives the live win preview.
+// selectedOdds (the picked side's payout) drives the live "to win".
 // The Free Bet is the implicit minimum: the form opens pre-loaded with it
 // and ✕ clears back to it, never below (clamped when the balance or the
 // Max Bet is smaller).
@@ -21,26 +22,21 @@ function ChipBetForm({ selectedName, selectedOdds, currentPoints, maxBet, freeBe
 
   const canPlace = selectedName !== null && bet > 0 && bet <= betLimit
 
-  const ctaLabel = selectedName === null
-    ? 'PICK A SIDE'
-    : bet === 0
-      ? `ADD POINTS TO BET ON ${selectedName.toUpperCase()}`
-      : `BET ${bet} ON ${selectedName.toUpperCase()}`
-
-  // What this bet pays if it lands, at the picked side's price — the same
-  // numbers the position line shows once the bet is placed
-  const winPreview = selectedName !== null && selectedOdds && bet > 0
-    ? classicToWin(bet, selectedOdds)
-    : null
-
+  // The form IS the bet slip, still being filled in: the stake and what it
+  // would win are the slip's own two numbers (updating as chips stack),
+  // the chips and the BET button sit inside it, and placing the bet leaves
+  // the same slip on screen without them.
   return (
-    <div className="chip-bet">
-      {/* The player's actual room to move, not their accounting: the floor
-          is the Free Bet, the ceiling is balance (and any Max Bet cap) */}
-      <div className="bet-budget">
-        {minBet > 0 ? <>Min Bet <b>{minBet}</b> · </> : null}
-        Max Bet <b>{betLimit}</b>
-      </div>
+    <BetSlip
+      className="chip-bet"
+      stake={bet}
+      side={selectedName}
+      toWin={selectedOdds && bet > 0 ? classicToWin(bet, selectedOdds) : 0}
+      price={selectedOdds}
+      // The player's actual room to move, not their accounting: the floor
+      // is the Free Bet, the ceiling is balance (and any Max Bet cap)
+      foot={<>{minBet > 0 ? <>Min <b>{minBet}</b> · </> : null}Max <b>{betLimit}</b></>}
+    >
       <div className="chip-row">
         {[5, 10, 25, 50].map(v => (
           <button
@@ -53,25 +49,17 @@ function ChipBetForm({ selectedName, selectedOdds, currentPoints, maxBet, freeBe
           </button>
         ))}
         <button className="chip all" disabled={betLimit === 0} onClick={() => setBet(betLimit)}>ALL</button>
-        <button className="chip clear" disabled={bet <= minBet} onClick={() => setBet(minBet)}>✕</button>
+        <button className="chip clear" disabled={bet <= minBet} onClick={() => setBet(minBet)} aria-label="Back to the minimum">✕</button>
       </div>
 
       <button
-        className="place-bet"
+        className="mega-btn"
         disabled={!canPlace}
         onClick={() => { onSubmit(bet); setBet(0) }}
       >
-        {ctaLabel}
+        {bet === 0 ? 'ADD POINTS' : `BET ${bet}`}
       </button>
-
-      {/* Under the button it completes the sentence:
-          "BET 35 ON ALICE … at 2.5×, to win 87" */}
-      {winPreview !== null && (
-        <div className="bet-preview">
-          at {selectedOdds}×, to win <b>{winPreview}</b>
-        </div>
-      )}
-    </div>
+    </BetSlip>
   )
 }
 

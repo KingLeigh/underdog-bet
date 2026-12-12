@@ -6,6 +6,8 @@ const assert = require('node:assert/strict');
 
 const {
   playerRegistry,
+  gameSessions,
+  generateGameId,
   getOrCreatePlayerID,
   getPlayerID,
   bindSocket,
@@ -15,6 +17,28 @@ const {
 
 beforeEach(() => {
   playerRegistry.clear();
+});
+
+test('game codes are four characters nobody can misread aloud', () => {
+  for (let i = 0; i < 500; i++) {
+    // no 0/O, no 1/I/L
+    assert.match(generateGameId(), /^[ABCDEFGHJKMNPQRSTUVWXYZ2-9]{4}$/);
+  }
+});
+
+test('a game code in use is never handed out again', () => {
+  // Leave exactly one code free: the generator has to find it
+  const realRandom = Math.random;
+  const rolls = [0, 0, 0, 0, 0, 0, 0, 0.99];   // AAAA (taken), then AAA9
+  let i = 0;
+  Math.random = () => rolls[Math.min(i++, rolls.length - 1)];
+  gameSessions.set('AAAA', {});
+  try {
+    assert.equal(generateGameId(), 'AAA9');
+  } finally {
+    Math.random = realRandom;
+    gameSessions.delete('AAAA');
+  }
 });
 
 test('displayName trims and upper-cases the first letter', () => {

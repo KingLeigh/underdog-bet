@@ -31,12 +31,19 @@ const positionsOf = (entries) => {
 }
 
 // players: [{ id, name, points }]; stats: game.stats.
-// Returns the players in leaderboard order, each with its `position`.
+// Returns the players in leaderboard order, each with its `position` and
+// whether it is the sole `leader`.
 export function orderStandings(players, stats) {
   const entries = players.map(p => ({ ...p, key: keyOf(p.points, statsFor(stats, p.id)) }))
   entries.sort((a, b) => compareKeys(a.key, b.key) || String(a.name).localeCompare(String(b.name)))
   const positions = positionsOf(entries)
-  return entries.map(({ key, ...p }) => ({ ...p, position: positions.get(p.id) }))
+  // The 🏆 is for a leader out on their own: a shared lead (everyone, before
+  // the first Challenge) is nobody's trophy
+  const atTheTop = entries.filter(e => positions.get(e.id) === 1).length
+  return entries.map(({ key, ...p }) => {
+    const position = positions.get(p.id)
+    return { ...p, position, leader: position === 1 && atTheTop === 1 }
+  })
 }
 
 // A player's change from one resolved challenge: the bet result plus any

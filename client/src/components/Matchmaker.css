@@ -21,10 +21,11 @@
   width: 100%;
 }
 
-/* The schedule, and beside it (below it, on a phone) the summary and the
-   Host's next step */
-.mm-body,
-.mm-side {
+/* The schedule, its summary and the Host's next step. In one column (a
+   phone) the summary comes first — the shape of the night before its
+   Challenges — though it sits after them in the page, in the column a
+   laptop shows beside them. */
+.mm-body {
   width: 100%;
   display: flex;
   flex-direction: column;
@@ -32,12 +33,19 @@
   gap: 1rem;
 }
 
+.mm-side {
+  display: contents;
+}
+
+.mm-report {
+  order: -1;
+}
+
 .mm-title {
   margin-bottom: 0;
 }
 
-/* The quiet layer under the title: how big the night is, or how far in */
-.mm-meta,
+/* The quiet layer: a note on the step in hand */
 .mm-step-note {
   font-family: 'Space Mono', monospace;
   font-size: 0.75rem;
@@ -47,19 +55,10 @@
   color: rgba(255, 255, 255, 0.55);
 }
 
-.mm-back {
-  color: rgba(255, 255, 255, 0.5);
-  font-weight: 700;
-  font-size: 0.9rem;
-  text-decoration: none;
-}
-
-.mm-back:hover {
-  color: rgba(255, 255, 255, 0.85);
-}
 
 /* NEW SCHEDULE between ‹ › arrows that step back through earlier ones */
 .mm-shuffle {
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -67,26 +66,11 @@
   margin-top: 0.3rem;
 }
 
-.mm-shuffle-btn {
-  min-width: 11rem;
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  color: rgba(255, 255, 255, 0.85);
-  font-weight: 700;
-  font-size: 0.9rem;
-  padding: 0.65rem 1.4rem;
-  border-radius: 999px;
-  cursor: pointer;
-  transition: background 0.15s ease;
-}
-
-.mm-shuffle-btn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.18);
-}
-
-.mm-shuffle-btn:disabled {
-  opacity: 0.6;
-  cursor: default;
+.mm-shuffle .mm-shuffle-btn {
+  flex: 0 1 20rem;
+  min-width: 0;
+  font-size: 1.15rem;
+  padding: 0.85rem 1.2rem;
 }
 
 .mm-step {
@@ -181,17 +165,19 @@
   gap: 0.5rem;
 }
 
+/* One line each, the way a ranked team is written: Character, name, and
+   their Skill in the Category as a small number after it */
 .mm-fighter {
   min-width: 0;
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.15rem;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.4rem;
 }
 
 /* The stage's colours: the Favorite's card is violet, the Underdog's pink */
 .mm-fighter-name {
-  max-width: 100%;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -205,12 +191,11 @@
 .mm-fighter.underdog .mm-fighter-name { color: #f9a8d4; }
 
 .mm-fighter-skill {
+  flex: none;
   font-family: 'Space Mono', monospace;
-  font-size: 0.66rem;
+  font-size: 0.8rem;
   font-weight: 700;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.5);
+  color: rgba(255, 255, 255, 0.55);
 }
 
 .mm-vs {
@@ -478,8 +463,16 @@
   }
 
   .mm-content.wide .mm-side {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
     position: sticky;
     top: 1rem;
+  }
+
+  .mm-content.wide .mm-report {
+    order: 0;
   }
 
   .mm-content.wide .mm-fighter-name {

@@ -20,19 +20,65 @@
   gap: 1rem;
 }
 
-/* ---- game code hero ---- */
+/* ---- game code: the TV's headline ---- */
 .game-code {
   font-family: 'Space Mono', monospace;
   font-size: clamp(3rem, 10vw, 5rem);
   font-weight: 700;
   letter-spacing: 0.25em;
+  /* the tracking trails the last letter: pull it back to centre */
+  margin-right: -0.25em;
   color: #fde047;
   text-shadow: 0 6px 40px rgba(253, 224, 71, 0.35);
-  background: none;
-  border: none;
-  cursor: pointer;
   line-height: 1.2;
   margin-top: 0.2rem;
+}
+
+/* ---- game code: a phone's footnote. Tap it to copy the invite link ---- */
+.lobby-invite {
+  margin-top: 2rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.invite-code {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  background: none;
+  border: none;
+  padding: 0.4rem 0.6rem;
+  cursor: pointer;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.invite-code:hover {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.invite-code-label {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.invite-code-value {
+  font-family: 'Space Mono', monospace;
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: #fde047;
+}
+
+.invite-copied {
+  min-height: 1.2rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #6ee7b7;
 }
 
 .copy-link {
@@ -53,7 +99,7 @@
 
 a.copy-link.tv-link {
   display: inline-block;
-  margin-top: 0.5rem;
+  margin-top: 0.3rem;
   text-decoration: none;
 }
 
@@ -106,10 +152,6 @@ a.copy-link.tv-link {
   transform: scale(1.15) rotate(-6deg);
 }
 
-.character-link {
-  margin-top: 0.9rem;
-}
-
 .lobby-character-picker {
   width: min(420px, 100%);
   margin-top: 0.8rem;
@@ -120,22 +162,6 @@ a.copy-link.tv-link {
   font-family: 'Lilita One', 'Space Grotesk', sans-serif;
   font-weight: 400;
   letter-spacing: 0.04em;
-}
-
-.player-chip .chip-state {
-  font-size: 0.72rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  font-weight: 700;
-  color: rgba(255, 255, 255, 0.55);
-}
-
-.player-chip.ready .chip-state {
-  color: #6ee7b7;
-}
-
-.player-chip.waiting .chip-state {
-  color: #fda4af;
 }
 
 .kick-btn {
@@ -237,15 +263,48 @@ a.copy-link.tv-link {
   width: 100%;
 }
 
+/* Your saved Skillset: a quiet label over your ranking, strongest first */
 .skillset-saved {
   margin-top: 1.8rem;
-  font-weight: 600;
-  color: #a7f3d0;
-  max-width: 560px;
-  line-height: 1.9;
+  width: min(300px, 100%);
 }
 
-.skillset-saved b {
+.skillset-saved-label {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #6ee7b7;
+}
+
+.skillset-saved-list {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+}
+
+.skillset-saved-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.9rem;
+  padding: 0.45rem 0.3rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  text-align: left;
+  font-family: 'Lilita One', 'Space Grotesk', sans-serif;
+  font-size: 1.25rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.skillset-saved-list li:first-child {
+  border-top: none;
+}
+
+.skillset-saved-list b {
+  flex: none;
+  width: 2.2rem;
+  font-weight: 400;
   color: #fde047;
 }
 
@@ -261,15 +320,7 @@ a.copy-link.tv-link {
 
 .skillset-keep {
   display: block;
-  margin-left: auto;
-  margin-right: auto;
-}
-
-.ready-progress {
-  margin-top: 1rem;
-  font-family: 'Space Mono', monospace;
-  font-size: 0.85rem;
-  color: rgba(255, 255, 255, 0.55);
+  margin: 1.1rem auto 0;
 }
 
 /* The saved schedule, one tap away from the START button it unlocked */
@@ -307,11 +358,16 @@ a.copy-link.schedule-link {
   color: #6ee7b7;
 }
 
-.waiting-line {
-  margin-top: 2rem;
-  font-size: 1.1rem;
-  color: rgba(255, 255, 255, 0.7);
-  font-weight: 600;
+/* Nothing to do but wait (or find more Players): said in the screen's
+   own headline voice */
+.lobby .waiting-line {
+  margin: 2rem 0 0;
+  font-family: 'Lilita One', 'Space Grotesk', sans-serif;
+  font-size: clamp(1.6rem, 6.5vw, 2.2rem);
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  text-wrap: balance;
+  color: #fff;
 }
 
 .lobby .game-details {

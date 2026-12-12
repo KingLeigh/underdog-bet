@@ -52,7 +52,7 @@ function StandingsTable({ standings, stats, roundResults }) {
             <tr key={p.id} className={p.isMe ? 'me' : ''}>
               <td className="sum-name">
                 <span className="sum-place">
-                  <span className="sum-position">{pos === 1 ? '🏆' : `#${pos}`}</span>
+                  <span className="sum-position">{p.leader ? '🏆' : `#${pos}`}</span>
                   {moved !== 0 && (
                     <span className={`sum-move ${moved > 0 ? 'up' : 'down'}`}>
                       {moved > 0 ? '▲' : '▼'}{Math.abs(moved)}

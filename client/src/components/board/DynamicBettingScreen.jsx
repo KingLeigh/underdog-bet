@@ -4,6 +4,7 @@ import Character from '../Character'
 import ChallengeHeader from './ChallengeHeader'
 import FighterDuel from './FighterDuel'
 import WinnerForm from './WinnerForm'
+import BetSlip from './BetSlip'
 import CancelChallengeButton from './CancelChallengeButton'
 import useBatchedPool from '../../hooks/useBatchedPool'
 import useDeadline from '../../hooks/useDeadline'
@@ -21,7 +22,7 @@ import { openingLine } from '../../lib/odds'
 // pinned on a face — only your own stake renders live, to you. On screen the ante phase is just "pick a
 // winner" ("ante" is a code word, never UI copy); the pick and the raise
 // are the same placeBet underneath — every press exactly one Free Bet,
-// committed on the tap, the position line the whole feedback loop.
+// committed on the tap, the bet slip the whole feedback loop.
 // (BettingScreen is fixed mode's, untouched; this screen is keyed by
 // challenge id like it.)
 
@@ -86,8 +87,9 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
   // Can I press the button? One Free Bet per press, cumulative ≤ balance
   // (the stake never leaves the balance, so the balance IS the ceiling).
   const canAnte = amPlayer && !myBet && !anteLock.expired && selectedOption !== null
-  const canRaise = amPlayer && !!myBet && !anteOpen && !betsLocked &&
-    myStake + freeBet <= myBalance
+  const raisingOpen = amPlayer && !!myBet && !anteOpen && !betsLocked
+  const canRaise = raisingOpen && myStake + freeBet <= myBalance
+  const pointsLeft = Math.max(0, myBalance - myStake)
 
   const pressAnte = () => {
     placeBet(selectedOption, freeBet, false)
@@ -124,9 +126,20 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
   const mustPick = amPlayer && !myBet
   const pickClockRunning = anteOpen && anteLock.secondsLeft !== null
 
+  // A Player's phone leads with their own next move (or, with nothing to
+  // do, the state of play): the same words the TV is calling to the room.
+  const settled = amContestant ? 'You\u2019re Competing' : 'You\u2019re In'
+  const call = !amPlayer ? null
+    : veiled ? 'Picks Are In'
+    : betsLocked ? 'Bets Are Locked'
+    : !myBet ? 'Pick Your Winner'
+    : anteOpen ? settled
+    : canRaise ? 'Raise Your Bet'
+    : settled
+
   return (
     <div className="challenge-area">
-      <ChallengeHeader label={label} challenge={challenge} />
+      <ChallengeHeader label={label} challenge={challenge} call={call} spectator={spectator} />
 
       {/* The TV announces what the room is doing */}
       {/* ...through the Host's final 10 seconds too, and on to the lock:
@@ -138,11 +151,6 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
         </div>
       )}
 
-      {/* The one non-obvious tap on the phone: the cards are the choice */}
-      {anteOpen && amPlayer && !myBet && !veiled && selectedOption === null && (
-        <div className="pick-winner-hint">Pick Your Winner</div>
-      )}
-
       <FighterDuel
         challenge={challenge}
         interactive={amPlayer && anteOpen && !myBet && !veiled}
@@ -152,7 +160,10 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
         myBet={myBet}
         onPick={setSelectedOption}
         prices={prices}
-        oddsNote={anteOpen ? 'opening line' : 'payout'}
+        opening={anteOpen}
+        // Each side's whole pool, the House's seed included: the two cards
+        // add up to the pot (decided 2026-12-12)
+        pools={anteOpen ? null : market.sides}
       />
 
       {/* THE pick button sits directly under the cards and ABOVE the pick
@@ -160,39 +171,41 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
           when the clock changes voice at 10 seconds. (The pick and the
           raise are the same press underneath — placeBet, one Free Bet —
           but the pick talks no money: picking a winner IS the stake, and
-          the position line is the receipt.) */}
+          the bet slip is the receipt.) */}
       {canAnte && (
         <button className="mega-btn mega-snug" onClick={pressAnte}>
           PICK {(options[selectedOption] || '').toUpperCase()} TO WIN
         </button>
       )}
 
-      {/* The tote, once raising opens: side totals and the pot, batched.
-          Headcounts are public by design at the reveal. */}
+      {/* The tote, once raising opens: the money on each side is on its
+          card; this line is the whole pot, batched. */}
       {!anteOpen && (
         <div className="tote-strip">
-          <span className="tote-side">{options[0]} {market.sides[0]} · {market.counts[0]} in</span>
           {/* Keyed by value: a batch tick remounts the pot so its bump
               animation runs — anonymous heat, never a face (TV theatre
               follows the disclosure levels; see TODO.md, visibility) */}
           <span className="tote-pot" key={market.pot}>Pot {market.pot}</span>
-          <span className="tote-side">{options[1]} {market.sides[1]} · {market.counts[1]} in</span>
         </div>
       )}
 
-      {/* The pick clock (60s or everyone-in), for anyone who hasn't tapped:
-          a quiet meta line for most of the minute, then the loud number
-          for the last 10 seconds — the quiet layer is what makes the
-          last chance read as one. Both voices live in one fixed-height
-          slot (.pick-clock), so the switch shifts nothing on the page.
-          The TV carries it too: the room's shared screen is where a
-          countdown does its work. */}
-      {pickClockRunning && (spectator || mustPick) && (
-        <div className={`pick-clock${tv}`}>
+      {/* The pick clock (60s or everyone-in), for anyone who hasn't
+          tapped. On a phone it is one quiet line that turns red for the
+          last 10 seconds: nothing moves under a thumb. The TV is the
+          room's clock, so there the last 10 seconds are the loud number,
+          in a slot (.pick-clock) tall enough that the switch shifts
+          nothing. */}
+      {pickClockRunning && mustPick && !spectator && !veiled && (
+        <div className={`lock-status${anteLock.secondsLeft <= 10 ? ' urgent' : ''}`}>
+          {anteLock.secondsLeft}s left
+        </div>
+      )}
+      {pickClockRunning && spectator && (
+        <div className="pick-clock tv">
           {anteLock.secondsLeft > 10 ? (
-            <div className={`lock-status${tv}`}>{anteLock.secondsLeft}s to pick your winner</div>
+            <div className="lock-status tv">{anteLock.secondsLeft}s left</div>
           ) : (
-            <div className={`lock-countdown${tv}`}>
+            <div className="lock-countdown tv">
               <span className="lock-count-num">{anteLock.secondsLeft}</span>
               <span className="lock-count-label">Last chance to pick!</span>
             </div>
@@ -203,53 +216,55 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
           show, the contestants, the Players already in — still needs to
           know how long the room has: one quiet line, never the shout */}
       {pickClockRunning && !spectator && !mustPick && (
-        <div className="lock-status">Picks close in {anteLock.secondsLeft}s</div>
+        <div className="lock-status">Raising begins in {anteLock.secondsLeft}s</div>
       )}
 
       {/* The veil: the pick clock has run out here, and the server is
           about to open the market */}
       {veiled && (
-        <div className={`lock-status${tv}`}>🙈 Picks are in — opening the market…</div>
+        <div className={`lock-status${tv}`}>{call ? 'Opening the market…' : '🙈 Picks are in — opening the market…'}</div>
       )}
 
-      {/* My position: the line that re-renders after every press. A
-          contestant's ante was placed for them the moment betting opened. */}
+      {/* My bet: the slip that re-renders after every press, with the raise
+          inside it — one Free Bet per press. A contestant's first bet was
+          placed for them the moment betting opened. */}
       {myBet && (
-        <div className="bet-locked">
-          <span className="bet-line">
-            {/* The stake is keyed by value: a landed raise replays the pop */}
-            ✓ You have <b key={myStake} className="stake-tick">{myStake}</b> on <b>{amContestant ? 'yourself' : options[myChoice]}</b>
-          </span>
-          <span className="bet-line">
-            at <b className="bet-price">{prices[myChoice]}×</b> to win <b>{myToWin}</b>
-          </span>
-        </div>
-      )}
-
-      {/* The raise: one Free Bet per press, under the position line */}
-      {canRaise && (
-        <button
-          className={`mega-btn mega-snug ${cooling ? 'cooling' : ''}`}
-          disabled={cooling}
-          onClick={pressRaise}
+        <BetSlip
+          stake={myStake}
+          side={amContestant ? 'Yourself' : options[myChoice]}
+          toWin={myToWin}
+          price={prices[myChoice]}
+          foot={!raisingOpen ? null
+            : canRaise || pointsLeft === 0 ? <><b>{pointsLeft}</b> Points left to raise with</>
+            : <><b>{pointsLeft}</b> Points left: not enough for another raise</>}
         >
-          RAISE {freeBet} ON {amContestant ? 'YOURSELF' : (options[myChoice] || '').toUpperCase()}
-        </button>
-      )}
-      {amPlayer && !!myBet && !anteOpen && !betsLocked && !canRaise && (
-        <div className="raise-dry">Not enough Points for another raise</div>
+          {canRaise && (
+            <button
+              className={`mega-btn ${cooling ? 'cooling' : ''}`}
+              disabled={cooling}
+              onClick={pressRaise}
+            >
+              RAISE {freeBet}
+            </button>
+          )}
+          {raisingOpen && pointsLeft === 0 && (
+            <button className="mega-btn" disabled>ALL IN</button>
+          )}
+        </BetSlip>
       )}
 
       {/* Status lines around the final lock, as in fixed mode */}
       {challenge.betsLockAt && !betsLocked && (
         <div className={`lock-status${tv}`}>🔒 Betting closes in {betsLock.secondsLeft}s</div>
       )}
-      {betsLocked && !spectator && (
+      {/* A Player's headline already says so */}
+      {betsLocked && !spectator && !call && (
         <div className="lock-status locked">🔒 Bets are locked</div>
       )}
 
       {/* During the ante: who's in, who's still deciding — participation
-          only. No amounts, no sides; the chips retire at the reveal. */}
+          only, and the chip's colour is the whole message. No amounts, no
+          sides; the chips retire at the reveal. */}
       {anteOpen && (
         <div className="bet-chips ante-chips">
           {standings.map((p) => {
@@ -259,10 +274,10 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
             // side hidden, amount fixed, so the pop leaks nothing)
             return (
               <span key={p.id} className={`bet-chip ${anted ? 'placed' : 'waiting'}`}>
-                {p.position === 1 ? <span className="bet-chip-crown">🏆</span> : null}
+                {p.leader ? <span className="bet-chip-crown">🏆</span> : null}
                 <span className="bet-chip-character"><Character pid={p.id} /></span>
                 <span className="bet-chip-name">{p.name}</span>
-                {anted ? <span className="bet-chip-amount">▸ in</span> : null}
+                <span className="sr-only">{anted ? 'in' : 'still to pick'}</span>
               </span>
             )
           })}

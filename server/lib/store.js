@@ -16,8 +16,17 @@ function generatePlayerID() {
   return `p${nextPlayerID++}`;
 }
 
+// Game codes are four characters, read aloud across a room and typed on a
+// phone: no 0/O, 1/I/L to mix up. ~920,000 of them; one in use is skipped.
+const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 function generateGameId() {
-  return Math.random().toString(36).substring(2, 8).toUpperCase();
+  for (;;) {
+    let code = '';
+    for (let i = 0; i < 4; i++) {
+      code += CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)];
+    }
+    if (!gameSessions.has(code)) return code;
+  }
 }
 
 // Names are cut to 20 characters (emoji count as one): longer ones wrap

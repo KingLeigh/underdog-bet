@@ -174,8 +174,8 @@ function CreateGame() {
           </div>
           <div className="cg-help">
             {dynamic
-              ? 'One pot per Challenge: everyone picks a winner — that stakes their Free Bet — then raises move the prices. The house seeds each pot at the opening line.'
-              : 'The Host sets each Challenge’s odds and the house pays the winners.'}
+              ? 'Players can raise their Bet multiple times. The odds are dynamic, based on the Bets placed.'
+              : 'The Host sets each Challenge’s odds and the house pays the winners with new money. Players can only bet once.'}
           </div>
         </section>
 
@@ -212,7 +212,7 @@ function CreateGame() {
             )}
             {dynamic && (
               <Stepper
-                label="House Bet (per Player)"
+                label="Seed Bet (per Player)"
                 value={houseBet}
                 step={1}
                 min={1}
@@ -227,13 +227,13 @@ function CreateGame() {
           <div className="cg-label">Bounty for Challenge winners</div>
           {dynamic ? (
             // Not configurable in Dynamic: every winner's Bounty is the
-            // total House seed (House Bet × Players), set by the server
+            // total House seed (Seed Bet × Players), set by the server
             <div className="cg-help">
-              Every Challenge winner gets the house&rsquo;s whole seed as their Bounty: House Bet × Players.
+              Every Challenge winner gets the house&rsquo;s whole seed as their Bounty: Seed Bet × Players.
             </div>
           ) : (
             <div className="cat-pills bounty-pills">
-              {['None', 'Fixed', 'Average', 'Min', 'Max'].map(option => (
+              {['None', 'Fixed', 'Average', 'Max'].map(option => (
                 <button
                   type="button"
                   key={option}

@@ -58,12 +58,12 @@ function Fight({ m, total, names, mark, editable, onName }) {
       <div className="mm-duel">
         <div className="mm-fighter favorite">
           <span className="mm-fighter-name"><Character pid={m.highId} /> {names[m.highId] || 'Unknown Player'}</span>
-          <span className="mm-fighter-skill">Skill #{m.highSkill}</span>
+          <span className="mm-fighter-skill" title={`Skill #${m.highSkill} in ${m.category}`}>#{m.highSkill}</span>
         </div>
         <div className="mm-vs">VS</div>
         <div className="mm-fighter underdog">
           <span className="mm-fighter-name"><Character pid={m.lowId} /> {names[m.lowId] || 'Unknown Player'}</span>
-          <span className="mm-fighter-skill">Skill #{m.lowSkill}</span>
+          <span className="mm-fighter-skill" title={`Skill #${m.lowSkill} in ${m.category}`}>#{m.lowSkill}</span>
         </div>
       </div>
       {editable ? (
@@ -102,6 +102,7 @@ function Matchmaker() {
   const ready = loaded
     ? readyPlayers(gameState).map(pid => ({ pid, skills: gameState.playerSkillsets[pid] }))
     : []
+  const seated = loaded ? (gameState.players || []).length : 0
   const status = loaded ? scheduleStatus(gameState) : 'none'
   // Everything a schedule is built from. When it changes, every schedule
   // drawn up so far is for a different game.
@@ -229,7 +230,7 @@ function Matchmaker() {
     return (
       <div className="matchmaker">
         <div className="mm-content">
-          <div className="round-strip">Matchmaker</div>
+          <div className="round-strip">Schedule</div>
           <h2>Loading game...</h2>
         </div>
       </div>
@@ -333,20 +334,23 @@ function Matchmaker() {
   return (
     <div className="matchmaker">
       <div className={`mm-content${hasSchedule ? ' wide' : ''}`}>
-        <div className="round-strip">Matchmaker</div>
-        <h1 className="mm-title">Tonight&rsquo;s Schedule</h1>
-        <div className="mm-meta">
+        {/* What the Host is here to do is the headline; how big the night
+            is (or how far along) is the small print above it. Only ready
+            Players are scheduled, so the count says so when someone in the
+            lobby is not. */}
+        <div className="round-strip">
           {waiting
-            ? `${ready.length} ready Player${ready.length === 1 ? '' : 's'}${total ? ` · ${total} Challenge${total === 1 ? '' : 's'}` : ''}`
+            ? `${ready.length >= seated ? ready.length : `${ready.length} of ${seated} ready`} Player${Math.max(ready.length, seated) === 1 ? '' : 's'}${total ? ` · ${total} Challenge${total === 1 ? '' : 's'}` : ''}`
             : `${progress.played} of ${progress.total} played${progress.skipped ? ` · ${progress.skipped} skipped` : ''}`}
         </div>
+        <h1 className="mm-title">{waiting ? 'Create Schedule' : 'Tonight\u2019s Schedule'}</h1>
 
         {!waiting && (
-          <Link className="mm-back" to={home}>← Back to the game</Link>
+          <Link className="back-link" to={home}>← Back to the game</Link>
         )}
 
-        {/* Another schedule is a second opinion, not the next step: a quiet
-            control, with ‹ › back through the ones already drawn up */}
+        {/* The screen's second button: draw up another schedule, with ‹ ›
+            back through the ones already drawn up */}
         {waiting && (
           <div className="mm-shuffle">
             {candidates.list.length > 1 && (
@@ -360,11 +364,11 @@ function Matchmaker() {
             )}
             <button
               type="button"
-              className="mm-shuffle-btn"
+              className="mega-btn violet mm-shuffle-btn"
               onClick={() => { setSaving(null); setNotice(''); solve(candidates.list) }}
               disabled={solving}
             >
-              {solving ? 'Scheduling…' : 'New schedule'}
+              {solving ? 'SCHEDULING…' : 'NEW SCHEDULE'}
             </button>
             {candidates.list.length > 1 && (
               <button
@@ -430,7 +434,7 @@ function Matchmaker() {
           </div>
         )}
         {waiting && !saved && (
-          <Link className="mm-back" to={home}>← Back to the lobby</Link>
+          <Link className="back-link" to={home}>← Back to the lobby</Link>
         )}
         </div>
         </div>

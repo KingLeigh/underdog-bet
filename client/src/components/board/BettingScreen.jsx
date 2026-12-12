@@ -5,6 +5,7 @@ import ChallengeHeader from './ChallengeHeader'
 import FighterDuel from './FighterDuel'
 import ChipBetForm from './ChipBetForm'
 import WinnerForm from './WinnerForm'
+import BetSlip from './BetSlip'
 import CancelChallengeButton from './CancelChallengeButton'
 import useDeadline from '../../hooks/useDeadline'
 import { classicToWin } from '../../lib/odds'
@@ -44,22 +45,25 @@ function BettingScreen({ label, standings, spectator = false }) {
   // server's clock (the flip to "locked" needs no server round trip)
   const { expired: betsLocked, secondsLeft: lockSecondsLeft } = useDeadline(betsLockAt)
 
+  // A Player's phone leads with their own next move (or, with nothing to
+  // do, the state of play). A contestant may only back themselves.
+  const amContestant = contestants.includes(playerId)
+  const call = !amPlayer ? null
+    : betsLocked ? 'Bets Are Locked'
+    : myBet ? 'You\u2019re In'
+    : selectedOption !== null ? 'Place Your Bet'
+    : amContestant ? 'Bet on Yourself'
+    : 'Pick Your Winner'
+
   return (
     <div className="challenge-area">
-      <ChallengeHeader label={label} challenge={challenge} />
+      <ChallengeHeader label={label} challenge={challenge} call={call} spectator={spectator} />
 
       {/* The TV announces what the room is doing, through the Host's
           10-second countdown and on to the lock: one element, so the
           call's slot never empties and the cards never jump */}
       {spectator && (
         <div className="tv-call">{betsLocked ? '🔒 Bets Are Locked' : '🎲 Place Your Bets!'}</div>
-      )}
-
-      {/* The one non-obvious tap on the phone: the cards are the choice.
-          The instruction retires once a winner is picked and the betting
-          console takes over. */}
-      {amPlayer && !myBet && !betsLocked && selectedOption === null && (
-        <div className="pick-winner-hint">Pick a Winner</div>
       )}
 
       <FighterDuel
@@ -78,17 +82,15 @@ function BettingScreen({ label, standings, spectator = false }) {
         </div>
       )}
 
-      {amPlayer && !myBet && betsLocked && (
-        <div className="lock-closed-note">
-          {contestants.includes(playerId) ? '🔒 Betting closed' : '🔒 Betting closed — you sat this one out'}
-        </div>
+      {amPlayer && !myBet && betsLocked && !amContestant && (
+        <div className="lock-closed-note">You sat this one out</div>
       )}
 
       {/* The betting console appears once a winner is picked: one
           instruction on screen at a time */}
       {amPlayer && !myBet && !betsLocked && selectedOption !== null && (
         <ChipBetForm
-          selectedName={selectedOption !== null ? options[selectedOption] : null}
+          selectedName={selectedOption !== null ? (amContestant ? 'Yourself' : options[selectedOption]) : null}
           selectedOdds={selectedOption !== null ? (odds[selectedOption] || 1) : null}
           currentPoints={playerPoints[playerId] !== undefined ? playerPoints[playerId] : 0}
           maxBet={gameState?.maxBet}
@@ -101,21 +103,20 @@ function BettingScreen({ label, standings, spectator = false }) {
       )}
 
       {myBet && (
-        <div className="bet-locked">
-          <span className="bet-line">
-            ✓ You have <b>{myBet.points}</b> on <b>{options[myBet.choice]}</b>
-          </span>
-          <span className="bet-line">
-            at <b className="bet-price">{odds[myBet.choice] || 1}×</b> to win <b>{classicToWin(myBet.points, odds[myBet.choice] || 1)}</b>
-          </span>
-        </div>
+        <BetSlip
+          stake={myBet.points}
+          side={amContestant ? 'Yourself' : options[myBet.choice]}
+          toWin={classicToWin(myBet.points, odds[myBet.choice] || 1)}
+          price={odds[myBet.choice] || 1}
+        />
       )}
 
       {/* Status line for everyone who isn't facing the big countdown */}
       {betsLockAt && !betsLocked && (!amPlayer || !!myBet) && (
         <div className={`lock-status${spectator ? ' tv' : ''}`}>🔒 Betting closes in {lockSecondsLeft}s</div>
       )}
-      {betsLocked && !spectator && (!amPlayer || !!myBet) && (
+      {/* A Player's headline already says so */}
+      {betsLocked && !spectator && !call && (
         <div className="lock-status locked">🔒 Bets are locked</div>
       )}
 
@@ -130,7 +131,7 @@ function BettingScreen({ label, standings, spectator = false }) {
           const secret = contestants.includes(p.id)
           return (
             <span key={p.id} className={`bet-chip ${c ? 'placed' : 'waiting'}`}>
-              {p.position === 1 ? <span className="bet-chip-crown">🏆</span> : null}
+              {p.leader ? <span className="bet-chip-crown">🏆</span> : null}
               <span className="bet-chip-character"><Character pid={p.id} /></span>
               <span className="bet-chip-name">{p.name}</span>
               {c ? <span className="bet-chip-amount">▸ {secret ? '??' : (c.points || 0)}</span> : null}

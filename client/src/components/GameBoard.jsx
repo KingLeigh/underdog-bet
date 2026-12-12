@@ -136,7 +136,7 @@ function GameBoard({ spectator = false }) {
       setPos={setViewPos}
     />
   ) : phase === 'verses' ? (
-    <VersesScreen key={challenge.id} label={challengeLabel} />
+    <VersesScreen key={challenge.id} label={challengeLabel} spectator={spectator} />
   ) : phase === 'resolved' ? (
     <ResultScreen key={challenge.id} standings={standings} openCount={openChallenges.length} />
   ) : gameState.bettingMode === 'dynamic' ? (

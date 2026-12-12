@@ -10,6 +10,9 @@ function Home() {
   const [gameId, setGameId] = useState('')
   const [playerName, setPlayerName] = useState('')
   const [codeError, setCodeError] = useState('')
+  // Most people arrive by an invite link: the code box stays out of the
+  // way until someone asks to join
+  const [joinOpen, setJoinOpen] = useState(false)
   const [character, setCharacter] = useState(null)
   const [taken, setTaken] = useState(new Map())
   const [inviteGame, setInviteGame] = useState(null)
@@ -34,8 +37,15 @@ function Home() {
   // Step one of joining: check the code exists, then show the invite card
   const handleCodeSubmit = async (e) => {
     e.preventDefault()
+    if (!joinOpen) {
+      setJoinOpen(true)
+      return
+    }
     const code = gameId.trim().toUpperCase()
-    if (!code) return
+    if (!code) {
+      setCodeError('Enter the game code')
+      return
+    }
     try {
       const res = await fetch(`/api/games/${code}`)
       if (!res.ok) {
@@ -165,19 +175,24 @@ function Home() {
             HOST A NEW GAME
           </button>
 
-          <div className="home-divider">or join one</div>
-
-          <form onSubmit={handleCodeSubmit} className="join-form">
-            <input
-              type="text"
-              placeholder="GAME CODE"
-              value={gameId}
-              onChange={(e) => { setGameId(e.target.value.toUpperCase()); setCodeError('') }}
-              className="stage-input code-input"
-              maxLength="6"
-              required
-            />
+          <form onSubmit={handleCodeSubmit} className="join-form join-existing">
             <button type="submit" className="mega-btn violet">JOIN EXISTING GAME</button>
+            {joinOpen && (
+              <input
+                type="text"
+                placeholder="GAME CODE"
+                aria-label="Game code"
+                value={gameId}
+                onChange={(e) => { setGameId(e.target.value.toUpperCase()); setCodeError('') }}
+                className="stage-input code-input"
+                // New codes are four characters; a game made before
+                // 2026-12-11 still has six
+                maxLength="6"
+                autoCapitalize="characters"
+                autoComplete="off"
+                autoFocus
+              />
+            )}
             {codeError && <div className="code-error">{codeError}</div>}
           </form>
         </>

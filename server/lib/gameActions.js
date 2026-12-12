@@ -215,6 +215,7 @@ function calculateBountyAmount(game, challenge) {
   }
 
   switch (bountyConfig) {
+    // No longer offered at Setup (2026-12-11): kept for games saved with it
     case 'Min':
       return Math.min(...allBets);
     case 'Max':

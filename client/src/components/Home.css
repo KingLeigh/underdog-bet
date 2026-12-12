@@ -35,12 +35,19 @@
   padding: 1.3rem 3.4rem;
 }
 
-.home-divider {
-  font-weight: 700;
-  font-size: 0.85rem;
-  letter-spacing: 0.3em;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.45);
+/* The second way in, a step below the first */
+.join-existing {
+  margin-top: 0.6rem;
+}
+
+/* The code box flies out under JOIN EXISTING GAME when it is asked for */
+.join-existing .code-input {
+  animation: code-fly-out 0.22s ease-out;
+}
+
+@keyframes code-fly-out {
+  from { opacity: 0; transform: translateY(-0.8rem) scale(0.96); }
+  to { opacity: 1; transform: none; }
 }
 
 .join-form {

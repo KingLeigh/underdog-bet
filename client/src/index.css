@@ -58,3 +58,29 @@ input:focus, select:focus {
   border-color: #4f46e5;
   background: rgba(255, 255, 255, 0.15);
 }
+
+/* On the page for screen readers, not for the eye */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* The quiet way back to where you came from: "← Back to the lobby" */
+.back-link {
+  color: rgba(255, 255, 255, 0.5);
+  font-weight: 700;
+  font-size: 0.9rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.back-link:hover {
+  color: rgba(255, 255, 255, 0.85);
+}

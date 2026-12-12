@@ -29,7 +29,7 @@ function wholeNumber(value, min, max, fallback) {
   return Number.isInteger(value) && value >= min && value <= max ? value : fallback;
 }
 
-const BOUNTIES = ['None', 'Fixed', 'Average', 'Min', 'Max'];
+const BOUNTIES = ['None', 'Fixed', 'Average', 'Max'];
 
 function registerSocketHandlers(io) {
   io.on('connection', (socket) => {

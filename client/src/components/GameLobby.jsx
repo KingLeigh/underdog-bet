@@ -137,38 +137,97 @@ function GameLobby({ spectator = false }) {
   const scheduleFresh = schedule === 'fresh'
   const scheduleStale = schedule === 'stale'
   // The Host's next step is one of two: draw up the schedule, or — it is
-  // saved and still covers everyone ready — start the game. Each is the
-  // screen's one big button in its turn.
+  // saved and still covers everyone ready — start the game.
   const matchmakerUrl = `/game/${gameId}/player/${playerId}/matchmaker`
   const needsSchedule = readyCount >= MIN_PLAYERS && !scheduleFresh
 
-  return (
-    <div className="lobby">
-      <div className="lobby-content">
-        <div className="round-strip">Game Lobby</div>
-        <button className="game-code" onClick={copyGameId} title="Copy the invite link">
-          {gameId}
-        </button>
-        <button className="copy-link" onClick={copyGameId}>
-          {copied ? '✓ Invite link copied!' : 'Copy invite link'}
-        </button>
-        {isHost && (
-          <a
-            className="copy-link tv-link"
-            href={`/tv/${gameId}`}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Open the TV screen
-          </a>
-        )}
+  // Ranking a Skillset is a Player's first job here, and SAVE MY SKILLSET
+  // is then the green button: the Host's own next step waits below it in
+  // violet. With the Skillset saved, the next step leads the screen.
+  const ranking = amPlayer && (!playerSkillsets[playerId] || changingSkillset)
+  const hostCta = `mega-btn start-btn${ranking ? ' violet' : ''}`
 
-        {/* Players (an emcee host is not shown — they have no row in the game) */}
-        <div className="player-chips">
-          {players.map((pid) => (
+  const skillsetForm = (
+    <div className="skillset-stage">
+      <div className="skillset-title">Rank Your Skills</div>
+      <p className="skillset-hint">
+        Tap the Categories in order, from your strongest (1) to your weakest.
+      </p>
+      {changingSkillset && schedule !== 'none' && (
+        <p className="skillset-hint warn">
+          Saving a different Skillset clears the saved schedule: the Host will need to make a new one.
+        </p>
+      )}
+
+      <form onSubmit={handleSubmit}>
+        <div className="skill-cards">
+          {orderedCategories.map((item) => {
+            const isClickable = item.skill === null || item.skill === nextSkill - 1
+            const isLatest = item.skill === nextSkill - 1
+
+            return (
+              <button
+                type="button"
+                key={item.id}
+                className={`skill-card ${item.skill ? 'placed' : ''} ${isLatest ? 'latest' : ''}`}
+                disabled={!isClickable}
+                onClick={() => isClickable && handleCategoryClick(item.id)}
+              >
+                <span className="skill-num">{item.skill ? `#${item.skill}` : '·'}</span>
+                <span className="skill-name">{item.name}</span>
+              </button>
+            )
+          })}
+        </div>
+
+        <button
+          type="submit"
+          className="mega-btn skillset-submit"
+          disabled={!allCategoriesPlaced}
+        >
+          SAVE MY SKILLSET
+        </button>
+        {changingSkillset && (
+          <button type="button" className="back-link skillset-keep" onClick={() => setChangingSkillset(false)}>
+            ← Back to the lobby
+          </button>
+        )}
+      </form>
+    </div>
+  )
+
+  const skillsetSaved = playerSkillsets[playerId] && !changingSkillset && (
+    <div className="skillset-saved">
+      <div className="skillset-saved-label">✓ Your Skillset is saved</div>
+      <ol className="skillset-saved-list">
+        {categories
+          .map(category => ({ category, skill: playerSkillsets[playerId][category] }))
+          .sort((a, b) => a.skill - b.skill)
+          .map(({ category, skill }) => (
+            <li key={category}><b>#{skill}</b> {category}</li>
+          ))}
+      </ol>
+      {!spectator && (
+        <button type="button" className="copy-link skillset-change" onClick={startChangingSkillset}>
+          Change my Skillset
+        </button>
+      )}
+    </div>
+  )
+
+  // Who is here (an emcee Host is not shown — they have no row in the
+  // game). Green is ready, pink is not: the colour is the whole message.
+  const roster = (
+    <>
+      <div className="player-chips">
+        {players.map((pid) => {
+          const ready = !!playerSkillsets[pid]
+          const name = playerNames[pid] || 'Unknown Player'
+          return (
             <div
               key={pid}
-              className={`player-chip ${playerSkillsets[pid] ? 'ready' : 'waiting'}`}
+              className={`player-chip ${ready ? 'ready' : 'waiting'}`}
+              title={`${name}: ${ready ? 'ready' : 'not ready'}`}
             >
               {pid === playerId && !spectator ? (
                 <button
@@ -182,175 +241,123 @@ function GameLobby({ spectator = false }) {
               ) : (
                 <span className="chip-character"><Character pid={pid} /></span>
               )}
-              <span className="chip-name">
-                {playerNames[pid] || 'Unknown Player'}
-              </span>
-              <span className="chip-state">
-                {playerSkillsets[pid] ? '✓ ready' : 'not ready'}
-              </span>
+              <span className="chip-name">{name}</span>
+              <span className="sr-only">{ready ? 'ready' : 'not ready'}</span>
               {isHost && pid !== gameState.host && (
                 <button
                   className="kick-btn"
-                  title={`Remove ${playerNames[pid] || 'Player'} from the game`}
+                  title={`Remove ${name} from the game`}
                   onClick={() => removePlayer(pid)}
                 >
                   ✕
                 </button>
               )}
             </div>
-          ))}
+          )
+        })}
+      </div>
+
+      {/* Your character: tap your own chip's character to swap it for any
+          character nobody else holds */}
+      {amPlayer && !spectator && pickingCharacter && (
+        <div className="lobby-character-picker">
+          <CharacterPicker
+            label={null}
+            value={gameState.playerCharacters?.[playerId]}
+            taken={takenBy(gameState, playerId)}
+            onChange={(id) => {
+              sendGameAction('setCharacter', { character: id })
+              setPickingCharacter(false)
+            }}
+          />
         </div>
+      )}
+    </>
+  )
 
-        {/* Your character: tap your own chip's character (or this link) to swap
-            it for any character nobody else holds */}
-        {amPlayer && !spectator && (
-          <button type="button" className="copy-link character-link" onClick={() => setPickingCharacter(p => !p)}>
-            {pickingCharacter ? 'Done' : 'Change your character'}
-          </button>
-        )}
-        {amPlayer && !spectator && pickingCharacter && (
-          <div className="lobby-character-picker">
-            <CharacterPicker
-              label={null}
-              value={gameState.playerCharacters?.[playerId]}
-              taken={takenBy(gameState, playerId)}
-              onChange={(id) => {
-                sendGameAction('setCharacter', { character: id })
-                setPickingCharacter(false)
-              }}
-            />
-          </div>
-        )}
-
-        {/* Skillset (players only — an emcee host has no Skillset) */}
-        {amPlayer && (!playerSkillsets[playerId] || changingSkillset) && (
-          <div className="skillset-stage">
-            <div className="skillset-title">Your Skillset</div>
-            <p className="skillset-hint">
-              Rank your own ability in these Categories, from strongest (1) to weakest.
+  const nextStep = (
+    <>
+      {/* A ready room with no schedule for it: the schedule is the Host's
+          next step (its screen comes back here once one is saved) */}
+      {isHost && needsSchedule && (
+        <div className="start-area">
+          <Link className={hostCta} to={matchmakerUrl}>
+            CREATE SCHEDULE
+          </Link>
+          {scheduleStale && (
+            <p className="start-note warn">
+              The ready Players changed since the schedule was saved — make a new one to start the game
             </p>
-            {changingSkillset && schedule !== 'none' && (
-              <p className="skillset-hint warn">
-                Saving a different Skillset clears the saved schedule: the Host will need to make a new one.
-              </p>
-            )}
-
-            <form onSubmit={handleSubmit}>
-              <div className="skill-cards">
-                {orderedCategories.map((item) => {
-                  const isClickable = item.skill === null || item.skill === nextSkill - 1
-                  const isLatest = item.skill === nextSkill - 1
-
-                  return (
-                    <button
-                      type="button"
-                      key={item.id}
-                      className={`skill-card ${item.skill ? 'placed' : ''} ${isLatest ? 'latest' : ''}`}
-                      disabled={!isClickable}
-                      onClick={() => isClickable && handleCategoryClick(item.id)}
-                    >
-                      <span className="skill-num">{item.skill ? `#${item.skill}` : '·'}</span>
-                      <span className="skill-name">{item.name}</span>
-                    </button>
-                  )
-                })}
-              </div>
-
-              <button
-                type="submit"
-                className="mega-btn skillset-submit"
-                disabled={!allCategoriesPlaced}
-              >
-                SAVE MY SKILLSET
-              </button>
-              {changingSkillset && (
-                <button type="button" className="copy-link skillset-keep" onClick={() => setChangingSkillset(false)}>
-                  Keep my Skillset
-                </button>
-              )}
-            </form>
-          </div>
-        )}
-
-        {playerSkillsets[playerId] && !changingSkillset && (
-          <div className="skillset-saved">
-            ✓ Skillset saved:&nbsp;
-            {categories
-              .map(category => ({ category, skill: playerSkillsets[playerId][category] }))
-              .sort((a, b) => a.skill - b.skill)
-              .map(({ category, skill }, i) => (
-                <span key={category}>
-                  {i > 0 && ' · '}
-                  <b>#{skill}</b> {category}
-                </span>
-              ))}
-          </div>
-        )}
-        {playerSkillsets[playerId] && !changingSkillset && !spectator && (
-          <button type="button" className="copy-link skillset-change" onClick={startChangingSkillset}>
-            Change my Skillset
-          </button>
-        )}
-
-        <div className="ready-progress">
-          {readyCount} of {players.length} Players ready
+          )}
         </div>
+      )}
 
-        {/* A ready room with no schedule for it: the Matchmaker is the
-            Host's next step (and comes back here when the schedule is saved) */}
-        {isHost && needsSchedule && (
-          <div className="start-area">
-            <Link className="mega-btn violet start-btn" to={matchmakerUrl}>
-              OPEN MATCHMAKER
-            </Link>
-            {scheduleStale ? (
-              <p className="start-note warn">
-                The ready Players changed since the schedule was saved — make a new one to start the game
+      {/* Start / waiting */}
+      {isHost && players.length >= MIN_PLAYERS && !needsSchedule && (
+        <div className="start-area">
+          <button
+            onClick={startGame}
+            className={hostCta}
+            disabled={readyCount < MIN_PLAYERS || !scheduleFresh}
+          >
+            START THE GAME
+          </button>
+          {readyCount < MIN_PLAYERS && (
+            <p className="start-note">Waiting for at least {MIN_PLAYERS} Players to save their Skillsets…</p>
+          )}
+          {scheduleFresh && (
+            <>
+              <p className="start-note ready">
+                Challenge schedule is ready
               </p>
-            ) : (
-              <p className="start-note">Draw up the Challenge schedule, then start the game</p>
-            )}
-          </div>
-        )}
+              <Link className="copy-link schedule-link" to={matchmakerUrl}>
+                Change Schedule
+              </Link>
+            </>
+          )}
+          {readyCount >= MIN_PLAYERS && notReadyCount > 0 && (
+            <p className="start-note warn">
+              Starting now will drop {notReadyCount} not ready Player{notReadyCount === 1 ? '' : 's'}
+              {hostNotReady ? ' — including you. Save your Skillset to play, or start now and run the show as Host only' : ''}
+            </p>
+          )}
+        </div>
+      )}
 
-        {/* Start / waiting */}
-        {isHost && players.length >= MIN_PLAYERS && !needsSchedule && (
-          <div className="start-area">
-            <button
-              onClick={startGame}
-              className="mega-btn start-btn"
-              disabled={readyCount < MIN_PLAYERS || !scheduleFresh}
-            >
-              START THE GAME
-            </button>
-            {readyCount < MIN_PLAYERS && (
-              <p className="start-note">Waiting for at least {MIN_PLAYERS} Players to save their Skillsets…</p>
-            )}
-            {scheduleFresh && (
-              <>
-                <p className="start-note ready">
-                  Challenge schedule is ready
-                </p>
-                <Link className="copy-link schedule-link" to={matchmakerUrl}>
-                  View or change the schedule
-                </Link>
-              </>
-            )}
-            {readyCount >= MIN_PLAYERS && notReadyCount > 0 && (
-              <p className="start-note warn">
-                Starting now will drop {notReadyCount} not ready Player{notReadyCount === 1 ? '' : 's'}
-                {hostNotReady ? ' — including you. Save your Skillset to play, or start now and run the show as Host only' : ''}
-              </p>
-            )}
-          </div>
-        )}
+      {isHost && players.length < MIN_PLAYERS && (
+        ranking ? (
+          // The ranking form holds the headline: this waits as a note
+          <p className="start-note">Invite more Players: you need at least {MIN_PLAYERS} to start</p>
+        ) : (
+          <>
+            <p className="waiting-line">Invite More Players</p>
+            <p className="start-note">You need at least {MIN_PLAYERS} to start</p>
+          </>
+        )
+      )}
 
-        {isHost && players.length < MIN_PLAYERS && (
-          <p className="waiting-line">Share the invite link — you need at least {MIN_PLAYERS} Players</p>
-        )}
+      {/* A Player still ranking has their own job to do first */}
+      {!isHost && !ranking && (
+        <p className="waiting-line">Waiting to Start…</p>
+      )}
+    </>
+  )
 
-        {!isHost && (
-          <p className="waiting-line">Waiting for the game to start…</p>
+  return (
+    <div className="lobby">
+      <div className="lobby-content">
+        <div className="round-strip">Game Lobby</div>
+
+        {/* The TV is the one place the code leads: it is how the room finds
+            the game. On a phone it is a footnote (below). */}
+        {spectator && <div className="game-code">{gameId}</div>}
+
+        {spectator ? (
+          <>{roster}{nextStep}</>
+        ) : ranking ? (
+          <>{skillsetForm}{roster}{nextStep}</>
+        ) : (
+          <>{nextStep}{skillsetSaved}{roster}</>
         )}
 
         {error && <div className="error-message">{error}</div>}
@@ -363,6 +370,34 @@ function GameLobby({ spectator = false }) {
             categories={categories}
           />
         </details>
+
+        {/* The way in, for anyone still to join: tap the code to copy the
+            invite link */}
+        {!spectator && (
+          <div className="lobby-invite">
+            <button type="button" className="invite-code" onClick={copyGameId} title="Copy the invite link">
+              <span className="invite-code-label">Game code</span>
+              <span className="invite-code-value">{gameId}</span>
+              <svg className="invite-code-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                <path
+                  d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"
+                  fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"
+                />
+              </svg>
+            </button>
+            <div className="invite-copied" aria-live="polite">{copied ? '✓ Invite link copied' : ''}</div>
+            {isHost && (
+              <a
+                className="copy-link tv-link"
+                href={`/tv/${gameId}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Open the TV screen
+              </a>
+            )}
+          </div>
+        )}
       </div>
     </div>
   )

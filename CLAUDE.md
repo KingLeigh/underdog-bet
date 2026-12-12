@@ -14,19 +14,32 @@ enough to read from the sofa. When adding or restyling UI, the test is
 - **One star of the screen.** Every screen has a single headline moment in
   display type (Lilita One). Everything else supports it. If two things
   compete for attention, one of them is wrong.
+- **On a phone, the headline is the call.** A Player who glances at their
+  phone must know what to do in two seconds, so the display-type line is
+  an instruction ("Pick Your Winner", "Rank Your Skills") or, with
+  nothing to do, the state ("You're In", "Waiting to Start…") — never a
+  noun label, and two to four words: display type is too loud for a
+  whole sentence. Say it once: no hint lines, and a clock line carries time
+  only. The Challenge's name is the headline on the TV, for a Host who
+  only runs the show, and on VERSES; on a Player's phone it is the quiet
+  line under the call (rule set 2026-12-11).
 - **Money is a headline, never a badge.** Anything about Points — a Bounty,
   a payout, a balance that matters right now — is big, gold (`#fde047`),
   and glowing. Small bordered pills, chips and badges are the opposite of
   Center Stage: they whisper. Do not introduce them for information that
-  matters.
+  matters. One exception: the Bounty before a Challenge is settled is a
+  quiet line (it is the same prize most of the night); it is loud on the
+  result screen, when someone wins it.
 - **Pills are labels on things, not information of their own.** The
   FAVORITE/UNDERDOG tags live on fighter cards as part of the card. A
   standalone pill floating in the layout is a smell.
 - **Show-advancing actions are mega buttons** (`.mega-btn`): full-width,
   plain words only — no leading emoji and no trailing ★ on any CTA
   button (rules set 2026-12-09). Flourish belongs to button styling,
-  never to text characters that can wrap. One per screen at most — it
-  is what the Host does next.
+  never to text characters that can wrap. Two per screen at most, and
+  colour is priority: green is what the Host does next, and a second,
+  lesser action takes another colour (violet). Never two greens (rule
+  set 2026-12-11).
 - **Meta text is Space Mono.** Round strips, Skill ranks, stats columns,
   status lines: small, uppercase, letterspaced, dim. This is the quiet
   layer that makes the loud layer loud.
@@ -43,9 +56,11 @@ Bounty, Free Bet, Favorite, Underdog, Host, Player, Category, Skillset,
 Character, and the two betting modes, Classic and Dynamic. Never "match",
 "coins", "wager", "round" (a Challenge), "stipend" or "safety net" (both
 are the Free Bet now), "game master", "pari-mutuel" on screen (that's
-Dynamic; the code word is `bettingMode: 'dynamic'`), or "ante" on screen
+Dynamic; the code word is `bettingMode: 'dynamic'`), "ante" on screen
 (Players just Pick a winner, which stakes their Free Bet; `ante` stays
-the code word for the phase).
+the code word for the phase), "Matchmaker" on screen (the Host creates
+a schedule; `Matchmaker` stays the code word for that screen), or
+"House Bet" on screen (it is the Seed Bet; `houseBet` in code).
 
 ## Hard-won facts
 

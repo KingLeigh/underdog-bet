@@ -11,8 +11,10 @@ import Character from '../Character'
 // multipliers into the odds slot (the opening line during the ante, the
 // live batched price once raising opens — net, 1dp, the app-wide
 // convention); the FAVORITE/UNDERDOG tags and the card order stay with
-// the opening line either way.
-function FighterDuel({ challenge, interactive = false, selectedOption = null, myBet = null, onPick = () => {}, prices = null, oddsNote = 'payout' }) {
+// the opening line either way. `opening` says the price quoted is where
+// the market opens ("opens at 3×") rather than what it pays; `pools`
+// carries the Points bet on each side once the market is open.
+function FighterDuel({ challenge, interactive = false, selectedOption = null, myBet = null, onPick = () => {}, prices = null, opening = false, pools = null }) {
   const { playerId, playerSkillsets } = useGame()
 
   const options = challenge.options || []
@@ -51,13 +53,24 @@ function FighterDuel({ challenge, interactive = false, selectedOption = null, my
     >
       <span className="fighter-head">
         <span className="character"><Character pid={contestants[f.idx] || f.name} /></span>
-        <span className="fighter-name">{f.name}</span>
+        <span className="fighter-name">
+          {f.name}
+          {skillFor(f.idx) ? (
+            <span className="fighter-skill" title={`Skill #${skillFor(f.idx)} in ${category}`}> #{skillFor(f.idx)}</span>
+          ) : null}
+        </span>
       </span>
       <span className={`fighter-tag ${f.odds === other.odds ? 'even' : (f.odds < other.odds ? 'favorite' : 'underdog')}`}>
         {tagFor(f, other)}
       </span>
-      <span className="fighter-odds">{prices ? prices[f.idx] : f.odds}× <span className="odds-word">{oddsNote}</span></span>
-      {skillFor(f.idx) ? <span className="fighter-skill">Skill #{skillFor(f.idx)}</span> : null}
+      <span className="fighter-odds">
+        {opening ? <span className="odds-word">opens at</span> : null}
+        {prices ? prices[f.idx] : f.odds}×
+        {opening ? null : <span className="odds-word">payout</span>}
+      </span>
+      {pools ? (
+        <span className="fighter-pool"><b>{pools[f.idx]}</b> bet</span>
+      ) : null}
     </button>
   )
 

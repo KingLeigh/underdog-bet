@@ -24,6 +24,7 @@ describe('orderStandings', () => {
       d: st(1, 2, 80) // same as a, more bet
     }
     expect(order(orderStandings(players, stats))).toBe('b:1 c:2 d:3 a:4')
+    expect(orderStandings(players, stats).filter(p => p.leader).map(p => p.id)).toEqual(['b'])
   })
 
   it('shares a position only when everything is level, listing by name', () => {
@@ -33,6 +34,8 @@ describe('orderStandings', () => {
       { id: 'x', name: 'Max', points: 80 }
     ]
     expect(order(orderStandings(players, {}))).toBe('y:1 z:1 x:3')
+    // a shared lead is nobody's trophy
+    expect(orderStandings(players, {}).filter(p => p.leader)).toEqual([])
   })
 })
 
