@@ -885,6 +885,24 @@
   color: rgba(255, 255, 255, 0.55);
 }
 
+/* The pick clock's slot: tall enough for the loud last-10-seconds voice
+   (4.2rem number + label), held at that height while the quiet line is
+   showing, so the switch between voices never shifts the page under a
+   thumb. The children's own top margins are folded into the slot's. */
+.pick-clock {
+  margin-top: 1.4rem;
+  height: 6.4rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.pick-clock > .lock-status,
+.pick-clock > .lock-countdown {
+  margin-top: 0;
+}
+
 .host-lock {
   margin-top: 1.8rem;
 }

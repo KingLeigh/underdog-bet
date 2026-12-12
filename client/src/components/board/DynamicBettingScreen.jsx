@@ -155,6 +155,18 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
         oddsNote={anteOpen ? 'opening line' : 'payout'}
       />
 
+      {/* THE pick button sits directly under the cards and ABOVE the pick
+          clock: the two things a player taps under pressure never move
+          when the clock changes voice at 10 seconds. (The pick and the
+          raise are the same press underneath — placeBet, one Free Bet —
+          but the pick talks no money: picking a winner IS the stake, and
+          the position line is the receipt.) */}
+      {canAnte && (
+        <button className="mega-btn mega-snug" onClick={pressAnte}>
+          PICK {(options[selectedOption] || '').toUpperCase()} TO WIN
+        </button>
+      )}
+
       {/* The tote, once raising opens: side totals and the pot, batched.
           Headcounts are public by design at the reveal. */}
       {!anteOpen && (
@@ -168,11 +180,21 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
         </div>
       )}
 
-      {/* The pick clock (60s or everyone-in), for anyone who hasn't tapped */}
+      {/* The pick clock (60s or everyone-in), for anyone who hasn't tapped:
+          a quiet meta line for most of the minute, then the loud number
+          for the last 10 seconds — the quiet layer is what makes the
+          last chance read as one. Both voices live in one fixed-height
+          slot (.pick-clock), so the switch shifts nothing on the page. */}
       {anteOpen && amPlayer && !myBet && challenge.anteLockAt && !anteLock.expired && (
-        <div className="lock-countdown">
-          <span className="lock-count-num">{anteLock.secondsLeft}</span>
-          <span className="lock-count-label">to pick your winner</span>
+        <div className="pick-clock">
+          {anteLock.secondsLeft > 10 ? (
+            <div className="lock-status">{anteLock.secondsLeft}s to pick your winner</div>
+          ) : (
+            <div className="lock-countdown">
+              <span className="lock-count-num">{anteLock.secondsLeft}</span>
+              <span className="lock-count-label">Last chance to pick!</span>
+            </div>
+          )}
         </div>
       )}
 
@@ -195,14 +217,7 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
         </div>
       )}
 
-      {/* THE button: the pick and the raise are the same press underneath
-          (placeBet, one Free Bet), but the pick talks no money — picking a
-          winner IS the stake, and the position line is the receipt */}
-      {canAnte && (
-        <button className="mega-btn mega-snug" onClick={pressAnte}>
-          PICK {(options[selectedOption] || '').toUpperCase()} TO WIN
-        </button>
-      )}
+      {/* The raise: one Free Bet per press, under the position line */}
       {canRaise && (
         <button
           className={`mega-btn mega-snug ${cooling ? 'cooling' : ''}`}
