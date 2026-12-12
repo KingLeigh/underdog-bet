@@ -142,20 +142,22 @@ function armAnteTimer(io, game) {
   anteTimers.set(game.id, t);
 }
 
+// Off the roster and the standings: everything a seat at the table holds.
+// The name stays, so whoever leaves can still be told apart from a stranger.
+function leaveRoster(game, playerId) {
+  game.players = game.players.filter(id => id !== playerId);
+  delete game.playerPoints[playerId];
+  delete game.playerSkillsets[playerId];
+  if (game.playerCharacters) delete game.playerCharacters[playerId];
+  if (game.challengesPlayed) delete game.challengesPlayed[playerId];
+}
+
 // Remove a player from a game entirely (host kick, or dropped at game start
 // for not saving a Skillset). Notifies the removed player and detaches
 // them from the game so a later join with the same name starts fresh.
 function removePlayerFromGame(io, game, playerId, reason) {
-  game.players = game.players.filter(id => id !== playerId);
-  delete game.playerPoints[playerId];
+  leaveRoster(game, playerId);
   delete game.playerNames[playerId];
-  delete game.playerSkillsets[playerId];
-  if (game.playerCharacters) {
-    delete game.playerCharacters[playerId];
-  }
-  if (game.challengesPlayed) {
-    delete game.challengesPlayed[playerId];
-  }
 
   if (game.challenge) {
     // Any stake they had in flight comes back before the balance leaves
@@ -178,12 +180,7 @@ function removePlayerFromGame(io, game, playerId, reason) {
 // standings, name and seat at the controls kept. Exactly the state
 // createGame builds for hostPlays: false.
 function benchHost(game) {
-  const hostId = game.host;
-  game.players = game.players.filter(id => id !== hostId);
-  delete game.playerPoints[hostId];
-  delete game.playerSkillsets[hostId];
-  if (game.playerCharacters) delete game.playerCharacters[hostId];
-  if (game.challengesPlayed) delete game.challengesPlayed[hostId];
+  leaveRoster(game, game.host);
 }
 
 // Recompute whether every (remaining) player has saved a Skillset
@@ -227,6 +224,25 @@ function calculateBountyAmount(game, challenge) {
     default:
       return null;
   }
+}
+
+const round2 = x => Math.round(x * 100) / 100;
+
+// The Underdog's odds for a scheduled Challenge. Classic: the Host's choice
+// when sent (0.5 steps, 1x-10x), else derived from the Skill gap (1 + 0.5
+// per Skill, capped at 4x). Dynamic: the opening line IS the Skills ratio,
+// lowSkill / highSkill (decided 2026-12-09) — any 2dp value from 1x to 10x,
+// so #3 v #4 opens at 1.33, not on a Classic half-step. Unsent or junk
+// falls back to the ratio off the schedule.
+function openingDogOdds(game, m, requested) {
+  const inRange = Number.isFinite(requested) && requested >= 1 && requested <= 10;
+  if (isDynamic(game)) {
+    if (inRange) return round2(requested);
+    const ratio = m.lowSkill / Math.max(1, m.highSkill);
+    return Number.isFinite(ratio) ? Math.min(10, Math.max(1, round2(ratio))) : 2;
+  }
+  if (inRange && Number.isInteger(requested * 2)) return requested;
+  return Math.min(4, 1 + 0.5 * Math.max(1, Number.isFinite(m.gap) ? m.gap : 1));
 }
 
 // No night runs this long; the bound only stops a hand-built request from
@@ -379,10 +395,8 @@ function processGameAction(io, game, action, payload, playerID) {
         const existing = challenge.bets[playerID];
         if (challenge.phase === 'ante') {
           // The blind ante: exactly the Free Bet, exactly once. The deal
-          // precedes the ante (a cancelled Challenge hands its deal back
-          // and is dealt again when it reopens), so it always fits the
-          // balance; the check is the rule stated, not a reachable refusal.
-          if (existing || points !== (game.freeBet || 0) || points > balance) {
+          // precedes the ante, so it always fits the balance.
+          if (existing || points !== (game.freeBet || 0)) {
             return game;
           }
           challenge.bets[playerID] = { choice, points };
@@ -403,7 +417,7 @@ function processGameAction(io, game, action, payload, playerID) {
           // The pick and the raise are the same message, so the phone says
           // which it meant. A pick (raise: false) that arrives after the
           // pick clock has already put this Player on the Favorite is late,
-          // not a raise: it used to double their stake on the buzzer.
+          // not a raise, and must not double their stake on the buzzer.
           if (raise === false) {
             return game;
           }
@@ -522,28 +536,7 @@ function processGameAction(io, game, action, payload, playerID) {
         return game;
       }
       const options = [game.playerNames[m.highId], game.playerNames[m.lowId]];
-      // Underdog odds. Classic: the host's choice when sent (0.5 steps,
-      // 1x-10x), else derived from the Skill gap (1 + 0.5 per Skill,
-      // capped at 4x). Dynamic: the opening line IS the Skills ratio,
-      // lowSkill / highSkill (decided 2026-12-09) — any 2dp value from 1x
-      // to 10x, so #3 v #4 opens at 1.33, not the half-step Classic would
-      // have forced it to. (The half-step rule used to apply to both
-      // modes and silently replaced the line the Host had just been
-      // shown.) Unsent or junk falls back to the ratio off the schedule.
-      const requested = payload && payload.dogOdds;
-      const inRange = Number.isFinite(requested) && requested >= 1 && requested <= 10;
-      const gap = Number.isFinite(m.gap) ? m.gap : 1;
-      let dogOdds;
-      if (isDynamic(game)) {
-        const ratio = m.lowSkill / Math.max(1, m.highSkill);
-        dogOdds = inRange
-          ? Math.round(requested * 100) / 100
-          : (Number.isFinite(ratio) ? Math.min(10, Math.max(1, Math.round(ratio * 100) / 100)) : 2);
-      } else {
-        dogOdds = inRange && Math.round(requested * 2) === requested * 2
-          ? requested
-          : Math.min(4, 1 + 0.5 * Math.max(1, gap));
-      }
+      const dogOdds = openingDogOdds(game, m, payload && payload.dogOdds);
       // The challenge opens on the VERSES screen: contestants, labels and
       // payouts on show while the host introduces them. Bets (and the
       // Free Bet) wait for openBetting. In dynamic mode the same dogOdds
@@ -584,11 +577,9 @@ function processGameAction(io, game, action, payload, playerID) {
     case 'openBetting': {
       // Host opens betting after the VERSES screen (contestants on stage,
       // rules explained). The Free Bet is dealt to every player as betting
-      // opens, once per scheduled Challenge: a cancelled Challenge hands
-      // its deal back (see cancelChallenge) and is dealt again when it
-      // reopens. The Result screen stays pre-deal (it shows
-      // only what the Challenge itself did); the credit lands with the next
-      // betting screen.
+      // opens, once per Challenge played (see cancelChallenge for a reopen).
+      // The Result screen stays pre-deal (it shows only what the Challenge
+      // itself did); the credit lands with the next betting screen.
       const challenge = game.challenge;
       challenge.phase = isDynamic(game) ? 'ante' : 'betting';
       const freeBet = game.freeBet || 0;
@@ -601,8 +592,7 @@ function processGameAction(io, game, action, payload, playerID) {
       if (isDynamic(game)) {
         // Dynamic: contestants are anted on themselves the moment the ante
         // opens — their side and amount are both forced, so the tap would
-        // decide nothing, and they're busy getting ready to compete. (The
-        // deal above always covers it: a reopened Challenge is dealt again.)
+        // decide nothing, and they're busy getting ready to compete.
         for (const idx of [0, 1]) {
           const cid = challenge.contestants[idx];
           if (game.players.includes(cid)) {
@@ -640,20 +630,17 @@ function processGameAction(io, game, action, payload, playerID) {
       return game;
     }
 
-    case 'cancelChallenge':
-    {
+    case 'cancelChallenge': {
       // Host cancels the live challenge - no points awarded or lost, and
       // any escrowed stakes come back (fixed mode never escrows)
       const cancelled = game.challenge;
       ledger.releaseEscrow(game, cancelled);
       // A cancelled Challenge never happened, so its Free Bet goes back
       // too, and is dealt again if the Challenge reopens: still exactly
-      // one Free Bet per Challenge played. (Until 2026-12-11 the deal
-      // stayed out and the reopen skipped it — so a Player who went bust
-      // in between was anted a Free Bet they no longer held, and could
-      // win Points from nothing.)
+      // one Free Bet per Challenge played (decided 2026-12-11; before that
+      // the deal stayed out and the reopen skipped it).
       const freeBet = game.freeBet || 0;
-      if (freeBet > 0 && cancelled.number && game.freeBetPaidFor && game.freeBetPaidFor[cancelled.number]) {
+      if (game.freeBetPaidFor && game.freeBetPaidFor[cancelled.number]) {
         ledger.recall(game, freeBet);
         delete game.freeBetPaidFor[cancelled.number];
         console.log(`Game ${game.id}: free bet of ${freeBet} handed back`);

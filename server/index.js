@@ -70,10 +70,10 @@ persistence
 // Heroku restarts the dyno with SIGTERM on every deploy (and about once a
 // day), then waits 30 seconds. Snapshot writes are fire-and-forget, so
 // without this the process died with the last action's write still in
-// flight — the game came back one tap behind (the 2026-12-11 restart
-// pass: 6 of 16 kills within 3ms of OPEN THE BETTING restored the VERSES
-// screen). Finish the queued writes, then go. A hard crash can still lose
-// that last write; what it restores is always one whole earlier moment.
+// flight and the game came back one tap behind. Stop taking taps (the
+// phones reconnect to the next process by themselves), finish the queued
+// writes, then go. A hard crash can still lose that last write; what it
+// restores is always one whole earlier moment.
 let stopping = false;
 process.on('SIGTERM', () => {
   if (stopping) return;
@@ -81,6 +81,8 @@ process.on('SIGTERM', () => {
   console.log('SIGTERM: saving games before exit');
   // Never outstay the grace period on a database that has stopped answering
   setTimeout(() => process.exit(0), 5000).unref();
+  // First, so no tap is shown to the room after the last save has been cut
+  io.close();
   persistence.close()
     .catch(err => console.error('Flush on exit failed:', err.message))
     .finally(() => process.exit(0));

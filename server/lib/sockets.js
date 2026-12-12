@@ -35,10 +35,9 @@ function registerSocketHandlers(io) {
   io.on('connection', (socket) => {
     // Every handler runs behind this guard. socket.io does not catch a
     // listener that throws, and an uncaught throw exits the process —
-    // every game in memory gone because of one malformed packet (found in
-    // the 2026-12-11 pre-launch pass: a bare socket.emit('gameAction')
-    // was enough). A handler always receives an object, and a throw costs
-    // only the packet that caused it.
+    // every game in memory gone because of one malformed packet (a bare
+    // socket.emit('gameAction') was enough). A handler always receives an
+    // object, and a throw costs only the packet that caused it.
     const on = (event, handler) => {
       socket.on(event, (data) => {
         try {
@@ -49,11 +48,9 @@ function registerSocketHandlers(io) {
       });
     };
 
-    // The server's clock, for phones whose own is wrong. Every deadline in
-    // game state (anteLockAt, betsLockAt) is server time; a client asks
-    // once per connection and counts down against the answer instead of
-    // its own Date.now() (a phone 90 seconds fast used to see the pick
-    // clock already expired and could never pick).
+    // The server's clock, for phones whose own is wrong: every deadline in
+    // game state (anteLockAt, betsLockAt) is server time (see
+    // client/src/lib/clock.js).
     socket.on('timeSync', (ack) => {
       if (typeof ack === 'function') ack(Date.now());
     });

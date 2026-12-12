@@ -907,11 +907,6 @@
   font-size: clamp(1rem, 2vw, 1.6rem);
 }
 
-.pick-clock:has(> .lock-countdown.tv),
-.pick-clock:has(> .lock-status.tv) {
-  height: clamp(6.4rem, 13vw, 10rem);
-}
-
 /* The pick clock's slot: tall enough for the loud last-10-seconds voice
    (4.2rem number + label), held at that height while the quiet line is
    showing, so the switch between voices never shifts the page under a
@@ -928,6 +923,11 @@
 .pick-clock > .lock-status,
 .pick-clock > .lock-countdown {
   margin-top: 0;
+}
+
+/* The TV's voices are bigger, so its slot is too */
+.pick-clock.tv {
+  height: clamp(6.4rem, 13vw, 10rem);
 }
 
 .host-lock {

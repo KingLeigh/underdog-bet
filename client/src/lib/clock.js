@@ -1,9 +1,9 @@
 // The server's clock. Every deadline in game state (the pick clock, the
 // bet lock) is a server timestamp, so every countdown and every "is it
 // closed yet?" must be read against the server's time, not the phone's.
-// A phone 90 seconds fast used to see the pick clock already expired and
-// could never pick; a Host 5 minutes slow waited 5 minutes for the
-// "Who won?" form (found in the 2026-12-11 pre-launch pass).
+// Read against its own clock, a phone 90 seconds fast sees the pick clock
+// already expired and can never pick; a Host 5 minutes slow waits 5
+// minutes for the "Who won?" form.
 //
 // The phone asks once per connection ('timeSync', answered with the
 // server's Date.now()) and keeps the difference. Half the round trip is

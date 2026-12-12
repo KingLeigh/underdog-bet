@@ -7,6 +7,7 @@ import ChipBetForm from './ChipBetForm'
 import WinnerForm from './WinnerForm'
 import CancelChallengeButton from './CancelChallengeButton'
 import useDeadline from '../../hooks/useDeadline'
+import { classicToWin } from '../../lib/odds'
 
 // Phases 'betting' and 'locking': the market is open. Players pick a side
 // and stack chips; the host locks the bets ('locking' starts the 10-second
@@ -41,22 +42,17 @@ function BettingScreen({ label, standings, spectator = false }) {
 
   // The bet lock: a deadline in game state, counted down against the
   // server's clock (the flip to "locked" needs no server round trip)
-  const lock = useDeadline(betsLockAt)
-  const betsLocked = lock.expired
-  const lockSecondsLeft = lock.secondsLeft
+  const { expired: betsLocked, secondsLeft: lockSecondsLeft } = useDeadline(betsLockAt)
 
   return (
     <div className="challenge-area">
       <ChallengeHeader label={label} challenge={challenge} />
 
       {/* The TV announces what the room is doing, through the Host's
-          10-second countdown and on to the lock: the call's slot never
-          empties, so the cards never jump */}
-      {spectator && !betsLocked && (
-        <div className="tv-call">🎲 Place Your Bets!</div>
-      )}
-      {spectator && betsLocked && (
-        <div className="tv-call">🔒 Bets Are Locked</div>
+          10-second countdown and on to the lock: one element, so the
+          call's slot never empties and the cards never jump */}
+      {spectator && (
+        <div className="tv-call">{betsLocked ? '🔒 Bets Are Locked' : '🎲 Place Your Bets!'}</div>
       )}
 
       {/* The one non-obvious tap on the phone: the cards are the choice.
@@ -110,7 +106,7 @@ function BettingScreen({ label, standings, spectator = false }) {
             ✓ You have <b>{myBet.points}</b> on <b>{options[myBet.choice]}</b>
           </span>
           <span className="bet-line">
-            at <b className="bet-price">{odds[myBet.choice] || 1}×</b> to win <b>{Math.ceil(myBet.points * (odds[myBet.choice] || 1))}</b>
+            at <b className="bet-price">{odds[myBet.choice] || 1}×</b> to win <b>{classicToWin(myBet.points, odds[myBet.choice] || 1)}</b>
           </span>
         </div>
       )}

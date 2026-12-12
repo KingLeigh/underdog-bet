@@ -227,12 +227,13 @@ export function GameProvider({ children, socket }) {
   }
 
   // Betting and Challenge actions
-  // A tap says which Challenge it was made on, and (Dynamic) whether it
-  // was the PICK or a RAISE — they are the same message underneath, and
+  // A tap says which Challenge it was made on, and (Dynamic only: Classic
+  // sends no label) whether it was the PICK or a RAISE — they are the same
+  // message underneath, and
   // without the label a pick that lands just after the pick clock would
   // count as a raise, and a tap replayed after a reconnect could land on
   // the next Challenge.
-  const placeBet = (choice, points, raise = false) => {
+  const placeBet = (choice, points, raise) => {
     sendGameAction('placeBet', { choice, points, raise, challengeId: state.gameState?.challenge?.id })
   }
 

@@ -7,8 +7,9 @@ import { serverNow } from '../lib/clock'
 // ticks, so a movement can never be pinned on whoever just tapped — the
 // one genuinely new mechanism of Dynamic mode (see TODO.md, visibility).
 // Buckets are floor(now / 4s) of the SERVER's clock (lib/clock), so every
-// screen in the room ticks together whatever its own clock says. Your OWN stake is folded in live: your press shows
-// to you immediately, and leaks nothing of anyone else's unbatched raises.
+// screen in the room ticks together whatever its own clock says. Your OWN
+// stake is folded in live: your press shows to you immediately, and leaks
+// nothing of anyone else's unbatched raises.
 // Pure presentation: the server broadcasts full state regardless, same
 // stance as fixed mode's hidden contestant amounts.
 
@@ -30,9 +31,7 @@ export default function useBatchedPool(challenge, playerId) {
   // The reveal is its own snapshot. The picks are blind, so nothing is
   // batched while they come in; the moment the market opens the tote must
   // hold every pick. (Keyed on the bucket alone, the first frames of the
-  // market were drawn from a copy up to 4 seconds old: a partial pot, a
-  // wrong "to win" — and then the missing picks landed as a second lump
-  // that was, on an everyone-in reveal, exactly the last Player to tap.)
+  // market would draw a pre-reveal copy up to 4 seconds old.)
   const open = challenge.phase !== 'ante'
   const snapRef = useRef(null)
   if (

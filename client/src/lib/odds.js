@@ -19,3 +19,10 @@ export function openingLine(odds) {
   const d = (odds || [1, 1])[1] || 1
   return [Math.round((1 / d) * 10) / 10, Math.round(d * 10) / 10]
 }
+
+// What a Classic Bet pays if it lands: the stake times the side's odds,
+// rounded UP (winners are always made whole — at least +1 Point). The
+// same rule as the server's payout, in the one place the phone states it.
+export function classicToWin(stake, odds) {
+  return Math.ceil(stake * odds)
+}

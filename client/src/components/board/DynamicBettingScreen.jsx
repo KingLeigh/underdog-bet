@@ -119,22 +119,23 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
   // The TV reads from across the room: its clock and status lines get
   // the room-sized voice (.lock-status.tv)
   const tv = spectator ? ' tv' : ''
+  // The pick clock is on screen for as long as it is counting; who it is
+  // loud for is whoever still has a winner to pick (and the TV)
+  const mustPick = amPlayer && !myBet
+  const pickClockRunning = anteOpen && anteLock.secondsLeft !== null
 
   return (
     <div className="challenge-area">
       <ChallengeHeader label={label} challenge={challenge} />
 
       {/* The TV announces what the room is doing */}
-      {spectator && anteOpen && !veiled && (
-        <div className="tv-call">🎯 Pick Your Winner!</div>
-      )}
       {/* ...through the Host's final 10 seconds too, and on to the lock:
-          the call's slot never empties, so the cards never jump */}
-      {spectator && !anteOpen && !betsLocked && (
-        <div className="tv-call">📈 Raise Your Bets!</div>
-      )}
-      {spectator && !anteOpen && betsLocked && (
-        <div className="tv-call">🔒 Bets Are Locked</div>
+          one element, so the call's slot never empties and the cards
+          never jump (only the veil, below, takes its place) */}
+      {spectator && !veiled && (
+        <div className="tv-call">
+          {anteOpen ? '🎯 Pick Your Winner!' : betsLocked ? '🔒 Bets Are Locked' : '📈 Raise Your Bets!'}
+        </div>
       )}
 
       {/* The one non-obvious tap on the phone: the cards are the choice */}
@@ -186,8 +187,8 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
           slot (.pick-clock), so the switch shifts nothing on the page.
           The TV carries it too: the room's shared screen is where a
           countdown does its work. */}
-      {anteOpen && (spectator || (amPlayer && !myBet)) && challenge.anteLockAt && !anteLock.expired && (
-        <div className="pick-clock">
+      {pickClockRunning && (spectator || mustPick) && (
+        <div className={`pick-clock${tv}`}>
           {anteLock.secondsLeft > 10 ? (
             <div className={`lock-status${tv}`}>{anteLock.secondsLeft}s to pick your winner</div>
           ) : (
@@ -201,7 +202,7 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
       {/* Everyone who has nothing left to tap — the Host running the
           show, the contestants, the Players already in — still needs to
           know how long the room has: one quiet line, never the shout */}
-      {anteOpen && !spectator && !(amPlayer && !myBet) && challenge.anteLockAt && !anteLock.expired && (
+      {pickClockRunning && !spectator && !mustPick && (
         <div className="lock-status">Picks close in {anteLock.secondsLeft}s</div>
       )}
 

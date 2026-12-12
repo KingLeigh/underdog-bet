@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { classicToWin } from '../../lib/odds'
 
 // Additive chip betting: chips stack (5 then 10 = 15), clamped at the max.
 // selectedOdds (the picked side's payout) drives the live win preview.
@@ -29,7 +30,7 @@ function ChipBetForm({ selectedName, selectedOdds, currentPoints, maxBet, freeBe
   // What this bet pays if it lands, at the picked side's price — the same
   // numbers the position line shows once the bet is placed
   const winPreview = selectedName !== null && selectedOdds && bet > 0
-    ? Math.ceil(bet * selectedOdds)
+    ? classicToWin(bet, selectedOdds)
     : null
 
   return (

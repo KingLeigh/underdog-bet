@@ -132,7 +132,7 @@ function GameLobby({ spectator = false }) {
   const notReadyCount = players.length - readyCount
   // A playing Host who hasn't ranked their Categories is one of the "not
   // ready": the start benches them to Host only (never removes them)
-  const hostNotReady = isHost && players.includes(playerId) && !playerSkillsets[playerId]
+  const hostNotReady = isHost && amPlayer && !playerSkillsets[playerId]
   const savedFor = [...(gameState?.scheduleFor || [])].sort()
   const hasSchedule = Array.isArray(gameState?.schedule) && gameState.schedule.length > 0
   const inSchedule = new Set((gameState?.schedule || []).flatMap(m => [m.highId, m.lowId]))
