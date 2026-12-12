@@ -2,28 +2,30 @@
 
 A real-time multiplayer betting game built with Node.js, Socket.IO, and React.
 
+**Play it live at [underdogs.party](https://underdogs.party).**
+
 ## Features
 
 - **Real-time multiplayer gaming** using Socket.IO
 - **Game lobby system** for creating and joining games
 - **Player reconnection** support with 5-minute timeout
-- **Matchmaker schedule** - every Player orders the Categories into a Skillset, and the Matchmaker pairs a Favorite with an Underdog for each Challenge
-- **Betting** - everyone bets Points on each Challenge at the Host's odds
+- **Scheduling** - every Player orders the Categories into a Skillset, and the schedule pairs a Favorite with an Underdog for each Challenge
+- **Betting** - two modes: everyone bets Points at the Host's odds (Classic), or against one shared pot (Dynamic)
 
 ## How a game runs
 
 1. **The Host creates a game** with 2 or more Categories and a number of Challenges in each
 2. **Players join** and each saves a **Skillset**: their own order of the Categories, strongest first (Skill #1, #2…)
-3. **The Host makes a schedule** in the Matchmaker and saves it, then starts the game
+3. **The Host makes a schedule** and saves it, then starts the game
 4. **Each Challenge**: the Host sets the Underdog's odds and starts it, everyone bets, the Host locks bets and confirms the winner
 5. **The Host finishes the game** once every scheduled Challenge is played or abandoned, and the Winner screen shows the standings
 
 ### Betting rules
-- **Bets are limited to your Points**: a Player can never bet more than they hold (optionally capped by the game's Max Bet)
-- **Safety Net** (configurable, default 10): losses stop at the Safety Net, so nobody can bust out of betting. A Player at the Safety Net can still bet everything risk-free. Set it to 0 to allow busting.
-- **Payouts**: a winning bet gains the stake × the odds; a losing bet loses the stake (stopping at the Safety Net). A Bounty can add Points for the Challenge winner.
+- **Bets are limited to your Points**: a Player can never bet more than they hold (optionally capped by the game's Max Bet in Classic; Dynamic has no cap because the market self-caps)
+- **Free Bet** (configurable, default 10): Points dealt to every Player as each Challenge's betting opens, so even a busted Player is back in the game. In Dynamic, Picking a winner stakes exactly the Free Bet. Set it to 0 for no deal (Classic only — Dynamic needs at least 1).
+- **Payouts**: a winning bet gains the stake × the odds; a losing bet loses the stake — losses are never softened, and a Player can bust. A Bounty can add Points for the Challenge winner.
 
-The vocabulary (Challenge, Points, Safety Net, Skillset, Character…) is the same in the code as on screen.
+The vocabulary (Challenge, Points, Free Bet, Skillset, Character…) is the same in the code as on screen.
 
 ## Getting Started
 
@@ -77,6 +79,11 @@ the protocol/pure-logic layers only, so they should survive UI iteration.
 
 ## Deployment to Heroku
 
+The production app serves [underdogs.party](https://underdogs.party): the
+domain is registered at Cloudflare, whose DNS points a flattened CNAME
+(DNS-only, not proxied) at Heroku's DNS target, and Heroku's Automatic
+Certificate Management keeps the HTTPS certificate renewed.
+
 ### Prerequisites
 
 - Heroku CLI installed
@@ -120,7 +127,7 @@ the protocol/pure-logic layers only, so they should survive UI iteration.
 2. **Wait in the lobby** for other players to join
 3. **Start the game** when ready (minimum 2 players)
 4. **Play the scheduled Challenges**, betting on each
-5. **Track Points** on the standings (losses stop at the game's Safety Net)
+5. **Track Points** on the standings (the Free Bet deals fresh Points as each Challenge opens)
 
 ## API Endpoints
 

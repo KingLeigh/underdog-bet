@@ -101,6 +101,13 @@ function GameLobby({ spectator = false }) {
     setChangingSkillset(false)
   }
 
+  // The address the room reads off the TV: the real domain, even for
+  // someone who opened the show on the old herokuapp.com address.
+  // localhost stays itself so a dev game's join code is honest.
+  const joinHost = window.location.host.endsWith('.herokuapp.com')
+    ? 'underdogs.party'
+    : window.location.host
+
   const copyGameId = () => {
     const fullUrl = `${window.location.origin}?game=${gameId}`
     navigator.clipboard.writeText(fullUrl)
@@ -354,7 +361,7 @@ function GameLobby({ spectator = false }) {
           <>
             <div className="round-strip">A Gambling Party Game</div>
             <h1 className="splash-title">UNDERDOGS</h1>
-            <div className="splash-join">Join at <b>{window.location.host}</b> with code</div>
+            <div className="splash-join">Join at <b>{joinHost}</b> with code</div>
             <div className="game-code">{gameId}</div>
           </>
         ) : (
