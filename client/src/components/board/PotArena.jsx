@@ -12,7 +12,8 @@ import Character from '../Character'
 // the split shows where the money is, so the Points on each side are not
 // spelled out. No FAVORITE/UNDERDOG tags either — those name the opening
 // line, and the market has taken over from it. `myChoice` rings the
-// viewer's own side in gold, as the picked card was.
+// viewer's own side in gold, as the picked card was; the TV has no side,
+// so there both fighters wear the ring.
 function PotArena({ challenge, sides, pot, prices, myChoice = null, tv = false }) {
   const { playerSkillsets } = useGame()
 
@@ -39,7 +40,7 @@ function PotArena({ challenge, sides, pot, prices, myChoice = null, tv = false }
       ? <span className="arena-skill" title={`Skill #${skill} in ${category}`}>#{skill}</span>
       : null
     return (
-      <div className={`arena-who ${side}${myChoice === f.idx ? ' mine' : ''}`}>
+      <div className={`arena-who ${side}${tv || myChoice === f.idx ? ' mine' : ''}`}>
         <span className="arena-character"><Character pid={contestants[f.idx] || f.name} /></span>
         <span className="arena-name">
           {side === 'right' ? <>{rank}{rank ? ' ' : null}{f.name}</> : <>{f.name}{rank ? ' ' : null}{rank}</>}

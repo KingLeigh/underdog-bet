@@ -344,13 +344,22 @@ function GameLobby({ spectator = false }) {
   )
 
   return (
-    <div className="lobby">
+    <div className={`lobby${spectator ? ' tv-splash' : ''}`}>
       <div className="lobby-content">
-        <div className="round-strip">Game Lobby</div>
-
-        {/* The TV is the one place the code leads: it is how the room finds
-            the game. On a phone it is a footnote (below). */}
-        {spectator && <div className="game-code">{gameId}</div>}
+        {/* The TV before the start is the show's title screen: the name in
+            lights, then the way in. It is the one place the code leads —
+            it is how the room finds the game; on a phone it is a footnote
+            (below). */}
+        {spectator ? (
+          <>
+            <div className="round-strip">A Gambling Party Game</div>
+            <h1 className="splash-title">UNDERDOGS</h1>
+            <div className="splash-join">Join at <b>{window.location.host}</b> with code</div>
+            <div className="game-code">{gameId}</div>
+          </>
+        ) : (
+          <div className="round-strip">Game Lobby</div>
+        )}
 
         {spectator ? (
           <>{roster}{nextStep}</>
@@ -362,14 +371,17 @@ function GameLobby({ spectator = false }) {
 
         {error && <div className="error-message">{error}</div>}
 
-        <details className="game-details">
-          <summary>Game settings</summary>
-          <SettingsPanel
-            gameState={gameState}
-            challengesPlayed={null}
-            categories={categories}
-          />
-        </details>
+        {/* Nobody can open a disclosure on a TV */}
+        {!spectator && (
+          <details className="game-details">
+            <summary>Game settings</summary>
+            <SettingsPanel
+              gameState={gameState}
+              challengesPlayed={null}
+              categories={categories}
+            />
+          </details>
+        )}
 
         {/* The way in, for anyone still to join: tap the code to copy the
             invite link */}

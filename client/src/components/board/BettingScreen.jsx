@@ -59,13 +59,6 @@ function BettingScreen({ label, standings, spectator = false }) {
     <div className="challenge-area">
       <ChallengeHeader label={label} challenge={challenge} call={call} spectator={spectator} />
 
-      {/* The TV announces what the room is doing, through the Host's
-          10-second countdown and on to the lock: one element, so the
-          call's slot never empties and the cards never jump */}
-      {spectator && (
-        <div className="tv-call">{betsLocked ? '🔒 Bets Are Locked' : '🎲 Place Your Bets!'}</div>
-      )}
-
       <FighterDuel
         challenge={challenge}
         interactive={amPlayer}
@@ -73,6 +66,13 @@ function BettingScreen({ label, standings, spectator = false }) {
         myBet={myBet}
         onPick={setSelectedOption}
       />
+
+      {/* The TV announces what the room is doing, under the cards and next
+          to the clock, through the Host's 10-second countdown and on to
+          the lock: one element, so its slot never empties */}
+      {spectator && (
+        <div className="tv-call">{betsLocked ? '🔒 Bets Are Locked' : '🎲 Place Your Bets!'}</div>
+      )}
 
       {/* Last-chance countdown for players who haven't bet yet */}
       {amPlayer && !myBet && betsLockAt && !betsLocked && (

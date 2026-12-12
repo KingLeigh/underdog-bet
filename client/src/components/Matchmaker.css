@@ -246,9 +246,21 @@
 }
 
 /* Progress, once the game is running */
-.mm-fight.played,
 .mm-fight.skipped {
   opacity: 0.4;
+}
+
+/* Played: stepped back, but its winner still reads */
+.mm-fight.played {
+  opacity: 0.65;
+}
+
+.mm-fighter.lost {
+  opacity: 0.5;
+}
+
+.mm-won {
+  color: #6ee7b7;
 }
 
 .mm-fight.skipped .mm-fighter-name {

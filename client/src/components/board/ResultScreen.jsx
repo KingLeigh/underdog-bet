@@ -1,11 +1,15 @@
 import React from 'react'
 import { useGame } from '../../contexts/GameContext'
 import StandingsTable from './StandingsTable'
+import PayoutBoard from './PayoutBoard'
 import { netPrice } from '../../lib/odds'
 
 // Phase 'resolved': who won, what it paid, and the standings with this
-// round's movement — on screen for everyone until the host moves on.
-function ResultScreen({ standings, openCount }) {
+// round's movement — on screen for everyone until the host moves on. The
+// payout board says who won and lost what, loud; a phone scrolls on to the
+// standings, and the TV, which cannot scroll, leaves them to the next
+// screen.
+function ResultScreen({ standings, openCount, spectator = false }) {
   const {
     gameState,
     players,
@@ -76,7 +80,10 @@ function ResultScreen({ standings, openCount }) {
         return line('out', 'You sat this one out.')
       })()}
 
-      <StandingsTable standings={standings} stats={gameState?.stats} roundResults={result} />
+      <PayoutBoard result={result} tv={spectator} />
+      {!spectator && (
+        <StandingsTable standings={standings} stats={gameState?.stats} roundResults={result} />
+      )}
 
       {/* Next scheduled challenge goes via the pre-challenge odds screen;
           an exhausted schedule ends the night with the Winner screen */}

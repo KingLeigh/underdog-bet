@@ -732,11 +732,15 @@ function processGameAction(io, game, action, payload, playerID) {
         } : {})
       };
 
-      // A resolved scheduled challenge is marked played. (A cancelled
-      // challenge deliberately is not: it stays startable.)
+      // A resolved scheduled challenge is marked played, with who won it
+      // (the schedule screen ticks the winner). (A cancelled challenge
+      // deliberately is not: it stays startable.)
       if (challenge.number && Array.isArray(game.schedule)) {
         const played = game.schedule.find(x => x.number === challenge.number);
-        if (played) played.played = true;
+        if (played) {
+          played.played = true;
+          played.winnerId = winnerPlayerId;
+        }
       }
 
       console.log(`Game ${game.id}: challenge resolved, winner "${challenge.options[correctChoice]}"${bounty ? ` (bounty ${bounty})` : ''}`);

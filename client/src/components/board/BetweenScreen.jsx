@@ -11,7 +11,7 @@ import { openingLine } from '../../lib/odds'
 // Skills (decided 2026-12-09, killing the stepper: fewer Host inputs).
 // The browsing position lives in GameBoard so a cancelled Challenge comes
 // back at the same place.
-function BetweenScreen({ label, viewed, pos, maxPos, setPos }) {
+function BetweenScreen({ label, viewed, pos, maxPos, setPos, spectator = false }) {
   const {
     playerNames,
     isHost,
@@ -98,12 +98,14 @@ function BetweenScreen({ label, viewed, pos, maxPos, setPos }) {
               {dynamic ? (
                 // Display-only: the Skills set the line, the host just opens
                 <span className="pre-odds-label">
-                  {playerNames[viewed.highId] || 'Favorite'} opens at {openingPrices[0]}× · {playerNames[viewed.lowId] || 'Underdog'} at {openingPrices[1]}×
+                  <b>{playerNames[viewed.highId] || 'Favorite'}</b> opens at <b className="pre-odds-price">{openingPrices[0]}×</b>
+                  <span className="pre-odds-dot"> · </span>
+                  <b>{playerNames[viewed.lowId] || 'Underdog'}</b> at <b className="pre-odds-price">{openingPrices[1]}×</b>
                 </span>
               ) : (
                 <>
                   <span className="pre-odds-label">
-                    {playerNames[viewed.lowId] || 'Underdog'} pays
+                    <b>{playerNames[viewed.lowId] || 'Underdog'}</b> pays
                   </span>
                   <div className="odds-stepper">
                     <button
@@ -122,8 +124,8 @@ function BetweenScreen({ label, viewed, pos, maxPos, setPos }) {
               )}
               <span className="pre-odds-hint">
                 {dynamic
-                  ? `House opens ${seedFav} on ${playerNames[viewed.highId] || 'the Favorite'} · ${seedDog} on ${playerNames[viewed.lowId] || 'the Underdog'} — the winner’s Bounty is ${totalSeed}`
-                  : `Skill gap suggests ${defaultDogOdds}× · ${playerNames[viewed.highId] || 'Favorite'} pays 1×`}
+                  ? <>House opens <b>{seedFav}</b> on {playerNames[viewed.highId] || 'the Favorite'} · <b>{seedDog}</b> on {playerNames[viewed.lowId] || 'the Underdog'} — the winner’s Bounty is <b>{totalSeed}</b></>
+                  : <>Skill gap suggests <b>{defaultDogOdds}×</b> · {playerNames[viewed.highId] || 'Favorite'} pays <b>1×</b></>}
               </span>
             </div>
             <button className="mega-btn mega-snug" onClick={() => startChallenge(viewed.number, dogOddsToStart)}>
@@ -154,11 +156,15 @@ function BetweenScreen({ label, viewed, pos, maxPos, setPos }) {
             </button>
           </>
         )
-      ) : (
+      ) : viewed ? (
         <>
           <div className="category-title">Hold Tight…</div>
           <p className="waiting-line">The Host is setting up the next Challenge</p>
         </>
+      ) : (
+        // Nothing left to set up: the Host's next tap crowns the champion.
+        // On the TV this is the drumroll, alone in the middle of the screen
+        <div className={`category-title${spectator ? ' tv-drumroll' : ''}`}>And the Winner Is…</div>
       )}
     </div>
   )

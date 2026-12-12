@@ -142,12 +142,6 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
     <div className="challenge-area">
       <ChallengeHeader label={label} challenge={challenge} call={call} spectator={spectator} />
 
-      {/* The TV calls the pick to the room. Once the market opens it says
-          nothing over the pot: the closing clock under it is the call. */}
-      {spectator && anteOpen && !veiled && (
-        <div className="tv-call">🎯 Pick Your Winner!</div>
-      )}
-
       {/* The fighter cards are for picking. Once the market opens, the
           pot takes the stage with the two fighters over its ends. */}
       {anteOpen ? (
@@ -185,6 +179,14 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
         <button className="mega-btn mega-snug" onClick={pressAnte}>
           PICK {(options[selectedOption] || '').toUpperCase()} TO WIN
         </button>
+      )}
+
+      {/* The TV calls the pick to the room, under the cards and right over
+          its clock: the instruction and the time left read as one. Once
+          the market opens it says nothing over the pot: the closing clock
+          under it is the call. */}
+      {spectator && anteOpen && !veiled && (
+        <div className="tv-call">🎯 Pick Your Winner!</div>
       )}
 
       {/* The pick clock (60s or everyone-in), for anyone who hasn't

@@ -103,13 +103,16 @@ function GameBoard({ spectator = false }) {
   }
 
   // Every game runs from its saved schedule
-  const challengeLabel = `Challenge ${challenge && challenge.number
+  const challengeLabel = !challenge && !viewed ? 'All Challenges Done' : `Challenge ${challenge && challenge.number
     ? challenge.number
     : viewed
       ? viewed.number
       : schedule.length} of ${schedule.length}`
 
   const finished = gameState.status === 'finished'
+  // Every Challenge played or abandoned, the champion not yet crowned: the
+  // podium is next, so the leaderboard steps back and lets it land
+  const allDone = !finished && !challenge && openChallenges.length === 0
 
   // Leaderboard order, ties broken the same way everywhere (lib/standings)
   const standings = orderStandings(
@@ -126,7 +129,7 @@ function GameBoard({ spectator = false }) {
   // challenge id, so every Challenge mounts them fresh (selections, armed
   // cancel buttons and countdown ticks never leak between Challenges).
   const screen = finished ? (
-    <WinnerScreen standings={standings} stats={gameState?.stats} />
+    <WinnerScreen standings={standings} stats={gameState?.stats} spectator={spectator} />
   ) : !challenge ? (
     <BetweenScreen
       label={challengeLabel}
@@ -134,11 +137,12 @@ function GameBoard({ spectator = false }) {
       pos={safePos}
       maxPos={Math.max(0, openChallenges.length - 1)}
       setPos={setViewPos}
+      spectator={spectator}
     />
   ) : phase === 'verses' ? (
     <VersesScreen key={challenge.id} label={challengeLabel} spectator={spectator} />
   ) : phase === 'resolved' ? (
-    <ResultScreen key={challenge.id} standings={standings} openCount={openChallenges.length} />
+    <ResultScreen key={challenge.id} standings={standings} openCount={openChallenges.length} spectator={spectator} />
   ) : gameState.bettingMode === 'dynamic' ? (
     <DynamicBettingScreen key={challenge.id} label={challengeLabel} standings={standings} spectator={spectator} />
   ) : (
@@ -155,14 +159,14 @@ function GameBoard({ spectator = false }) {
 
         {/* ---- Standings, open below the fold: game state, not reference
              material (results and the finale show it in the stage) ---- */}
-        {!finished && phase !== 'resolved' && (
+        {!finished && phase !== 'resolved' && !allDone && (
           <div className="standings-section">
             <StandingsTable standings={standings} stats={gameState?.stats} />
           </div>
         )}
 
-        {/* ---- Collapsed game info ---- */}
-        <details className="game-details">
+        {/* ---- Collapsed game info (not on the TV: nobody can open it) ---- */}
+        {!spectator && <details className="game-details">
           <summary>Game info & Skillsets</summary>
           <SettingsPanel
             gameState={gameState}
@@ -189,14 +193,14 @@ function GameBoard({ spectator = false }) {
               ))}
             </div>
           )}
-        </details>
+        </details>}
 
         {isHost && (
           <div className="host-links">
             {/* The night's running order: the Matchmaker screen, read-only
                 once the game is running, one tap from here and back */}
             <Link className="show-schedule-link" to={`/game/${gameId}/player/${playerId}/matchmaker`}>
-              🎲 Saved Schedule
+              🎲 View Schedule
             </Link>
             <a
               className="show-schedule-link"

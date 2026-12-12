@@ -813,8 +813,12 @@ test('challenges can run in any order; cancel leaves them startable', () => {
   // Start challenge 2 out of order and resolve it: only #2 is marked played
   processGameAction(io, game, 'startChallenge', { number: 2 }, 'p1');
   assert.equal(game.challenge.category, 'B');
+  const winner = game.challenge.contestants[0];
   processGameAction(io, game, 'confirmWinner', { correctChoice: 0 }, 'p1');
   assert.deepEqual(game.schedule.map(m => !!m.played), [false, true]);
+  // The played Challenge remembers who won it; the unplayed one has nobody
+  assert.equal(game.schedule[1].winnerId, winner);
+  assert.equal(game.schedule[0].winnerId, undefined);
   // startChallenge from the Result screen moves straight on
 
   // The earliest unresolved is now #1; cancelling leaves it startable

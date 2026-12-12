@@ -415,15 +415,11 @@
 
 /* The TV's call to action while betting is open: the room's cue, loud */
 .tv-call {
-  margin-top: 1rem;
+  margin-top: 1.6rem;
   font-family: 'Lilita One', 'Space Grotesk', sans-serif;
   font-size: clamp(1.5rem, 3vw, 2.2rem);
   letter-spacing: 0.03em;
   text-shadow: 0 6px 30px rgba(236, 72, 153, 0.45);
-}
-
-.tv-call + .duel {
-  margin-top: 0.5rem;
 }
 
 .bet-chip {
@@ -470,116 +466,439 @@
   color: #fde047;
 }
 
+/* The TV once every Challenge is done: the drumroll, alone on the screen */
+.category-title.tv-drumroll {
+  margin-top: 24vh;
+  font-size: clamp(3.5rem, 8vw, 10rem);
+  line-height: 1.05;
+}
+
 /* ---- winner screen ---- */
 .winner-screen {
   display: flex;
   flex-direction: column;
   align-items: center;
-  width: min(640px, 100%);
-}
-
-.champ-banner {
-  margin-top: 1rem;
   width: 100%;
-  padding: 1.6rem 1rem 1.4rem;
-  border-radius: 24px;
-  background: linear-gradient(180deg, rgba(253, 224, 71, 0.22), rgba(253, 224, 71, 0.06));
-  border: 3px solid rgba(253, 224, 71, 0.65);
-  box-shadow: 0 0 60px rgba(253, 224, 71, 0.25);
 }
 
-.champ-character {
-  font-size: 4rem;
+.champ-title {
+  margin-top: 0.4rem;
+  font-family: 'Lilita One', 'Space Grotesk', sans-serif;
+  font-size: clamp(2.6rem, min(5vw, 9vh), 6rem);
   line-height: 1;
-  display: block;
-  filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.5));
+  letter-spacing: 0.02em;
+  text-wrap: balance;
+  text-shadow: 0 8px 50px rgba(236, 72, 153, 0.5);
 }
 
-.champ-label {
-  margin-top: 0.6rem;
-  font-size: 0.78rem;
-  font-weight: 800;
-  letter-spacing: 0.3em;
+/* The podium is drawn in em, and this font-size follows the screen: full
+   size on a TV, the same podium a third the size on a phone. (Text on the
+   blocks has a floor in rem, so a phone can still read it.) */
+.pod {
+  font-size: clamp(5px, min(1.28vw, 1.5vh), 16px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 1.375em;
+  /* room for the crown */
+  margin-top: max(2.2rem, 4.8em);
+}
+
+.pod-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 20.6em;
+}
+
+.pod-step.first {
+  width: 25em;
+}
+
+/* The characters land on their blocks, third place first */
+.pod-chars {
+  font-size: 7.5em;
+  line-height: 1;
+  display: flex;
+  justify-content: center;
+  gap: 0.1em;
+  position: relative;
+  z-index: 2;
+  margin-bottom: -0.12em;
+  filter: drop-shadow(0 0.1em 0 rgba(0, 0, 0, 0.3));
+  animation: pod-drop 0.7s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+
+.pod-step.third .pod-chars { animation-delay: 0.3s; }
+.pod-step.second .pod-chars { animation-delay: 0.7s; }
+
+.pod-step.first .pod-chars {
+  font-size: 11em;
+  animation: pod-drop 0.7s cubic-bezier(0.2, 1.6, 0.4, 1) 1.1s both,
+    pod-bob 1.6s ease-in-out 1.9s infinite alternate;
+}
+
+.pod-char {
+  position: relative;
+  display: inline-flex;
+}
+
+.pod-crown {
+  position: absolute;
+  top: -0.42em;
+  left: 50%;
+  font-size: 0.5em;
+  translate: -50% 0;
+  rotate: -12deg;
+}
+
+@keyframes pod-drop {
+  from { opacity: 0; transform: translateY(-1.2em) scale(0.6); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes pod-bob {
+  from { transform: translateY(0) rotate(-3deg); }
+  to { transform: translateY(-0.09em) rotate(3deg); }
+}
+
+.pod-block {
+  width: 100%;
+  box-sizing: border-box;
+  border: max(3px, 0.375em) solid #1a1033;
+  border-bottom: none;
+  border-radius: 1.6em 1.6em 0 0;
+  padding: 1em 0.6em 0.8em;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  box-shadow: inset 0 0.875em 0 rgba(255, 255, 255, 0.35), inset 0 -2.5em 3.75em rgba(0, 0, 0, 0.18);
+  transform-origin: bottom;
+  animation: pod-up 0.6s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+
+@keyframes pod-up {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+
+.pod-step.first .pod-block {
+  min-height: 18.75em;
+  background: linear-gradient(180deg, #fde047, #f59e0b);
+  animation-delay: 0.8s;
+}
+
+.pod-step.second .pod-block {
+  min-height: 14.7em;
+  background: linear-gradient(180deg, #f1f5f9, #94a3b8);
+  animation-delay: 0.4s;
+  rotate: -1.5deg;
+}
+
+.pod-step.third .pod-block {
+  min-height: 11.9em;
+  background: linear-gradient(180deg, #fdba74, #c2410c);
+  rotate: 1.5deg;
+}
+
+.pod-name {
+  position: relative;
+  z-index: 1;
+  margin-top: 0.15em;
+  font-family: 'Lilita One', 'Space Grotesk', sans-serif;
+  font-size: max(1rem, 2.6em);
+  line-height: 1;
   text-transform: uppercase;
+  letter-spacing: 0.03em;
+  overflow-wrap: anywhere;
+  color: #1a1033;
+}
+
+.pod-step.first .pod-name {
+  font-size: max(1.25rem, 4.2em);
+}
+
+.pod-points {
+  position: relative;
+  z-index: 1;
+  margin-top: 0.25em;
+  font-family: 'Space Mono', monospace;
+  font-weight: 700;
+  font-size: max(0.66rem, 1.25em);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  color: rgba(26, 16, 51, 0.8);
+}
+
+.pod-step.first .pod-points {
+  font-size: max(0.72rem, 1.7em);
+}
+
+/* The step's number, pressed into the block behind the words */
+.pod-rank {
+  position: absolute;
+  bottom: 0.03em;
+  font-family: 'Lilita One', 'Space Grotesk', sans-serif;
+  font-size: 3.6em;
+  line-height: 1;
+  color: rgba(26, 16, 51, 0.16);
+}
+
+.pod-step.first .pod-rank {
+  font-size: 8em;
+}
+
+.pod-floor {
+  position: relative;
+  z-index: 3;
+  flex: none;
+  width: calc(77.5 * clamp(5px, min(1.28vw, 1.5vh), 16px));
+  max-width: 96vw;
+  height: max(6px, calc(0.875 * clamp(5px, min(1.28vw, 1.5vh), 16px)));
+  border-radius: 99px;
+  background: linear-gradient(180deg, #6d4bd8, #3b2a8a);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+}
+
+.thanks {
+  margin-top: clamp(1.2rem, 3vh, 1.8rem);
+  font-family: 'Lilita One', 'Space Grotesk', sans-serif;
+  font-size: clamp(1.8rem, 3vw, 3.2rem);
+  line-height: 1.1;
+  color: #fde047;
+  text-shadow: 0 6px 34px rgba(253, 224, 71, 0.45);
+}
+
+/* The TV cannot scroll to the standings: everyone off the podium is one
+   quiet line */
+.pod-rest {
+  margin-top: 1.2rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem 2.6rem;
+  font-family: 'Space Mono', monospace;
+  font-weight: 700;
+  font-size: clamp(0.8rem, 1.1vw, 1.05rem);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.pod-rest b {
+  color: #fde047;
+  margin-left: 0.5rem;
+}
+
+.winner-screen .night-summary {
+  margin-top: 2.4rem;
+}
+
+/* Confetti: one <i> per piece, falling, spinning and swaying on its own
+   clock (see WinnerScreen.jsx) */
+.confetti {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.confetti i {
+  position: absolute;
+  top: -6vh;
+  left: var(--x);
+  width: var(--w);
+  height: calc(var(--w) * 0.45);
+  background: var(--c);
+  border-radius: 2px;
+  opacity: 0.95;
+  animation:
+    confetti-fall var(--t) linear var(--d) infinite,
+    confetti-spin calc(var(--t) / 2.5) linear var(--d) infinite,
+    confetti-sway calc(var(--t) / 3) ease-in-out var(--d) infinite alternate;
+}
+
+.confetti i:nth-child(3n) {
+  border-radius: 50%;
+  height: var(--w);
+}
+
+@keyframes confetti-fall { to { translate: 0 114vh; } }
+@keyframes confetti-spin { to { rotate: 1 1 0 720deg; } }
+@keyframes confetti-sway { from { margin-left: -3vw; } to { margin-left: 3vw; } }
+
+/* A phone gets half the pieces, smaller */
+@media (max-width: 600px) {
+  .confetti i { scale: 0.6; }
+  .confetti i:nth-child(2n) { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .confetti { display: none; }
+  .pod-chars, .pod-step.first .pod-chars, .pod-block { animation: none; }
+}
+
+/* ---- the payout board: bars swinging out from the names ---- */
+/* Drawn in em, and the font-size follows the screen's width. On the TV it
+   follows the height instead, shrinking the whole board to keep every row
+   on a screen that cannot scroll. */
+.swings {
+  --bar-max: 72%;
+  font-size: clamp(8.5px, 2.3vw, 14px);
+  width: min(97.5em, 100%);
+  margin: 2.2em 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.875em;
+}
+
+/* Wider than the stage's column: with no auto margins, the column's own
+   centring spills it evenly to both sides (an auto margin would give up
+   and push it all one way) */
+.swings.tv {
+  --bar-max: 68%;
+  font-size: clamp(8px, calc((100vh - 17rem) / var(--rows, 8) / 5.7), 19px);
+  width: min(97.5em, 94vw);
+  flex: none;
+}
+
+.swing {
+  display: grid;
+  grid-template-columns: 1fr 18.75em 1fr;
+  align-items: center;
+  height: 4.75em;
+}
+
+/* A phone has no room to swing both ways: every bar grows rightwards from
+   the name and colour alone says won or lost, which doubles the length a
+   bar can reach. The row becomes name, bar, number, and the Bet (and a
+   winner's Bounty) sits under the name on every row, so each one reads as
+   a block. (The two sides dissolve into the row.) */
+@media (max-width: 600px) {
+  .swings:not(.tv) { --bar-max: 40%; gap: 1.1em; }
+  .swings:not(.tv) .swing { position: relative; display: flex; gap: 0.7em; }
+  .swings:not(.tv) .swing-side { display: contents; }
+  .swings:not(.tv) .swing-who {
+    order: 0;
+    flex: none;
+    align-self: flex-start;
+    width: 7.4em;
+    justify-content: flex-start;
+    font-size: 1.9em;
+  }
+  .swings:not(.tv) .swing-bar { order: 1; transform-origin: left center; }
+  .swings:not(.tv) .swing-num { order: 2; font-size: 2.8em; }
+  .swings:not(.tv) .swing .swing-meta {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    display: flex;
+    flex-direction: row;
+    gap: 0.7em;
+    letter-spacing: 0.08em;
+  }
+}
+
+.swing-who {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3em;
+  min-width: 0;
+  font-family: 'Lilita One', 'Space Grotesk', sans-serif;
+  font-size: 2.2em;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.swing-who .character-glyph {
+  font-size: 1.27em;
+  flex: none;
+}
+
+.swing-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.swing-side {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  height: 100%;
+  min-width: 0;
+}
+
+.swing-side.left {
+  justify-content: flex-end;
+}
+
+.swing-bar {
+  flex: none;
+  display: flex;
+  overflow: hidden;
+  height: 100%;
+  width: calc(var(--share, 1) * var(--bar-max));
+  min-width: 0.6em;
+  border-radius: 1em;
+  box-shadow: 0 0.5em 0 rgba(0, 0, 0, 0.3);
+  animation: swing-grow 0.9s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+
+.swing.won .swing-bar {
+  transform-origin: left center;
+  background: linear-gradient(180deg, #6ee7b7, #10b981);
+}
+
+.swing.lost .swing-bar {
+  transform-origin: right center;
+  background: linear-gradient(180deg, #fb7185, #e11d48);
+}
+
+.swing-bounty {
+  background: linear-gradient(180deg, #fde047, #f59e0b);
+}
+
+@keyframes swing-grow {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+.swing-num {
+  flex: none;
+  font-family: 'Lilita One', 'Space Grotesk', sans-serif;
+  font-size: 3.6em;
+  line-height: 1;
+}
+
+.swing.won .swing-num { color: #6ee7b7; }
+.swing.lost .swing-num { color: #fca5a5; }
+
+.swing-meta {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25em;
+  text-align: right;
+  font-family: 'Space Mono', monospace;
+  font-weight: 700;
+  font-size: max(0.62rem, 0.9em);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.swing-meta-bounty {
   color: #fde047;
 }
 
-.champ-name {
-  font-family: 'Lilita One', 'Space Grotesk', sans-serif;
-  font-size: clamp(2.2rem, 7vw, 3.4rem);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  line-height: 1.1;
-  text-shadow: 0 6px 40px rgba(253, 224, 71, 0.4);
-}
-
-.champ-points {
-  font-family: 'Space Mono', monospace;
-  font-weight: 700;
-  color: rgba(255, 255, 255, 0.85);
-}
-
-.podium {
-  margin-top: 1.4rem;
-  display: flex;
-  justify-content: center;
-  align-items: flex-end;
-  gap: 1.2rem;
-}
-
-.podium-step {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.3rem;
-}
-
-.podium-character {
-  font-size: 2rem;
-  line-height: 1;
-}
-
-.podium-name {
-  font-family: 'Lilita One', 'Space Grotesk', sans-serif;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  font-size: 1.05rem;
-}
-
-.podium-block {
-  width: 120px;
-  border-radius: 12px 12px 0 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.1rem;
-}
-
-.podium-step.second .podium-block {
-  height: 84px;
-  background: linear-gradient(180deg, rgba(203, 213, 225, 0.35), rgba(203, 213, 225, 0.12));
-  border: 2px solid rgba(203, 213, 225, 0.5);
-  border-bottom: none;
-}
-
-.podium-step.third .podium-block {
-  height: 58px;
-  background: linear-gradient(180deg, rgba(180, 120, 60, 0.4), rgba(180, 120, 60, 0.15));
-  border: 2px solid rgba(217, 160, 102, 0.5);
-  border-bottom: none;
-}
-
-.podium-medal {
-  font-size: 1.3rem;
-  line-height: 1;
-}
-
-.podium-points {
-  font-family: 'Space Mono', monospace;
-  font-weight: 700;
-  font-size: 0.9rem;
-  color: rgba(255, 255, 255, 0.85);
+/* Swinging both ways, a lost Bet is the whole stake: the number says it */
+.swing.lost .swing-meta {
+  display: none;
 }
 
 /* Capped at the width of the standings below the board, so on a wide
@@ -703,18 +1022,36 @@
   margin-bottom: 1.6rem;
 }
 
+/* The line the Host is about to open: the words are quiet, the names
+   and prices are what they are checking */
 .pre-odds-label {
-  font-size: 0.78rem;
-  font-weight: 800;
-  letter-spacing: 0.16em;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.6);
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.pre-odds-label b {
+  font-weight: 800;
+  color: #fff;
+}
+
+.pre-odds-label .pre-odds-price {
+  font-family: 'Space Mono', monospace;
+  font-size: 1.45em;
+  letter-spacing: 0.02em;
 }
 
 .pre-odds-hint {
   font-family: 'Space Mono', monospace;
-  font-size: 0.75rem;
-  color: rgba(255, 255, 255, 0.45);
+  font-size: 0.78rem;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+/* Points in the hint are money: gold */
+.pre-odds-hint b {
+  color: #fde047;
 }
 
 .next-teaser b {
@@ -1100,8 +1437,12 @@
   margin-top: 0;
 }
 
+/* The quiet clock sits right under the TV's call; the last-10-seconds
+   shout grows down into the rest of the slot */
 .pick-clock.tv {
   height: clamp(6.4rem, 13vw, 10rem);
+  margin-top: 0.5rem;
+  justify-content: flex-start;
 }
 
 .host-lock {

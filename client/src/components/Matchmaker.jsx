@@ -51,20 +51,25 @@ function Fight({ m, total, names, mark, editable, onName }) {
     : mark === 'skipped' ? 'Skipped · '
     : mark === 'played' ? 'Played · '
     : ''
+  // A played Challenge ticks its winner (games saved before 2026-12-12
+  // did not record one, and show no tick)
+  const fighter = (pid, skill, role) => (
+    <div className={`mm-fighter ${role}${m.winnerId === pid ? ' won' : m.winnerId ? ' lost' : ''}`}>
+      <span className="mm-fighter-name">
+        {m.winnerId === pid ? <span className="mm-won" title="Won">✓ </span> : null}
+        <Character pid={pid} /> {names[pid] || 'Unknown Player'}
+      </span>
+      <span className="mm-fighter-skill" title={`Skill #${skill} in ${m.category}`}>#{skill}</span>
+    </div>
+  )
   return (
     <li className={`mm-fight${mark ? ` ${mark}` : ''}`}>
       <div className="mm-fight-meta">{status}Challenge {m.number} of {total}</div>
       <div className="mm-fight-category">{m.category}</div>
       <div className="mm-duel">
-        <div className="mm-fighter favorite">
-          <span className="mm-fighter-name"><Character pid={m.highId} /> {names[m.highId] || 'Unknown Player'}</span>
-          <span className="mm-fighter-skill" title={`Skill #${m.highSkill} in ${m.category}`}>#{m.highSkill}</span>
-        </div>
+        {fighter(m.highId, m.highSkill, 'favorite')}
         <div className="mm-vs">VS</div>
-        <div className="mm-fighter underdog">
-          <span className="mm-fighter-name"><Character pid={m.lowId} /> {names[m.lowId] || 'Unknown Player'}</span>
-          <span className="mm-fighter-skill" title={`Skill #${m.lowSkill} in ${m.category}`}>#{m.lowSkill}</span>
-        </div>
+        {fighter(m.lowId, m.lowSkill, 'underdog')}
       </div>
       {editable ? (
         // The one editable field: name the actual Challenge and it becomes
