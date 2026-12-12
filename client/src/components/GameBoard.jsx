@@ -5,6 +5,7 @@ import SettingsPanel from './SettingsPanel'
 import GameLobby from './GameLobby'
 import Character from './Character'
 import { orderStandings } from '../lib/standings'
+import useDeadline from '../hooks/useDeadline'
 import StandingsTable from './board/StandingsTable'
 import WinnerScreen from './board/WinnerScreen'
 import BetweenScreen from './board/BetweenScreen'
@@ -25,7 +26,9 @@ import './GameBoard.css'
 //         'locking'     → BettingScreen (fixed odds: the market, then the
 //                         countdown) — in Dynamic mode the live phases
 //                         ('ante'/'raising'/'locking') go to
-//                         DynamicBettingScreen instead
+//                         DynamicBettingScreen instead. Once the lock
+//                         clock runs out, either one hands the stage to
+//                         InProgressScreen while the Challenge is played
 //   phase 'resolved'    → ResultScreen (until the host moves on)
 // Everything below the screen (standings, game info, footer) is the frame.
 //
@@ -51,6 +54,10 @@ function GameBoard({ spectator = false }) {
 
   const challenge = gameState?.challenge || null
   const phase = challenge ? challenge.phase : null
+  // Bets locked and the Challenge being played: the bout has the stage to
+  // itself, so the frame drops the leaderboard (see InProgressScreen)
+  const betsLock = useDeadline(challenge?.betsLockAt)
+  const inProgress = !!challenge && phase !== 'verses' && phase !== 'resolved' && betsLock.expired
 
   // Monitor connection status
   useEffect(() => {
@@ -159,7 +166,7 @@ function GameBoard({ spectator = false }) {
 
         {/* ---- Standings, open below the fold: game state, not reference
              material (results and the finale show it in the stage) ---- */}
-        {!finished && phase !== 'resolved' && !allDone && (
+        {!finished && phase !== 'resolved' && !allDone && !inProgress && (
           <div className="standings-section">
             <StandingsTable standings={standings} stats={gameState?.stats} />
           </div>

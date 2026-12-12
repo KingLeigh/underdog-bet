@@ -5,7 +5,10 @@ import PayoutBoard from './PayoutBoard'
 import { netPrice } from '../../lib/odds'
 
 // Phase 'resolved': who won, what it paid, and the standings with this
-// round's movement — on screen for everyone until the host moves on. The
+// round's movement — on screen for everyone until the host moves on. For
+// the two who just played it, the headline is their own: "You Win!" or
+// "You Lost", with what the Challenge made or cost them as the big number
+// under it (Bet and Bounty together); the Bet maths is the board below. The
 // payout board says who won and lost what, loud; a phone scrolls on to the
 // standings, and the TV, which cannot scroll, leaves them to the next
 // screen.
@@ -25,13 +28,33 @@ function ResultScreen({ standings, openCount, spectator = false }) {
   const odds = challenge.odds || [1, 1]
   const contestants = challenge.contestants || []
   const amPlayer = players.includes(playerId)
+  const winnerName = playerNames[result.winnerPlayerId] || 'Winner'
+
+  // My own line in the result, and what it all came to
+  const mine = amPlayer ? result.results.find(r => r.playerId === playerId) : null
+  const amContestant = amPlayer && contestants.includes(playerId)
+  const iWon = amContestant && playerId === result.winnerPlayerId
+  const myBounty = iWon ? (result.bountyAmount || 0) : 0
+  const myTake = myBounty + (mine ? (mine.correct ? mine.pointsAwarded : Number(mine.pointsChange)) : 0)
 
   return (
     <div className="challenge-area">
       <div className="round-strip">Result</div>
-      <div className="category-title winner-title">
-        {playerNames[result.winnerPlayerId] || 'Winner'} WINS!
-      </div>
+      {amContestant ? (
+        <>
+          <div className={`category-title winner-title ${iWon ? 'you-win' : 'you-lost'}`}>
+            {iWon ? 'You Win!' : 'You Lost'}
+          </div>
+          {myTake !== 0 && (
+            <div className={`my-take ${myTake > 0 ? 'won' : 'lost'}`}>
+              {myTake > 0 ? '+' : '\u2212'}{Math.abs(myTake)}
+              <span className="my-take-label">Points</span>
+            </div>
+          )}
+        </>
+      ) : (
+        <div className="category-title winner-title">{winnerName} WINS!</div>
+      )}
       {/* How the win came about, in the duel screen's words: which
           side won, what bets on it paid, and the winner's bounty.
           In Dynamic the result carries the market's final price (gross
@@ -44,7 +67,9 @@ function ResultScreen({ standings, openCount, spectator = false }) {
         const paid = result.multiplier != null ? netPrice(result.multiplier) : won
         return (
           <div className="winner-sub">
-            <span className="ws-role">{role}</span>
+            {/* The loser's headline is their own, so this line names
+                who beat them */}
+            <span className="ws-role">{amContestant && !iWon ? `${winnerName} wins` : role}</span>
             <span className="ws-stat"><b>{paid}×</b> payout</span>
             {result.bountyAmount > 0 && (
               <span className="ws-stat bounty"><b>+{result.bountyAmount}</b> Bounty</span>
@@ -54,14 +79,9 @@ function ResultScreen({ standings, openCount, spectator = false }) {
       })()}
 
       {/* What this challenge did for you (players only, not the TV or
-          an emcee host) */}
-      {amPlayer && (() => {
-        const mine = result.results.find(r => r.playerId === playerId)
-        // The bounty already shows under the winner title; it gets its
-        // own line only for a challenge winner who didn't bet
-        const bounty = playerId === result.winnerPlayerId && result.bountyAmount > 0
-          ? result.bountyAmount
-          : 0
+          an emcee host). The two contestants already have it as their
+          headline. */}
+      {amPlayer && !amContestant && (() => {
         const line = (cls, words, amount) => (
           <div className={`my-result ${cls}`}>
             {words}
@@ -70,13 +90,6 @@ function ResultScreen({ standings, openCount, spectator = false }) {
         )
         if (mine && mine.correct) return line('won', 'You won your Bet!', mine.pointsChange)
         if (mine) return line('lost', 'You lost your Bet.', mine.pointsChange)
-        if (bounty) return line('won', 'You won the Bounty! 💰', `+${bounty}`)
-        // A contestant who didn't bet on themselves still played
-        if (contestants.includes(playerId)) {
-          return playerId === result.winnerPlayerId
-            ? line('won', 'You won the Challenge!')
-            : line('lost', 'You lost the Challenge.')
-        }
         return line('out', 'You sat this one out.')
       })()}
 

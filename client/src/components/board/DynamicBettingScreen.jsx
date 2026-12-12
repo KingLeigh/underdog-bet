@@ -4,7 +4,7 @@ import Character from '../Character'
 import ChallengeHeader from './ChallengeHeader'
 import FighterDuel from './FighterDuel'
 import PotArena from './PotArena'
-import WinnerForm from './WinnerForm'
+import InProgressScreen from './InProgressScreen'
 import BetSlip from './BetSlip'
 import CancelChallengeButton from './CancelChallengeButton'
 import useBatchedPool from '../../hooks/useBatchedPool'
@@ -24,8 +24,10 @@ import { openingLine } from '../../lib/odds'
 // winner" ("ante" is a code word, never UI copy); the pick and the raise
 // are the same placeBet underneath — every press exactly one Free Bet,
 // committed on the tap, the bet slip the whole feedback loop.
-// (BettingScreen is fixed mode's, untouched; this screen is keyed by
-// challenge id like it.)
+// When the closing clock runs out the stage goes to InProgressScreen, where
+// the Challenge is played and the host names the winner — and comes back
+// here if a late raise reopens the clock. (BettingScreen is fixed mode's;
+// this screen is keyed by challenge id like it.)
 
 function DynamicBettingScreen({ label, standings, spectator = false }) {
   const {
@@ -35,8 +37,7 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
     playerId,
     isHost,
     placeBet,
-    lockBets,
-    confirmWinner
+    lockBets
   } = useGame()
 
   const challenge = gameState.challenge
@@ -53,18 +54,10 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
   const myBalance = playerPoints[playerId] !== undefined ? playerPoints[playerId] : 0
 
   const [selectedOption, setSelectedOption] = useState(null)
-  const [hasResolutionSelected, setHasResolutionSelected] = useState(false)
 
   const anteLock = useDeadline(challenge.anteLockAt)
   const betsLock = useDeadline(challenge.betsLockAt)
   const betsLocked = !!challenge.betsLockAt && betsLock.expired
-  // The winner form lives only while betting is closed: if a late raise
-  // reopens the clock under it, its selection goes with it (and stops
-  // holding the Cancel button disabled)
-  useEffect(() => {
-    if (!betsLocked) setHasResolutionSelected(false)
-  }, [betsLocked])
-
   // The ante is blind: the board quotes the opening line — the clean
   // ratio off the Skills, leaking nothing about players. After the
   // reveal, the batched tote takes over with live net prices.
@@ -88,7 +81,7 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
   // Can I press the button? One Free Bet per press, cumulative ≤ balance
   // (the stake never leaves the balance, so the balance IS the ceiling).
   const canAnte = amPlayer && !myBet && !anteLock.expired && selectedOption !== null
-  const raisingOpen = amPlayer && !!myBet && !anteOpen && !betsLocked
+  const raisingOpen = amPlayer && !!myBet && !anteOpen
   const canRaise = raisingOpen && myStake + freeBet <= myBalance
   const pointsLeft = Math.max(0, myBalance - myStake)
 
@@ -132,11 +125,28 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
   const settled = amContestant ? 'You\u2019re Competing' : 'You\u2019re In'
   const call = !amPlayer ? null
     : veiled ? 'Picks Are In'
-    : betsLocked ? 'Bets Are Locked'
     : !myBet ? 'Pick Your Winner'
     : anteOpen ? settled
     : canRaise ? 'Raise Your Bet'
     : settled
+
+  // Bets are locked: the Challenge is on, at the prices the market closed on
+  if (betsLocked) {
+    return (
+      <InProgressScreen
+        label={label}
+        prices={market.prices}
+        pot={market.pot}
+        spectator={spectator}
+        slip={myBet ? {
+          stake: myStake,
+          side: amContestant ? 'Yourself' : options[myChoice],
+          toWin: myToWin,
+          price: prices[myChoice]
+        } : null}
+      />
+    )
+  }
 
   return (
     <div className="challenge-area">
@@ -227,15 +237,9 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
 
       {/* The closing clock sits right under the pot and above the slip: the
           two things that move — the money and the time left — read together */}
-      {challenge.betsLockAt && !betsLocked && (
+      {challenge.betsLockAt && (
         <div className={`lock-status${tv}`}>🔒 Betting closes in {betsLock.secondsLeft}s</div>
       )}
-      {/* In the closing clock's own slot, so nothing above it moves. (A
-          Player's headline already says so.) */}
-      {betsLocked && !call && (
-        <div className={`lock-status locked${tv}`}>🔒 Bets are locked</div>
-      )}
-
       {/* My bet: the slip that re-renders after every press, with the raise
           inside it — one Free Bet per press. A contestant's first bet was
           placed for them the moment betting opened. */}
@@ -288,25 +292,14 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
 
       {/* Host: the clocks run the picks and the raises by themselves —
           the one host control left is closing the betting early */}
-      {isHost && !anteOpen && phase === 'raising' && !betsLocked && (
+      {isHost && !anteOpen && phase === 'raising' && (
         <div className="host-lock">
           <button className="mega-btn lock-btn" onClick={lockBets}>
             CLOSE BETTING
           </button>
         </div>
       )}
-      {isHost && betsLocked && (
-        <div className="host-resolve">
-          <div className="resolve-title">Who won?</div>
-          <WinnerForm
-            onSubmit={confirmWinner}
-            options={options}
-            onSelectionChange={setHasResolutionSelected}
-          />
-        </div>
-      )}
-
-      {isHost && <CancelChallengeButton disabled={hasResolutionSelected} />}
+      {isHost && <CancelChallengeButton />}
     </div>
   )
 }
