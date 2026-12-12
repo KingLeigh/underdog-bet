@@ -3,6 +3,7 @@ import { useGame } from '../../contexts/GameContext'
 import Character from '../Character'
 import ChallengeHeader from './ChallengeHeader'
 import FighterDuel from './FighterDuel'
+import PotArena from './PotArena'
 import WinnerForm from './WinnerForm'
 import BetSlip from './BetSlip'
 import CancelChallengeButton from './CancelChallengeButton'
@@ -15,7 +16,7 @@ import { openingLine } from '../../lib/odds'
 // line (the clean Skills ratio, it leaks nothing) while everyone commits
 // their Free Bet on a side; contestants are already anted on themselves.
 // The clocks run the show (2026-12-11): picking gets 60 seconds or
-// everyone-in, then the tote reveals on a 30-second raising clock that
+// everyone-in, then the pot arena reveals on a 30-second raising clock that
 // every raise extends to at least 15 quiet seconds — the host's one
 // control is CLOSE BETTING, which clamps it to 10. The tote: side totals
 // and live prices, all moving in 4-second batches so no movement can be
@@ -141,30 +142,38 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
     <div className="challenge-area">
       <ChallengeHeader label={label} challenge={challenge} call={call} spectator={spectator} />
 
-      {/* The TV announces what the room is doing */}
-      {/* ...through the Host's final 10 seconds too, and on to the lock:
-          one element, so the call's slot never empties and the cards
-          never jump (only the veil, below, takes its place) */}
-      {spectator && !veiled && (
-        <div className="tv-call">
-          {anteOpen ? '🎯 Pick Your Winner!' : betsLocked ? '🔒 Bets Are Locked' : '📈 Raise Your Bets!'}
-        </div>
+      {/* The TV calls the pick to the room. Once the market opens it says
+          nothing over the pot: the closing clock under it is the call. */}
+      {spectator && anteOpen && !veiled && (
+        <div className="tv-call">🎯 Pick Your Winner!</div>
       )}
 
-      <FighterDuel
-        challenge={challenge}
-        interactive={amPlayer && anteOpen && !myBet && !veiled}
-        // A card tapped but never confirmed stops being "selected" once
-        // the pick clock has put this Player on the Favorite
-        selectedOption={myBet ? null : selectedOption}
-        myBet={myBet}
-        onPick={setSelectedOption}
-        prices={prices}
-        opening={anteOpen}
-        // Each side's whole pool, the House's seed included: the two cards
-        // add up to the pot (decided 2026-12-12)
-        pools={anteOpen ? null : market.sides}
-      />
+      {/* The fighter cards are for picking. Once the market opens, the
+          pot takes the stage with the two fighters over its ends. */}
+      {anteOpen ? (
+        <FighterDuel
+          challenge={challenge}
+          interactive={amPlayer && !myBet && !veiled}
+          // A card tapped but never confirmed stops being "selected" once
+          // the pick clock has put this Player on the Favorite
+          selectedOption={myBet ? null : selectedOption}
+          myBet={myBet}
+          onPick={setSelectedOption}
+          prices={prices}
+          opening
+        />
+      ) : (
+        <PotArena
+          challenge={challenge}
+          // Each side's whole pool, the House's seed included: the two
+          // sides add up to the pot (decided 2026-12-12)
+          sides={market.sides}
+          pot={market.pot}
+          prices={prices}
+          myChoice={myChoice}
+          tv={spectator}
+        />
+      )}
 
       {/* THE pick button sits directly under the cards and ABOVE the pick
           clock: the two things a player taps under pressure never move
@@ -176,17 +185,6 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
         <button className="mega-btn mega-snug" onClick={pressAnte}>
           PICK {(options[selectedOption] || '').toUpperCase()} TO WIN
         </button>
-      )}
-
-      {/* The tote, once raising opens: the money on each side is on its
-          card; this line is the whole pot, batched. */}
-      {!anteOpen && (
-        <div className="tote-strip">
-          {/* Keyed by value: a batch tick remounts the pot so its bump
-              animation runs — anonymous heat, never a face (TV theatre
-              follows the disclosure levels; see TODO.md, visibility) */}
-          <span className="tote-pot" key={market.pot}>Pot {market.pot}</span>
-        </div>
       )}
 
       {/* The pick clock (60s or everyone-in), for anyone who hasn't
@@ -225,6 +223,17 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
         <div className={`lock-status${tv}`}>{call ? 'Opening the market…' : '🙈 Picks are in — opening the market…'}</div>
       )}
 
+      {/* The closing clock sits right under the pot and above the slip: the
+          two things that move — the money and the time left — read together */}
+      {challenge.betsLockAt && !betsLocked && (
+        <div className={`lock-status${tv}`}>🔒 Betting closes in {betsLock.secondsLeft}s</div>
+      )}
+      {/* In the closing clock's own slot, so nothing above it moves. (A
+          Player's headline already says so.) */}
+      {betsLocked && !call && (
+        <div className={`lock-status locked${tv}`}>🔒 Bets are locked</div>
+      )}
+
       {/* My bet: the slip that re-renders after every press, with the raise
           inside it — one Free Bet per press. A contestant's first bet was
           placed for them the moment betting opened. */}
@@ -251,15 +260,6 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
             <button className="mega-btn" disabled>ALL IN</button>
           )}
         </BetSlip>
-      )}
-
-      {/* Status lines around the final lock, as in fixed mode */}
-      {challenge.betsLockAt && !betsLocked && (
-        <div className={`lock-status${tv}`}>🔒 Betting closes in {betsLock.secondsLeft}s</div>
-      )}
-      {/* A Player's headline already says so */}
-      {betsLocked && !spectator && !call && (
-        <div className="lock-status locked">🔒 Bets are locked</div>
       )}
 
       {/* During the ante: who's in, who's still deciding — participation

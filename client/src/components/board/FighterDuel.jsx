@@ -12,9 +12,9 @@ import Character from '../Character'
 // live batched price once raising opens — net, 1dp, the app-wide
 // convention); the FAVORITE/UNDERDOG tags and the card order stay with
 // the opening line either way. `opening` says the price quoted is where
-// the market opens ("opens at 3×") rather than what it pays; `pools`
-// carries the Points bet on each side once the market is open.
-function FighterDuel({ challenge, interactive = false, selectedOption = null, myBet = null, onPick = () => {}, prices = null, opening = false, pools = null }) {
+// the market opens ("opens at 3×") rather than what it pays. (Dynamic
+// shows these cards only while picking; PotArena takes over after.)
+function FighterDuel({ challenge, interactive = false, selectedOption = null, myBet = null, onPick = () => {}, prices = null, opening = false }) {
   const { playerId, playerSkillsets } = useGame()
 
   const options = challenge.options || []
@@ -68,9 +68,6 @@ function FighterDuel({ challenge, interactive = false, selectedOption = null, my
         {prices ? prices[f.idx] : f.odds}×
         {opening ? null : <span className="odds-word">payout</span>}
       </span>
-      {pools ? (
-        <span className="fighter-pool"><b>{pools[f.idx]}</b> bet</span>
-      ) : null}
     </button>
   )
 
