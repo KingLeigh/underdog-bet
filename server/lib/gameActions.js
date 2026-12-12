@@ -777,9 +777,9 @@ function processGameAction(io, game, action, payload, playerID) {
       return game;
 
     case 'saveSkillset':
-      // Player submits their Skillsets
-      // Lobby only: once the game starts, the schedule's Skills are fixed
-      if (game.status === 'waiting' && game.players.includes(playerID) &&
+      // Player submits their Skillsets (lobby only, by the ACTIONS table:
+      // once the game starts, the schedule's Skills are fixed)
+      if (game.players.includes(playerID) &&
           payload && payload.skillset && typeof payload.skillset === 'object') {
         // Validate skillset
         const skillCount = game.categories.length;

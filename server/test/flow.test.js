@@ -52,7 +52,9 @@ const PAYLOADS = {
   lockBets: {},
   confirmWinner: { correctChoice: 0 },
   cancelChallenge: {},
-  dismissResult: {}
+  dismissResult: {},
+  setCharacter: { character: 'no-such-character' },
+  saveSkillset: { skillset: { A: 1, B: 2 } }
 };
 
 // A playing 3-player game (p1 hosts; p1 vs p2 are Challenge #1's
@@ -124,8 +126,49 @@ test('the ACTIONS table says exactly this', () => {
     lockBets:         { status: 'playing', host: true, phases: { fixed: ['betting'], dynamic: ['raising'] } },
     confirmWinner:    { status: 'playing', host: true, phases: { fixed: ['verses', 'betting', 'locking'], dynamic: ['verses', 'ante', 'raising', 'locking'] } },
     cancelChallenge:  { status: 'playing', host: true, phases: { fixed: ['verses', 'betting', 'locking'], dynamic: ['verses', 'ante', 'raising', 'locking'] } },
-    dismissResult:    { status: 'playing', host: true, phases: ['resolved'] }
+    dismissResult:    { status: 'playing', host: true, phases: ['resolved'] },
+    setCharacter:     {},
+    saveSkillset:     { status: 'waiting' }
   });
+});
+
+test('an action name the table does not list is refused, whoever sends it', () => {
+  // Default-deny: the table is the whole list. That includes names that
+  // exist on every object's prototype, which a bare ACTIONS[name] lookup
+  // would have found a "spec" for.
+  const unknown = ['noSuchAction', '', 'PlaceBet', 'constructor', 'toString', 'hasOwnProperty', '__proto__'];
+  for (const mode of Object.keys(REACHABLE)) {
+    for (const phase of REACHABLE[mode]) {
+      for (const actor of ACTORS) {
+        for (const action of unknown) {
+          const game = gameInPhase(phase, mode);
+          assert.equal(actionAllowed(game, action, actor), false,
+            `${mode}: '${action}' by ${actor} during ${phase ?? 'between challenges'} is refused`);
+          const before = structuredClone(game);
+          const out = processGameAction(io, game, action, { choice: 0, points: 10, correctChoice: 0 }, actor);
+          assert.deepEqual(out, before, `'${action}' changes nothing`);
+        }
+      }
+    }
+  }
+  // The same in the lobby, where the roster and settings actions live
+  const lobby = gameInPhase(null, 'fixed', { status: 'waiting' });
+  assert.equal(actionAllowed(lobby, 'noSuchAction', 'p1'), false);
+});
+
+test('the two actions any Player may send are rows like the rest', () => {
+  // They used to pass the gate by having no row. setCharacter is open in
+  // every status and phase; saveSkillset is lobby only.
+  for (const mode of Object.keys(REACHABLE)) {
+    for (const phase of REACHABLE[mode]) {
+      const game = gameInPhase(phase, mode);
+      assert.equal(actionAllowed(game, 'setCharacter', 'p3'), true);
+      assert.equal(actionAllowed(game, 'saveSkillset', 'p3'), false, 'no Skillset changes once the game is playing');
+    }
+  }
+  const lobby = gameInPhase(null, 'fixed', { status: 'waiting' });
+  assert.equal(actionAllowed(lobby, 'setCharacter', 'p3'), true);
+  assert.equal(actionAllowed(lobby, 'saveSkillset', 'p3'), true);
 });
 
 test('every mode flow starts on verses and ends resolved', () => {
