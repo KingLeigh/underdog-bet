@@ -57,11 +57,15 @@ persistence
     console.error('Persistence init failed — continuing IN-MEMORY ONLY:', err.message);
   })
   .finally(() => {
-    // A restored game caught mid-ante-countdown gets its server clock
-    // back (a past-due deadline settles and broadcasts immediately)
+    // A restored game caught mid-countdown gets its server clock back
+    // (a past-due deadline settles and broadcasts immediately): Dynamic's
+    // pick clock, Classic's lock
     const { gameSessions } = require('./lib/store');
-    const { armAnteTimer } = require('./lib/gameActions');
-    for (const game of gameSessions.values()) armAnteTimer(io, game);
+    const { armAnteTimer, armLockTimer } = require('./lib/gameActions');
+    for (const game of gameSessions.values()) {
+      armAnteTimer(io, game);
+      armLockTimer(io, game);
+    }
     server.listen(PORT, () => {
       console.log(`Server running on port ${PORT}`);
     });

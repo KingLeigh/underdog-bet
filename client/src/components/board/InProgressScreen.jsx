@@ -73,7 +73,11 @@ function InProgressScreen({ label, prices = null, pot = null, slip = null, spect
       )}
 
       {slip && <BetSlip {...slip} />}
-      {amPlayer && !myBet && !amContestant && (
+      {/* Sitting out only exists in a game with no Free Bet. With one, a
+          Player who did not bet is put on the Favorite as betting closes
+          (both modes), and their slip arrives a beat after this screen
+          does: saying "sat out" in that beat would be wrong. */}
+      {amPlayer && !myBet && !amContestant && !(gameState.freeBet > 0) && (
         <div className="lock-closed-note">You sat this one out</div>
       )}
 

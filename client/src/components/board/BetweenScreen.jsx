@@ -53,6 +53,12 @@ function BetweenScreen({ label, viewed, pos, maxPos, setPos, spectator = false }
     ? (gameState?.houseBet || 0) * (gameState?.players?.length || 0)
     : 0
   const openingPrices = dynamic ? openingLine([1, derivedDogOdds]) : null
+  // The Bounty this Challenge will carry, where it is known before a Bet
+  // lands: Dynamic's seed, or Classic's Fixed amount (Average and Max
+  // are made of the Bets, so they have nothing to show yet)
+  const knownBounty = dynamic
+    ? totalSeed
+    : gameState?.bounty === 'Fixed' ? (gameState?.bountyAmount || 0) : 0
   // The Challenge as the fighter cards will show it once it is called
   const preview = viewed ? {
     options: [playerNames[viewed.highId] || '?', playerNames[viewed.lowId] || '?'],
@@ -99,7 +105,7 @@ function BetweenScreen({ label, viewed, pos, maxPos, setPos, spectator = false }
             <ChallengePlate
               name={viewed.name}
               category={viewed.category}
-              bounty={dynamic && totalSeed > 0 ? totalSeed : null}
+              bounty={knownBounty > 0 ? knownBounty : null}
             />
             <FighterDuel challenge={preview} prices={openingPrices} opening={dynamic} />
             {/* Classic: the one thing the Host sets is what the Underdog

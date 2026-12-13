@@ -94,7 +94,8 @@ before(async () => {
     // into a real database (dotenv does not override existing env vars)
     // RAISE_NOTICE_MS: Dynamic's 10-second notice between the last pick
     // and raising, cut to a blink so the suite does not sit through it
-    env: { ...process.env, PORT: String(PORT), DATABASE_URL: '', RAISE_NOTICE_MS: '100' },
+    // HOST_CLOSE_MS: the Host's 10-second close, likewise
+    env: { ...process.env, PORT: String(PORT), DATABASE_URL: '', RAISE_NOTICE_MS: '100', HOST_CLOSE_MS: '300' },
     stdio: ['ignore', 'pipe', 'pipe']
   });
 
@@ -184,7 +185,11 @@ test('full game flow over the socket protocol', { timeout: 30000 }, async () => 
   const bothBet = waitState(alice, gs => Object.keys(gs.challenge.bets).length === 2);
   host.emit('gameAction', { gameId, action: 'placeBet', payload: { choice: 0, points: 30 } }); // Bob on himself
   alice.emit('gameAction', { gameId, action: 'placeBet', payload: { choice: 1, points: 20 } }); // Alice on herself
-  assert.deepEqual((await bothBet).challenge.bets[hostId], { choice: 0, points: 30 });
+  const everyoneIn = await bothBet;
+  assert.deepEqual(everyoneIn.challenge.bets[hostId], { choice: 0, points: 30 });
+  // Classic: the last Bet in closes betting on the spot, no Host button
+  assert.equal(everyoneIn.challenge.phase, 'locking', 'everyone in closes the betting');
+  assert.ok(everyoneIn.challenge.betsLockAt <= Date.now(), 'closed now, with no countdown');
 
   // 7. Host resolves: Alice (choice 1) wins.
   //    Alice bet 20 at 2x -> +40; Bob bet 30, wrong -> -30.
@@ -783,6 +788,38 @@ test('createGame keeps only whole-number settings in range', { timeout: 30000 },
   assert.equal(fine.maxBet, 30);
   assert.equal(fine.bounty, 'Fixed');
   assert.equal(fine.bountyAmount, 25);
+});
+
+test('Classic: whoever is still out when the Host closes betting goes on the Favorite', { timeout: 30000 }, async () => {
+  const host = connect();
+  const pat = connect();
+  const sam = connect();
+  host.emit('createGame', { playerName: 'Host', startingPoints: 100, ...CATEGORIES, freeBet: 10 });
+  const created = await once(host, 'gameCreated');
+  const gameId = created.id;
+  const hostId = created.playerID;
+  pat.emit('joinGame', { gameId, playerName: 'Pat' });
+  const patId = (await once(pat, 'gameJoined')).playerID;
+  sam.emit('joinGame', { gameId, playerName: 'Sam' });
+  const samId = (await once(sam, 'gameJoined')).playerID;
+
+  // Host (Trivia #1) v Pat (Trivia #2); Sam watches the first Challenge
+  await saveSkillsetsAndStart(host, gameId, [[host, hostId], [pat, patId], [sam, samId]],
+    [[hostId, patId, 'Trivia'], [patId, samId, 'Cardio']], sam);
+  const open = waitState(sam, gs => gs.challenge && gs.challenge.phase === 'betting');
+  host.emit('gameAction', { gameId, action: 'startChallenge', payload: { number: 1, dogOdds: 2 } });
+  host.emit('gameAction', { gameId, action: 'openBetting', payload: {} });
+  await open;
+
+  // Only the Host bets, then closes the betting. Nobody else lifts a finger:
+  // the server's own clock places the rest and tells the room.
+  const settled = waitState(sam, gs => gs.challenge && Object.keys(gs.challenge.bets).length === 3);
+  host.emit('gameAction', { gameId, action: 'placeBet', payload: { choice: 0, points: 20 } });
+  host.emit('gameAction', { gameId, action: 'lockBets', payload: {} });
+  const { challenge } = await settled;
+  assert.deepEqual(challenge.bets[hostId], { choice: 0, points: 20 }, 'a Bet already placed is left alone');
+  assert.deepEqual(challenge.bets[samId], { choice: 0, points: 10 }, 'the bystander: Free Bet on the Favorite');
+  assert.deepEqual(challenge.bets[patId], { choice: 1, points: 10 }, 'the contestant: Free Bet on themselves');
 });
 
 test('the server tells a phone the time', { timeout: 30000 }, async () => {

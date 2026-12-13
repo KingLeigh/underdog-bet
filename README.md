@@ -17,7 +17,7 @@ A real-time multiplayer betting game built with Node.js, Socket.IO, and React.
 1. **The Host creates a game** with 2 or more Categories and a number of Challenges in each
 2. **Players join** and each saves a **Skillset**: their own order of the Categories, strongest first (Skill #1, #2…)
 3. **The Host makes a schedule** and saves it, then starts the game
-4. **Each Challenge**: the Host sets the Underdog's odds and starts it, everyone bets, the Host locks bets and confirms the winner
+4. **Each Challenge**: the Host sets the Underdog's odds and starts it, everyone bets, betting closes once the last Player is in (or when the Host closes it, which puts anyone still out on the Favorite with their Free Bet), and the Host confirms the winner
 5. **The Host finishes the game** once every scheduled Challenge is played or abandoned, and the Winner screen shows the standings
 
 ### Betting rules

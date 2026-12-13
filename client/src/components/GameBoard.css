@@ -1403,6 +1403,21 @@
   color: #fdba74;
 }
 
+/* Classic: where the closing clock will appear for a Player who has not
+   bet yet. The slot is there before the clock is, so nothing under it
+   moves when the countdown starts. */
+.lock-slot {
+  margin-top: 1.2rem;
+  height: 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lock-slot > .lock-status {
+  margin-top: 0;
+}
+
 .lock-status.locked {
   color: rgba(255, 255, 255, 0.55);
 }

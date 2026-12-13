@@ -11,11 +11,14 @@ import useDeadline from '../../hooks/useDeadline'
 import { classicToWin } from '../../lib/odds'
 
 // Phases 'betting' and 'locking': the market is open. Players pick a side
-// and stack chips; the host locks the bets ('locking' starts the 10-second
-// countdown, derived from betsLockAt against the clock). When the countdown
-// ends the stage goes to InProgressScreen, where the Challenge is played
-// and the host names the winner. The screen is keyed by challenge id, so
-// every Challenge starts it fresh.
+// and stack chips, one Bet each. Betting closes by itself the moment the
+// last Player is in; until then the Host can close it ('locking' starts
+// the 10-second countdown, derived from betsLockAt against the clock),
+// and whoever is still out when it ends has their Free Bet put on the
+// Favorite by the server, as in Dynamic.
+// Either way the stage then goes to InProgressScreen, where the Challenge
+// is played and the host names the winner. The screen is keyed by
+// challenge id, so every Challenge starts it fresh.
 function BettingScreen({ label, standings, spectator = false }) {
   const {
     gameState,
@@ -37,6 +40,8 @@ function BettingScreen({ label, standings, spectator = false }) {
   // An emcee host runs the game without being a player: no betting UI
   const amPlayer = players.includes(playerId)
   const myBet = bets[playerId]
+  // Still has a Bet to place: the one the closing clock is urgent for
+  const mustBet = amPlayer && !myBet
 
   const [selectedOption, setSelectedOption] = useState(null)
 
@@ -86,11 +91,14 @@ function BettingScreen({ label, standings, spectator = false }) {
           to the clock, through the Host's 10-second countdown */}
       {spectator && <div className="tv-call">🎲 Place Your Bets!</div>}
 
-      {/* Last-chance countdown for players who haven't bet yet */}
-      {amPlayer && !myBet && betsLockAt && (
-        <div className="lock-countdown">
-          <span className="lock-count-num">{lockSecondsLeft}</span>
-          <span className="lock-count-label">Last chance to bet!</span>
+      {/* The closing clock for a Player who has not bet yet: one red line,
+          as in Dynamic, in a slot that is there from the start, so the
+          chips and the BET button under it never move when the Host
+          starts the countdown (it used to be a big number dropped in
+          above the form, which shoved the form down mid-tap) */}
+      {mustBet && (
+        <div className="lock-slot">
+          {betsLockAt && <div className="lock-status urgent">🔒 Betting closes in {lockSecondsLeft}s</div>}
         </div>
       )}
 
@@ -119,8 +127,8 @@ function BettingScreen({ label, standings, spectator = false }) {
         />
       )}
 
-      {/* Status line for everyone who isn't facing the big countdown */}
-      {betsLockAt && (!amPlayer || !!myBet) && (
+      {/* The same clock for everyone with nothing left to tap */}
+      {betsLockAt && !mustBet && (
         <div className={`lock-status urgent${spectator ? ' tv' : ''}`}>🔒 Betting closes in {lockSecondsLeft}s</div>
       )}
       {/* One chip per player, leader first: who's bet, who's still
@@ -143,11 +151,13 @@ function BettingScreen({ label, standings, spectator = false }) {
         })}
       </div>
 
-      {/* Host: lock the market */}
+      {/* Host: close the betting (the same button, in the same words, as
+          Dynamic's). Never two greens: a Host who still has their own Bet
+          to place has BET above, so this one steps down to violet */}
       {isHost && !betsLockAt && (
         <div className="host-lock">
-          <button className="mega-btn lock-btn" onClick={lockBets}>
-            LOCK BETS
+          <button className={`mega-btn lock-btn${mustBet ? ' violet' : ''}`} onClick={lockBets}>
+            CLOSE BETTING
           </button>
         </div>
       )}

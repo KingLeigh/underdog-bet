@@ -9,7 +9,7 @@
 const { test, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 
-const { processGameAction, scheduleProblem, armAnteTimer } = require('../lib/gameActions');
+const { processGameAction, scheduleProblem, armAnteTimer, armLockTimer } = require('../lib/gameActions');
 const { playerRegistry, gameSessions } = require('../lib/store');
 
 // ---- Test helpers -----------------------------------------------------------
@@ -971,6 +971,183 @@ test('bets are accepted during the countdown and rejected after the deadline', (
   game.challenge.betsLockAt = Date.now() - 1;
   processGameAction(io, game, 'placeBet', { choice: 1, points: 50 }, 'p2');
   assert.equal(betOf(game, 'p2'), undefined);
+});
+
+// ---- Classic's own Bet rules (server-side since 2026-12-13) ---------------
+
+test('Classic: one Bet per Challenge, and it stands', () => {
+  const game = makeGame();
+  propose(io, game);
+
+  processGameAction(io, game, 'placeBet', { choice: 0, points: 30 }, 'p3');
+  // Neither a bigger Bet nor the other side replaces it
+  processGameAction(io, game, 'placeBet', { choice: 0, points: 60 }, 'p3');
+  processGameAction(io, game, 'placeBet', { choice: 1, points: 30 }, 'p3');
+  assert.deepEqual(betOf(game, 'p3'), { choice: 0, points: 30 });
+});
+
+test('Classic: the Free Bet is the least a Bet can be', () => {
+  const game = makeGame({ freeBet: 10 });
+  propose(io, game); // the Free Bet is dealt: everyone has 110
+
+  processGameAction(io, game, 'placeBet', { choice: 0, points: 5 }, 'p3');
+  processGameAction(io, game, 'placeBet', { choice: 0, points: 9 }, 'p3');
+  assert.equal(betOf(game, 'p3'), undefined);
+
+  processGameAction(io, game, 'placeBet', { choice: 0, points: 10 }, 'p3');
+  assert.equal(betOf(game, 'p3').points, 10);
+});
+
+test('Classic: a Max Bet under the Free Bet, or a thin balance, lowers the minimum to what can be bet', () => {
+  const capped = makeGame({ freeBet: 10, maxBet: 5 });
+  propose(io, capped);
+  processGameAction(io, capped, 'placeBet', { choice: 0, points: 4 }, 'p3');
+  assert.equal(betOf(capped, 'p3'), undefined);
+  processGameAction(io, capped, 'placeBet', { choice: 0, points: 5 }, 'p3');
+  assert.equal(betOf(capped, 'p3').points, 5);
+
+  // No Free Bet in this game, and p3 is down to 3 Points
+  const thin = makeGame({ playerPoints: { p1: 100, p2: 100, p3: 3 } });
+  propose(io, thin);
+  processGameAction(io, thin, 'placeBet', { choice: 0, points: 3 }, 'p3');
+  assert.equal(betOf(thin, 'p3').points, 3);
+});
+
+test('Classic: the last Bet in closes betting on the spot', () => {
+  const game = makeGame();
+  propose(io, game);
+
+  processGameAction(io, game, 'placeBet', { choice: 0, points: 10 }, 'p1');
+  processGameAction(io, game, 'placeBet', { choice: 1, points: 10 }, 'p2');
+  assert.equal(game.challenge.phase, 'betting', 'still waiting on p3');
+  assert.equal(game.challenge.betsLockAt, null);
+
+  processGameAction(io, game, 'placeBet', { choice: 0, points: 10 }, 'p3');
+  assert.equal(game.challenge.phase, 'locking');
+  assert.ok(game.challenge.betsLockAt <= Date.now(), 'closed now, no countdown');
+
+  // The Host's button has nothing left to do, and the winner can be named
+  processGameAction(io, game, 'lockBets', {}, 'p1');
+  assert.ok(game.challenge.betsLockAt <= Date.now());
+  processGameAction(io, game, 'confirmWinner', { correctChoice: 0 }, 'p1');
+  assert.equal(game.challenge.phase, 'resolved');
+});
+
+test('Classic: the last Bet in ends the Host\'s countdown early', () => {
+  const game = makeGame();
+  propose(io, game);
+  processGameAction(io, game, 'placeBet', { choice: 0, points: 10 }, 'p1');
+  processGameAction(io, game, 'placeBet', { choice: 1, points: 10 }, 'p2');
+  processGameAction(io, game, 'lockBets', {}, 'p1');
+  assert.ok(game.challenge.betsLockAt > Date.now() + 5000, 'ten seconds on the clock');
+
+  processGameAction(io, game, 'placeBet', { choice: 0, points: 10 }, 'p3');
+  assert.ok(game.challenge.betsLockAt <= Date.now());
+});
+
+test('Classic: a Host who only runs the show is not waited for', () => {
+  // p1 hosts without playing: the two Players are everyone
+  const game = makeGame({ players: ['p2', 'p3'], playerPoints: { p2: 100, p3: 100 } });
+  propose(io, game, { player1: 'p2', player2: 'p3' });
+
+  processGameAction(io, game, 'placeBet', { choice: 0, points: 10 }, 'p2');
+  assert.equal(game.challenge.phase, 'betting');
+  processGameAction(io, game, 'placeBet', { choice: 1, points: 10 }, 'p3');
+  assert.equal(game.challenge.phase, 'locking');
+});
+
+// Classic: betting has closed with Players still out. Tests do not wait
+// ten seconds: the deadline is expired by hand and the next action to
+// arrive (here one the gate refuses) settles it, as the lock timer would.
+function runOutTheLockClock(game) {
+  game.challenge.betsLockAt = Date.now() - 1;
+  processGameAction(io, game, 'openBetting', {}, 'nobody');
+}
+
+test('Classic: a Player who has not bet when betting closes goes on the Favorite with their Free Bet', () => {
+  const game = makeGame({ freeBet: 10 });
+  propose(io, game, { odds2: 2 }); // p1 the Favorite (choice 0), p2 the Underdog
+  processGameAction(io, game, 'placeBet', { choice: 1, points: 30 }, 'p2');
+  processGameAction(io, game, 'lockBets', {}, 'p1');
+  assert.equal(betOf(game, 'p3'), undefined, 'nothing is placed while the countdown runs');
+
+  runOutTheLockClock(game);
+  assert.deepEqual(betOf(game, 'p3'), { choice: 0, points: 10 }, 'the bystander is on the Favorite');
+  assert.deepEqual(betOf(game, 'p1'), { choice: 0, points: 10 }, 'a contestant is on themselves');
+  assert.deepEqual(betOf(game, 'p2'), { choice: 1, points: 30 }, 'a Bet already placed is left alone');
+
+  // ...and it is a real Bet: the Underdog wins, so both lose their 10
+  processGameAction(io, game, 'confirmWinner', { correctChoice: 1 }, 'p1');
+  assert.equal(game.playerPoints.p3, 100);
+  assert.equal(game.playerPoints.p1, 100);
+  assert.equal(game.playerPoints.p2, 110 + 60);
+});
+
+test('Classic: an Underdog contestant who has not bet is put on themselves, not the Favorite', () => {
+  const game = makeGame({ freeBet: 10 });
+  propose(io, game, { odds2: 3 });
+  processGameAction(io, game, 'lockBets', {}, 'p1');
+  runOutTheLockClock(game);
+  assert.deepEqual(betOf(game, 'p2'), { choice: 1, points: 10 });
+});
+
+test('Classic: with no Free Bet there is nothing to place, and sitting out stands', () => {
+  const game = makeGame(); // freeBet 0
+  propose(io, game);
+  processGameAction(io, game, 'lockBets', {}, 'p1');
+  runOutTheLockClock(game);
+  assert.deepEqual(game.challenge.bets, {});
+});
+
+test('Classic: the forced Bet respects a Max Bet under the Free Bet, and moves an Average Bounty', () => {
+  const game = makeGame({ freeBet: 10, maxBet: 5, bounty: 'Average' });
+  propose(io, game);
+  processGameAction(io, game, 'lockBets', {}, 'p1');
+  runOutTheLockClock(game);
+  assert.equal(betOf(game, 'p3').points, 5);
+  assert.equal(game.challenge.bounty, 5, 'the Bounty is recounted with the forced Bets in');
+});
+
+test('Classic: nobody is forced while betting is open, or before the countdown ends', () => {
+  const game = makeGame({ freeBet: 10 });
+  propose(io, game);
+  processGameAction(io, game, 'openBetting', {}, 'nobody'); // any action at all
+  assert.deepEqual(game.challenge.bets, {}, 'betting open, no clock: nothing placed');
+  processGameAction(io, game, 'lockBets', {}, 'p1');
+  processGameAction(io, game, 'openBetting', {}, 'nobody');
+  assert.deepEqual(game.challenge.bets, {}, 'ten seconds still on the clock');
+});
+
+test('Classic: the server\'s lock clock places the forced Bets and tells the room by itself', async () => {
+  const game = makeGame({ freeBet: 10 });
+  propose(io, game, { odds2: 2 });
+  gameSessions.set(game.id, game);
+  processGameAction(io, game, 'lockBets', {}, 'p1');
+  game.challenge.betsLockAt = Date.now() + 40;
+  armLockTimer(io, game);
+  await new Promise(r => setTimeout(r, 500)); // deadline 40ms + 150ms arm buffer
+  assert.deepEqual(betOf(game, 'p3'), { choice: 0, points: 10 });
+  const [event, state, target] = events.at(-1);
+  assert.equal(event, 'gameStateUpdate', 'the timer broadcast the settled state itself');
+  assert.equal(target, game.id);
+  assert.deepEqual(state.challenge.bets.p3, { choice: 0, points: 10 });
+  gameSessions.delete(game.id);
+});
+
+test('Classic: a cancelled Challenge leaves the lock clock nothing to do', async () => {
+  const game = makeGame({ freeBet: 10 });
+  propose(io, game);
+  gameSessions.set(game.id, game);
+  processGameAction(io, game, 'lockBets', {}, 'p1');
+  game.challenge.betsLockAt = Date.now() + 40;
+  armLockTimer(io, game);
+  processGameAction(io, game, 'cancelChallenge', {}, 'p1');
+  const before = events.length;
+  await new Promise(r => setTimeout(r, 400));
+  assert.equal(game.challenge, null);
+  assert.equal(events.length, before, 'no broadcast from a stale timer');
+  assert.deepEqual(game.playerPoints, { p1: 100, p2: 100, p3: 100 }, 'the Free Bet went back, nothing was staked');
+  gameSessions.delete(game.id);
 });
 
 // ---- saveSkillset ---------------------------------------------------------

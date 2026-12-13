@@ -58,7 +58,8 @@ const PICK_CLOCK_MS = 60000;
 const RAISE_NOTICE_MS = Number(process.env.RAISE_NOTICE_MS) || 10000;
 const RAISE_MIN_MS = 30000;
 const RAISE_QUIET_MS = 15000;
-const HOST_CLOSE_MS = 10000;
+// (The environment may shorten the Host's close too, for the same suite.)
+const HOST_CLOSE_MS = Number(process.env.HOST_CLOSE_MS) || 10000;
 
 // Dynamic: the market reveals — raising opens on its clock. Nothing fires
 // server-side when it passes: the deadline gates placeBet at action time
@@ -84,6 +85,83 @@ function maybeAdvanceAnte(io, game) {
   }
 }
 
+// The side unattended money goes on: the Favorite by the odds the
+// Challenge opened on (the first side when they are even)
+function favoriteOf(challenge) {
+  const odds = challenge.odds || [1, 1];
+  return odds[0] <= odds[1] ? 0 : 1;
+}
+
+// Classic: the least and the most a Player may bet. The Free Bet is the
+// floor (it was dealt to be played), the balance and any Max Bet the
+// ceiling; a Player who cannot cover the Free Bet, or a Max Bet set under
+// it, bets what they can. A ceiling of 0 means no Bet is possible.
+function classicBetRange(game, playerID) {
+  const balance = game.playerPoints[playerID] || 0;
+  const ceiling = game.maxBet !== null && game.maxBet !== undefined
+    ? Math.min(balance, game.maxBet)
+    : balance;
+  return { floor: Math.max(1, Math.min(game.freeBet || 0, ceiling)), ceiling };
+}
+
+// Classic: when betting closes with Players still out, their Free Bet goes
+// on the Favorite, exactly as Dynamic's pick clock does it (decided
+// 2026-12-13; until then a Player who did nothing simply kept the Free
+// Bet, which paid +10 a Challenge for sitting out). A contestant can only
+// back themselves, so that is where theirs goes. In a game with no Free
+// Bet there is nothing to place, and sitting out stays possible.
+// Returns whether anything was placed. Idempotent, and guarded like
+// settleExpiredAnte: it is the clock catching up, run by the lock timer
+// below and, as the backstop for a lost timer, at the top of
+// processGameAction.
+function settleClosedBetting(game) {
+  const challenge = game.challenge;
+  if (isDynamic(game) || !challenge || challenge.phase !== 'locking') return false;
+  if (!challenge.betsLockAt || Date.now() < challenge.betsLockAt) return false;
+  const freeBet = game.freeBet || 0;
+  if (freeBet <= 0) return false;
+  const favorite = favoriteOf(challenge);
+  let placed = false;
+  for (const pid of game.players) {
+    if (challenge.bets[pid]) continue;
+    const { floor, ceiling } = classicBetRange(game, pid);
+    if (ceiling <= 0) continue;
+    const own = challenge.contestants.indexOf(pid);
+    challenge.bets[pid] = { choice: own >= 0 ? own : favorite, points: floor };
+    placed = true;
+  }
+  if (placed) {
+    challenge.bounty = calculateBountyAmount(game, challenge) || 0;
+    console.log(`Game ${game.id}: betting closed on challenge ${challenge.number} - stragglers put on the Favorite`);
+  }
+  return placed;
+}
+
+// Classic's lock clock: armed when the Host closes betting, and re-armed
+// at boot for a restored game caught mid-countdown. Everything said of
+// the ante timer below holds here: it settles and broadcasts itself, a
+// stale firing is a no-op, and it never holds the process open.
+const lockTimers = new Map(); // gameId -> timeout handle
+function armLockTimer(io, game) {
+  const challenge = game.challenge;
+  if (isDynamic(game) || !challenge || challenge.phase !== 'locking' || !challenge.betsLockAt) return;
+  clearTimeout(lockTimers.get(game.id));
+  const t = setTimeout(() => {
+    lockTimers.delete(game.id);
+    try {
+      const live = gameSessions.get(game.id);
+      if (live && settleClosedBetting(live)) {
+        io.to(live.id).emit('gameStateUpdate', live);
+        persistence.saveGame(live.id);
+      }
+    } catch (err) {
+      console.error(`Game ${game.id}: lock clock threw -`, err);
+    }
+  }, Math.max(0, challenge.betsLockAt - Date.now()) + 150);
+  if (t.unref) t.unref();
+  lockTimers.set(game.id, t);
+}
+
 // Dynamic: when the ante deadline passes, stragglers are settled and the
 // market reveals. The server owns this clock (armAnteTimer below, decided
 // 2026-12-09 — clients' countdowns are cosmetic, as in any quiz app); the
@@ -101,7 +179,7 @@ function settleExpiredAnte(game) {
   if (!isDynamic(game) || !challenge || challenge.phase !== 'ante') return;
   if (!challenge.anteLockAt || Date.now() < challenge.anteLockAt) return;
   const freeBet = game.freeBet || 0;
-  const favorite = (challenge.odds || [1, 1])[0] <= (challenge.odds || [1, 1])[1] ? 0 : 1;
+  const favorite = favoriteOf(challenge);
   for (const pid of game.players) {
     if (!challenge.bets[pid]) {
       challenge.bets[pid] = { choice: favorite, points: freeBet };
@@ -310,6 +388,9 @@ function processGameAction(io, game, action, payload, playerID) {
   // clock catching up, not part of the incoming action (which may itself
   // still be refused — the settled state is broadcast and saved regardless)
   settleExpiredAnte(game);
+  // ...and so does Classic's lock: Players still out when betting closed
+  // are on the Favorite before anything else happens
+  settleClosedBetting(game);
   if (!actionAllowed(game, action, playerID)) {
     return game;
   }
@@ -445,17 +526,32 @@ function processGameAction(io, game, action, payload, playerID) {
         return game;
       }
 
-      // Fixed mode: a bet replaces any earlier one, sides may switch freely
-      // A bet must be positive and can never exceed the player's balance
-      // (which also shuts out a non-playing emcee host: no balance)
-      if (points <= 0 || points > (game.playerPoints[playerID] || 0)) {
+      // Classic: one Bet per Challenge, and it stands. (Setup has always
+      // said "Players can only bet once", and the phone takes the form
+      // away once a Bet is in; until 2026-12-13 the server would still
+      // have replaced it, side and all.)
+      if (challenge.bets[playerID]) {
         return game;
       }
-      if (game.maxBet !== null && game.maxBet !== undefined && points > game.maxBet) {
+      // Never under the Free Bet (the form opens on it and never goes
+      // below), never over the balance or the Max Bet. A non-playing
+      // emcee host has no balance, so no Bet fits.
+      const { floor, ceiling } = classicBetRange(game, playerID);
+      if (points < floor || points > ceiling) {
         return game;
       }
       challenge.bets[playerID] = { choice, points };
       challenge.bounty = calculateBountyAmount(game, challenge) || 0;
+      // Everyone is in: there is nothing left to wait for, so betting
+      // closes on the spot and the stage goes to the Challenge (the Host
+      // used to have to press the button, then sit through ten seconds
+      // nobody could use). If the Host's countdown is already running,
+      // the last Bet ends it early.
+      if (game.players.every(pid => challenge.bets[pid])) {
+        challenge.phase = 'locking';
+        challenge.betsLockAt = Date.now();
+        console.log(`Game ${game.id}: everyone has bet on challenge ${challenge.number} - betting closed`);
+      }
       return game;
     }
 
@@ -635,6 +731,9 @@ function processGameAction(io, game, action, payload, playerID) {
       challenge.betsLockAt = isDynamic(game) && challenge.betsLockAt
         ? Math.min(challenge.betsLockAt, closeAt)
         : closeAt;
+      // Classic: the server's clock puts whoever is still out on the
+      // Favorite when the ten seconds are up
+      armLockTimer(io, game);
       console.log(`Game ${game.id}: bets locking at ${new Date(challenge.betsLockAt).toISOString()}`);
       return game;
     }
@@ -844,4 +943,4 @@ function processGameAction(io, game, action, payload, playerID) {
   }
 }
 
-module.exports = { processGameAction, scheduleProblem, armAnteTimer };
+module.exports = { processGameAction, scheduleProblem, armAnteTimer, armLockTimer };
