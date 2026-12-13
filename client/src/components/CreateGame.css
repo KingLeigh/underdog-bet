@@ -184,6 +184,12 @@
   color: rgba(255, 255, 255, 0.75);
 }
 
+/* The reason CREATE GAME is dark, so it has to be seen */
+.safety-summary.blocked {
+  font-size: 1rem;
+  color: #fda4af;
+}
+
 .create-btn {
   margin-top: 1.6rem;
   width: min(360px, 100%);

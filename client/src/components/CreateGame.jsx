@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useGame } from '../contexts/GameContext'
 import ScheduleSafetyMeter from './ScheduleSafetyMeter'
+import useScheduleSafety from '../hooks/useScheduleSafety'
 import CharacterPicker, { freeCharacter } from './CharacterPicker'
 import PlayerCard from './PlayerCard'
 import { characterById } from '../lib/characters'
@@ -76,6 +77,9 @@ function CreateGame() {
 
   const catList = categories.split(',').map(c => c.trim()).filter(c => c.length > 0)
   const countFor = (name) => challengeCounts[name] || 1
+  const cats = catList.map(name => ({ name, count: countFor(name) }))
+  // CREATE GAME waits for a safe Player count: see readSafety
+  const safety = useScheduleSafety(cats)
   const stepCount = (name, delta) =>
     setChallengeCounts(prev => ({ ...prev, [name]: clamp((prev[name] || 1) + delta, 1, 9) }))
 
@@ -99,7 +103,9 @@ function CreateGame() {
     e.preventDefault()
 
     // Every game runs from a Matchmaker schedule: 2+ unique Categories
-    if (catList.length < 2 || !validateUniqueCategories().isValid) {
+    // and a config the schedule can actually be built for (Enter in the
+    // Categories box submits the form, so the button's own lock is not enough)
+    if (catList.length < 2 || !validateUniqueCategories().isValid || !safety.canCreate) {
       return
     }
 
@@ -302,14 +308,14 @@ function CreateGame() {
           )}
 
           {dupes.isValid && catList.length > 0 && (
-            <ScheduleSafetyMeter cats={catList.map(name => ({ name, count: countFor(name) }))} />
+            <ScheduleSafetyMeter cats={cats} safety={safety} />
           )}
         </section>
 
         <button
           type="submit"
           className="mega-btn create-btn"
-          disabled={!dupes.isValid || catList.length < 2}
+          disabled={!dupes.isValid || catList.length < 2 || !safety.canCreate}
         >
           CREATE GAME
         </button>

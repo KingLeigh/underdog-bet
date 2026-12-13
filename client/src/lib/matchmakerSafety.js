@@ -77,3 +77,46 @@ export function configSeed(cats, numPlayers) {
   }
   return (h % 2147483646) + 1
 }
+
+// The Player counts worth a verdict for a config. Starts at 3: a 2-player
+// schedule is impossible by construction (each player must appear once as
+// favorite and once as underdog, and the same pair can never meet twice).
+// Stops at the Challenge count: N Players play N Challenges.
+export const MAX_METER_PLAYERS = 12
+export function meterCounts(cats) {
+  if (cats.length < 2) return []
+  const totalChallenges = cats.reduce((sum, c) => sum + c.count, 0)
+  const counts = []
+  for (let n = 3; n <= Math.min(MAX_METER_PLAYERS, totalChallenges); n++) counts.push(n)
+  return counts
+}
+
+/**
+ * What the verdicts so far mean for setup. A game can be created once any
+ * Player count is safe, and not before: a config with no safe count used to
+ * be creatable, and the dead end ("No valid schedule exists") only showed
+ * after everyone had joined and ranked their Skills, with a new game the
+ * only way out. `blocked` is the settled refusal; while `checking` the
+ * answer is simply not in yet.
+ */
+export function readSafety(counts, verdicts) {
+  const safeCounts = counts.filter(n => verdicts[n] === 'safe')
+  const checking = counts.some(n => !verdicts[n])
+  return {
+    safeCounts,
+    checking,
+    canCreate: safeCounts.length > 0,
+    blocked: !checking && safeCounts.length === 0
+  }
+}
+
+// [4, 5, 6, 8] -> "4–6, 8": the safe counts are usually one run, not always
+export function formatCounts(counts) {
+  const runs = []
+  for (const n of counts) {
+    const last = runs[runs.length - 1]
+    if (last && n === last[1] + 1) last[1] = n
+    else runs.push([n, n])
+  }
+  return runs.map(([a, b]) => (a === b ? `${a}` : `${a}–${b}`)).join(', ')
+}
