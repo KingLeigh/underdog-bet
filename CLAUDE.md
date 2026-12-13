@@ -21,8 +21,10 @@ enough to read from the sofa. When adding or restyling UI, the test is
   noun label, and two to four words: display type is too loud for a
   whole sentence. Say it once: no hint lines, and a clock line carries time
   only. The Challenge's name is the headline on the TV, for a Host who
-  only runs the show, and on VERSES; on a Player's phone it is the quiet
-  line under the call (rule set 2026-12-11).
+  only runs the show, and on VERSES; wherever the headline is a call
+  instead, the name is the marquee (`ChallengePlate`: a small tilted title
+  card over the fight, Category and Bounty inside it), never a line under
+  the call (rules set 2026-12-11 and 2026-12-12).
 - **Money is a headline, never a badge.** Anything about Points — a Bounty,
   a payout, a balance that matters right now — is big, gold (`#fde047`),
   and glowing. Small bordered pills, chips and badges are the opposite of

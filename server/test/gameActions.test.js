@@ -1064,6 +1064,14 @@ test('the ante timer settles the room and broadcasts, no action needed', async (
   gameSessions.delete(game.id);
 });
 
+// Dynamic: the last pick starts the 10-second notice, and the clock then
+// opens raising. Tests do not wait for it: the notice is expired by hand
+// and the next action to arrive (here one the gate refuses) settles it.
+function runOutThePickClock(game) {
+  game.challenge.anteLockAt = Date.now() - 1;
+  processGameAction(io, game, 'openBetting', {}, 'nobody');
+}
+
 // ---- Dynamic mode: resolution against the pot -------------------------------
 // Fixtures are the design spec's worked numbers (TODO.md's Dynamic bullet):
 // 8 players, House Bet 5 (seed 40 split 32/8 at a 4x line), antes of 10,
@@ -1084,6 +1092,7 @@ function eightPlayerDynamic(overrides = {}) {
   for (const p of ['p3', 'p4', 'p5', 'p6', 'p7', 'p8']) {
     processGameAction(io, game, 'placeBet', { choice: 0, points: 10 }, p);
   }
+  runOutThePickClock(game);
   return game;
 }
 
@@ -1192,6 +1201,7 @@ test('a replayed dynamic Challenge never stakes Points a Player does not hold', 
   for (const p of ['p4', 'p5', 'p6', 'p7', 'p8']) {
     processGameAction(io, game, 'placeBet', { choice: 0, points: 10 }, p);
   }
+  runOutThePickClock(game);
   for (let i = 0; i < 10; i++) {
     processGameAction(io, game, 'placeBet', { choice: 1, points: 10 }, 'p3');
   }

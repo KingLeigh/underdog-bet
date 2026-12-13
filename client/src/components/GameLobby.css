@@ -186,7 +186,27 @@ a.copy-link.tv-link {
   color: white;
 }
 
+/* Second tap confirms: the ✕ opens into the question */
+.kick-btn.armed {
+  width: auto;
+  padding: 0 0.6rem;
+  border-radius: 999px;
+  background: #e11d48;
+  border-color: #fecaca;
+  color: white;
+  font-family: 'Space Mono', monospace;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
 /* ---- Skillset ---- */
+/* Whatever leads a phone's lobby sits a little closer to the strip */
+.lobby:not(.tv-splash) .round-strip + * {
+  margin-top: 1.4rem;
+}
+
 .skillset-stage {
   margin-top: 2rem;
   width: min(560px, 100%);
@@ -300,6 +320,18 @@ a.copy-link.tv-link {
 .skillset-saved-list li:first-child {
   border-top: none;
 }
+
+/* The two ends of the list say what they are, quietly */
+.skill-end {
+  margin-left: auto;
+  font-family: 'Space Mono', monospace;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+}
+
+.skill-end.best { color: rgba(110, 231, 183, 0.85); }
+.skill-end.worst { color: rgba(253, 164, 175, 0.8); }
 
 .skillset-saved-list b {
   flex: none;

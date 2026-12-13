@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { BrowserRouter as Router, Routes, Route, Navigate, useSearchParams } from 'react-router-dom'
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import io from 'socket.io-client'
 import Home from './components/Home'
 import CreateGame from './components/CreateGame'
@@ -32,6 +32,18 @@ function OldMatchmakerLink() {
   return <Navigate to={code ? `/?game=${code}` : '/'} replace />
 }
 
+// A new page starts at its top: the router keeps the scroll position
+// across its own navigation, so saving a schedule at the foot of that
+// page used to land the Host half-way down the lobby, START THE GAME
+// out of sight above.
+function ScrollToTop() {
+  const { pathname } = useLocation()
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+  }, [pathname])
+  return null
+}
+
 function App() {
   const [isConnected, setIsConnected] = useState(false)
 
@@ -53,6 +65,7 @@ function App() {
   return (
     <GameProvider socket={socket}>
       <Router>
+        <ScrollToTop />
         <div className="App">
           <main>
             <Routes>

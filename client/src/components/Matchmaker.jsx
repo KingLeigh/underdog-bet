@@ -47,7 +47,8 @@ const fromSolver = (m) => ({
 // One Challenge of the schedule, laid out like the stage will lay it out:
 // Favorite on the left, Underdog on the right, VS between
 function Fight({ m, total, names, mark, editable, onName }) {
-  const status = mark === 'next' ? 'Up next · '
+  const status = mark === 'live' ? 'On now · '
+    : mark === 'next' ? 'Up next · '
     : mark === 'skipped' ? 'Skipped · '
     : mark === 'played' ? 'Played · '
     : ''
@@ -247,10 +248,14 @@ function Matchmaker() {
 
   const total = shown ? shown.length : 0
   const progress = scheduleProgress(waiting ? null : gameState.schedule)
+  const live = !waiting && gameState.challenge && gameState.challenge.phase !== 'resolved' ? gameState.challenge : null
   const markOf = (m) => {
     if (waiting) return ''
     if (m.skipped) return 'skipped'
     if (m.played) return 'played'
+    // The Challenge on the stage right now is not "up next": the Host who
+    // opens the schedule mid-Challenge is looking for where the night is
+    if (live && m.number === live.number) return 'live'
     return m.number === progress.nextNumber ? 'next' : ''
   }
 

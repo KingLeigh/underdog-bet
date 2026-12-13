@@ -15,9 +15,9 @@ import Character from '../Character'
 // `tv` sizes the board to fit a screen that cannot scroll. On a narrow
 // phone the CSS lays every bar out in one direction instead, told apart by
 // colour, and the Bet goes under the name on every row, losers included
-// (see .swings in GameBoard.css).
+// (see .swings in GameBoard.css). A Player's own row is lit.
 function PayoutBoard({ result, tv = false }) {
-  const { playerNames } = useGame()
+  const { playerNames, playerId } = useGame()
   const bounty = result.bountyAmount || 0
 
   const rows = result.results.map(r => ({
@@ -54,11 +54,11 @@ function PayoutBoard({ result, tv = false }) {
         const meta = (
           <span className="swing-meta">
             {r.bet > 0 && <span>Bet {r.bet}</span>}
-            {r.bounty > 0 && <span className="swing-meta-bounty">+{r.bounty} Bounty</span>}
+            {r.bounty > 0 && <span className="swing-meta-bounty">+{r.bounty}<span className="swing-meta-word"> Bounty</span></span>}
           </span>
         )
         return (
-          <div key={r.id} className={`swing ${r.won ? 'won' : 'lost'}`}>
+          <div key={r.id} className={`swing ${r.won ? 'won' : 'lost'}${r.id === playerId ? ' me' : ''}`}>
             <div className="swing-side left">
               {meta}
               {!r.won && <>{num}{bar}</>}

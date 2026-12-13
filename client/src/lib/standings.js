@@ -72,3 +72,12 @@ export function positionsBefore(players, stats, result) {
   })
   return positionsOf(entries)
 }
+
+// The earlier positions worth drawing ▲▼ against, or null when there were
+// none to speak of: with everyone level beforehand (the first Challenge of
+// the night) nobody held a place to fall from, and comparing against that
+// tie marked every Player but the new leader as dropping, winners included.
+export function earlierPositions(players, stats, result) {
+  const before = positionsBefore(players, stats, result)
+  return new Set(before.values()).size > 1 ? before : null
+}

@@ -139,7 +139,7 @@ function Home() {
       {hasGameParam ? (
         <div className="join-card">
           <div className="invite-line">
-            {gameStarted ? <>Rejoin game <b>{gameId}</b></> : <>You're invited to game <b>{gameId}</b></>}
+            {gameStarted ? <>Rejoin game <b>{gameId}</b></> : <>You’re joining game <b>{gameId}</b></>}
           </div>
           {gameStarted && (
             <p className="join-note">

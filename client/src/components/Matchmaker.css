@@ -267,12 +267,14 @@
   text-decoration: line-through;
 }
 
-.mm-fight.next {
+.mm-fight.next,
+.mm-fight.live {
   border-color: #fde047;
   background: rgba(253, 224, 71, 0.08);
 }
 
-.mm-fight.next .mm-fight-meta {
+.mm-fight.next .mm-fight-meta,
+.mm-fight.live .mm-fight-meta {
   color: #fde047;
 }
 

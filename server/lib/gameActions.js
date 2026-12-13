@@ -49,7 +49,13 @@ function isDynamic(game) {
 // or everyone-in; raising opens on a 30-second clock that each raise
 // extends to at least 15 quiet seconds (chasing the timer at 10 felt too
 // tight); the host's CLOSE BETTING clamps whatever remains to 10.
+// Everyone-in does not open raising on the spot (changed 2026-12-12): the
+// last pick pulls the pick clock in to a 10-second notice, so the whole
+// room sees "Raising begins in 10s" and nobody is caught mid-sip. The
+// environment may shorten the notice — that is for the integration suite,
+// which cannot sit through ten real seconds per Challenge.
 const PICK_CLOCK_MS = 60000;
+const RAISE_NOTICE_MS = Number(process.env.RAISE_NOTICE_MS) || 10000;
 const RAISE_MIN_MS = 30000;
 const RAISE_QUIET_MS = 15000;
 const HOST_CLOSE_MS = 10000;
@@ -63,13 +69,18 @@ function openRaising(game, challenge) {
   console.log(`Game ${game.id}: raising open on challenge ${challenge.number}, closes ${new Date(challenge.betsLockAt).toISOString()}`);
 }
 
-// Dynamic: every player has a bet in — the blind ante is complete and the
-// tote reveals (the one phase flip a player action triggers)
-function maybeAdvanceAnte(game) {
+// Dynamic: every player has a bet in — the blind ante is complete. No
+// player action flips the phase: the last pick only pulls the pick clock
+// in to the 10-second notice (never out), and the clock opens raising as
+// it always does (the server timer, or the lazy settlement below).
+function maybeAdvanceAnte(io, game) {
   const challenge = game.challenge;
   if (challenge.phase !== 'ante') return;
-  if (game.players.every(pid => challenge.bets[pid])) {
-    openRaising(game, challenge);
+  if (!game.players.every(pid => challenge.bets[pid])) return;
+  const noticeAt = Date.now() + RAISE_NOTICE_MS;
+  if (!challenge.anteLockAt || challenge.anteLockAt > noticeAt) {
+    challenge.anteLockAt = noticeAt;
+    armAnteTimer(io, game);
   }
 }
 
@@ -96,7 +107,6 @@ function settleExpiredAnte(game) {
       challenge.bets[pid] = { choice: favorite, points: freeBet };
     }
   }
-  console.log(`Game ${game.id}: pick deadline passed - stragglers auto-anted`);
   openRaising(game, challenge);
 }
 
@@ -398,17 +408,18 @@ function processGameAction(io, game, action, payload, playerID) {
             return game;
           }
           challenge.bets[playerID] = { choice, points };
-          maybeAdvanceAnte(game);
+          maybeAdvanceAnte(io, game);
         } else {
           // Raising: one-press Free Bet increments, on the side already
           // taken, forever. Every raise is exactly one Free Bet (the ante
-          // and the raise are the same button, and every stake sits on the
-          // Free Bet lattice, so batched totals can't be amount-
-          // fingerprinted). The only size rule is solvency — the cumulative
-          // stake can never exceed the balance (stakes stay in balances
-          // until resolution; no Max Bet in this mode, the market
-          // self-caps, and a sub-ante remainder is deliberately
-          // unstakeable: no all-in).
+          // and the raise are the same button), except the last: a Player
+          // with less than a Free Bet left may raise exactly what is left,
+          // so nobody is stuck holding 9 Points they cannot play (decided
+          // 2026-12-12; before that a sub-ante remainder was unstakeable,
+          // which kept every stake on the Free Bet lattice). The only
+          // other size rule is solvency — the cumulative stake can never
+          // exceed the balance (stakes stay in balances until resolution;
+          // no Max Bet in this mode, the market self-caps).
           if (!existing || choice !== existing.choice) {
             return game;
           }
@@ -419,7 +430,8 @@ function processGameAction(io, game, action, payload, playerID) {
           if (raise === false) {
             return game;
           }
-          if (points !== (game.freeBet || 0) || existing.points + points > balance) {
+          const step = Math.min(game.freeBet || 0, balance - existing.points);
+          if (step <= 0 || points !== step) {
             return game;
           }
           existing.points += points;
@@ -597,15 +609,14 @@ function processGameAction(io, game, action, payload, playerID) {
             challenge.bets[cid] = { choice: idx, points: freeBet };
           }
         }
-        maybeAdvanceAnte(game);
-        if (challenge.phase === 'ante') {
-          // The pick clock starts the moment betting opens: 60 seconds or
-          // everyone-in, whichever comes first. No host button (LOCK PICKS
-          // retired 2026-12-11) — the server timer settles stragglers onto
-          // the Favorite and reveals the market by itself.
-          challenge.anteLockAt = Date.now() + PICK_CLOCK_MS;
-          armAnteTimer(io, game);
-        }
+        // The pick clock starts the moment betting opens: 60 seconds, or
+        // 10 from the moment everyone is in, whichever comes first. No
+        // host button (LOCK PICKS retired 2026-12-11) — the server timer
+        // settles stragglers onto the Favorite and reveals the market by
+        // itself.
+        challenge.anteLockAt = Date.now() + PICK_CLOCK_MS;
+        armAnteTimer(io, game);
+        maybeAdvanceAnte(io, game);
         console.log(`Game ${game.id}: ante open on challenge ${challenge.number}`);
       } else {
         console.log(`Game ${game.id}: betting open on challenge ${challenge.number}`);

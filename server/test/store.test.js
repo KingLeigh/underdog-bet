@@ -77,6 +77,22 @@ test('whitespace around a name does not create a new identity', () => {
   assert.equal(id2, id1);
 });
 
+test('a mistyped name does not lock the socket out of the right one', () => {
+  const maya = getOrCreatePlayerID({ id: 'phone1' }, 'Maya', 'G1');
+  playerRegistry.get(maya).gameId = 'G1';
+
+  // Maya's phone reloads mid-game and she fumbles her name on the rejoin
+  // card: the socket becomes a throwaway player the game does not know
+  const typo = getOrCreatePlayerID({ id: 'phone2' }, 'Mya', 'G1');
+  playerRegistry.get(typo).gameId = 'G1'; // the join handler sets this before it refuses
+  assert.notEqual(typo, maya);
+
+  // Same socket, right name: she is Maya again, not the throwaway
+  assert.equal(getOrCreatePlayerID({ id: 'phone2' }, 'maya', 'G1'), maya);
+  assert.equal(getPlayerID({ id: 'phone2' }), maya, 'the socket now acts as Maya');
+  assert.equal(playerRegistry.get(typo).socketID, null, 'and no longer as the throwaway');
+});
+
 test('names are cut to 20 characters, and the long name still rejoins', () => {
   const long = 'Bartholomew the Magnificent 🎉🎉🎉';
   assert.equal(displayName(long), 'Bartholomew the Magn');

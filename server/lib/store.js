@@ -79,22 +79,26 @@ function unbindSocket(socketID) {
 // within that game, so the same name in another game never hijacks someone
 // else's identity.
 function getOrCreatePlayerID(socket, playerName, gameId = null) {
-  // Check if this socket already has a player ID
-  const existing = getPlayerID(socket);
-  if (existing) {
-    playerRegistry.get(existing).lastSeen = Date.now();
-    return existing;
-  }
-
-  // Check if this player name already exists in the game being joined
+  // Joining a game, the name decides who this is: a name already in that
+  // game reconnects that player, whoever this socket was a moment ago.
+  // (This has to come before the socket's own identity. A mistyped name on
+  // the rejoin card binds the socket to a throwaway player, and that
+  // throwaway used to answer for every retry: the right name was refused
+  // until the page was reloaded.)
   if (gameId) {
     for (const [playerID, playerData] of playerRegistry.entries()) {
       if (nameKey(playerData.playerName) === nameKey(playerName) && playerData.gameId === gameId) {
-        // Found existing player with same name in this game, update socket ID
         bindSocket(playerID, socket.id);
         return playerID;
       }
     }
+  }
+
+  // Otherwise a socket that already is somebody stays that somebody
+  const existing = getPlayerID(socket);
+  if (existing) {
+    playerRegistry.get(existing).lastSeen = Date.now();
+    return existing;
   }
 
   // Create new player (the display name keeps the first joiner's casing)

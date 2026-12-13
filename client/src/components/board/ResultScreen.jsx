@@ -2,13 +2,18 @@ import React from 'react'
 import { useGame } from '../../contexts/GameContext'
 import StandingsTable from './StandingsTable'
 import PayoutBoard from './PayoutBoard'
+import Confetti from './Confetti'
 import { netPrice } from '../../lib/odds'
 
 // Phase 'resolved': who won, what it paid, and the standings with this
 // round's movement — on screen for everyone until the host moves on. For
 // the two who just played it, the headline is their own: "You Win!" or
 // "You Lost", with what the Challenge made or cost them as the big number
-// under it (Bet and Bounty together); the Bet maths is the board below. The
+// under it (Bet and Bounty together); the Bet maths is the board below, and
+// the winner's own phone gets the confetti (not a Host's: they have a show
+// to run). The Host's button to move on sits above the leaderboard, never
+// under it. After the last Challenge there is no leaderboard at all: who
+// won the night is the next screen's to reveal. The
 // payout board says who won and lost what, loud; a phone scrolls on to the
 // standings, and the TV, which cannot scroll, leaves them to the next
 // screen.
@@ -39,6 +44,7 @@ function ResultScreen({ standings, openCount, spectator = false }) {
 
   return (
     <div className="challenge-area">
+      {iWon && !isHost && <Confetti />}
       <div className="round-strip">Result</div>
       {amContestant ? (
         <>
@@ -67,9 +73,7 @@ function ResultScreen({ standings, openCount, spectator = false }) {
         const paid = result.multiplier != null ? netPrice(result.multiplier) : won
         return (
           <div className="winner-sub">
-            {/* The loser's headline is their own, so this line names
-                who beat them */}
-            <span className="ws-role">{amContestant && !iWon ? `${winnerName} wins` : role}</span>
+            <span className="ws-role">{role}</span>
             <span className="ws-stat"><b>{paid}×</b> payout</span>
             {result.bountyAmount > 0 && (
               <span className="ws-stat bounty"><b>+{result.bountyAmount}</b> Bounty</span>
@@ -89,14 +93,11 @@ function ResultScreen({ standings, openCount, spectator = false }) {
           </div>
         )
         if (mine && mine.correct) return line('won', 'You won your Bet!', mine.pointsChange)
-        if (mine) return line('lost', 'You lost your Bet.', mine.pointsChange)
-        return line('out', 'You sat this one out.')
+        if (mine) return line('lost', 'You lost your Bet', mine.pointsChange)
+        return line('out', 'You sat this one out')
       })()}
 
       <PayoutBoard result={result} tv={spectator} />
-      {!spectator && (
-        <StandingsTable standings={standings} stats={gameState?.stats} roundResults={result} />
-      )}
 
       {/* Next scheduled challenge goes via the pre-challenge odds screen;
           an exhausted schedule ends the night with the Winner screen */}
@@ -107,9 +108,13 @@ function ResultScreen({ standings, openCount, spectator = false }) {
           </button>
         ) : (
           <button onClick={finishGame} className="btn btn-primary next-challenge-btn">
-            FINISH GAME
+            REVEAL WINNERS
           </button>
         )
+      )}
+
+      {!spectator && openCount > 0 && (
+        <StandingsTable standings={standings} stats={gameState?.stats} roundResults={result} />
       )}
     </div>
   )

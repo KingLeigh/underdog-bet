@@ -11,10 +11,12 @@ import CancelChallengeButton from './CancelChallengeButton'
 // Dynamic, the pot) and the Player's own bet as a slip.
 //
 // The TV is the bout, big. A Player's phone says "Phones Down!" over the
-// bout and their slip; the two contestants' say "You're Up!". The Host's
-// says "Who Won?": the two fighters are the buttons, and the one green
-// button names the pick before it is final. No leaderboard here (GameBoard
-// drops it too): the fight is the only thing on.
+// bout and their slip; the two contestants' say "You're Up!". The Host
+// sees this the instant Bets close, before anyone has lifted a finger, so
+// their call is "Run the Challenge!"; "Who won?" is the quiet question
+// over the two fighters, which are the buttons, and the one green button
+// names the pick before it is final. No leaderboard here (GameBoard drops
+// it too): the fight is the only thing on.
 function InProgressScreen({ label, prices = null, pot = null, slip = null, spectator = false }) {
   const { gameState, players, playerId, isHost, confirmWinner } = useGame()
 
@@ -32,9 +34,9 @@ function InProgressScreen({ label, prices = null, pot = null, slip = null, spect
   const [winner, setWinner] = useState(null)
 
   // A phone's headline is the call. A Host who only runs the show keeps
-  // the Challenge's name there, with the question as a line over the bout.
+  // the Challenge's name there.
   const call = !amPlayer ? null
-    : host ? 'Who Won?'
+    : host ? 'Run the Challenge!'
     : amContestant ? 'You’re Up!'
     : 'Phones Down!'
 
@@ -47,7 +49,7 @@ function InProgressScreen({ label, prices = null, pot = null, slip = null, spect
     <div className={`challenge-area${spectator ? ' tv-live' : ''}`}>
       <ChallengeHeader label={label} challenge={challenge} call={call} spectator={spectator} />
 
-      {host && !call && <div className="resolve-title">Who won?</div>}
+      {host && <div className="resolve-title">Who won?</div>}
 
       <Bout
         challenge={challenge}

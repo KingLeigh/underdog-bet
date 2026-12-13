@@ -99,14 +99,24 @@ function gameInPhase(phase, mode = 'fixed', overrides = {}) {
   processGameAction(io, game, 'openBetting', {}, 'p1');
   if (phase === 'betting' || phase === 'ante') return game;
   if (dynamic) {
-    // The last ante (the bystander p3) flips the market open
+    // The last ante (the bystander p3) starts the notice; the clock then
+    // opens the market
     processGameAction(io, game, 'placeBet', { choice: 0, points: 10 }, 'p3');
+    runOutThePickClock(game);
   }
   if (phase === 'raising') return game;
   processGameAction(io, game, 'lockBets', {}, 'p1');
   if (phase === 'locking') return game;
   processGameAction(io, game, 'confirmWinner', { correctChoice: 0 }, 'p1');
   return game; // 'resolved'
+}
+
+// Dynamic: the last pick starts the 10-second notice, and the clock then
+// opens raising. Tests do not wait for it: the notice is expired by hand
+// and the next action to arrive (here one the gate refuses) settles it.
+function runOutThePickClock(game) {
+  game.challenge.anteLockAt = Date.now() - 1;
+  processGameAction(io, game, 'openBetting', {}, 'nobody');
 }
 
 // ---- The table itself is pinned -------------------------------------------
@@ -271,7 +281,7 @@ test('each legal transition moves to its defined phase (dynamic)', () => {
   }
 });
 
-test('dynamic: the ante opens with the contestants already in, and the last ante opens the market', () => {
+test('dynamic: the ante opens with the contestants already in, and the last ante starts the 10-second notice', () => {
   const game = gameInPhase('ante', 'dynamic');
   // openBetting auto-anted both contestants on themselves, at the Free Bet
   assert.deepEqual(game.challenge.bets.p1, { choice: 0, points: 10 });
@@ -281,10 +291,25 @@ test('dynamic: the ante opens with the contestants already in, and the last ante
   // A wrong-sized ante is refused; the exact Free Bet lands and flips the phase
   processGameAction(io, game, 'placeBet', { choice: 0, points: 25 }, 'p3');
   assert.equal(game.challenge.bets.p3, undefined, 'the ante is exactly the Free Bet');
+  const pickClock = game.challenge.anteLockAt;
   processGameAction(io, game, 'placeBet', { choice: 0, points: 10 }, 'p3');
   assert.deepEqual(game.challenge.bets.p3, { choice: 0, points: 10 });
-  assert.equal(challengePhase(game), 'raising', 'the last ante opens the market');
+  // Everyone is in: raising does not open on the spot. The pick clock is
+  // pulled in to a 10-second notice, and the clock opens the market.
+  assert.equal(challengePhase(game), 'ante', 'the last ante starts the notice, not the raising');
+  assert.ok(game.challenge.anteLockAt < pickClock, 'the pick clock is pulled in');
+  assert.ok(game.challenge.anteLockAt > Date.now() + 8000 && game.challenge.anteLockAt <= Date.now() + 10000,
+    'to 10 seconds from the last pick');
+  runOutThePickClock(game);
+  assert.equal(challengePhase(game), 'raising', 'the notice running out opens the market');
   assert.ok(game.challenge.betsLockAt > Date.now() + 20000, 'raising opens on its 30s clock');
+
+  // A last pick in the pick clock's final seconds never pushes it out
+  const late = gameInPhase('ante', 'dynamic');
+  late.challenge.anteLockAt = Date.now() + 3000;
+  const closing = late.challenge.anteLockAt;
+  processGameAction(io, late, 'placeBet', { choice: 0, points: 10 }, 'p3');
+  assert.equal(late.challenge.anteLockAt, closing, 'the notice only ever shortens the wait');
 });
 
 test('dynamic: the raising clock — raises buy quiet time, the host close is final', () => {
@@ -306,7 +331,7 @@ test('dynamic: the raising clock — raises buy quiet time, the host close is fi
   assert.equal(game.challenge.betsLockAt, closed, 'the locking countdown is final');
 });
 
-test('dynamic: raises are one-press Free Bet increments, same side forever', () => {
+test('dynamic: raises are one-press Free Bet increments, same side forever, and the last one is what is left', () => {
   const game = gameInPhase('raising', 'dynamic');
   // p3 anted 10 on side 0 with a balance of 110 (100 + the Free Bet)
   processGameAction(io, game, 'placeBet', { choice: 1, points: 10 }, 'p3');
@@ -320,15 +345,23 @@ test('dynamic: raises are one-press Free Bet increments, same side forever', () 
   for (let i = 0; i < 20; i++) {
     processGameAction(io, game, 'placeBet', { choice: 0, points: 10 }, 'p3');
   }
-  assert.equal(game.challenge.bets.p3.points, 110, 'presses stop at the last full Free Bet');
+  assert.equal(game.challenge.bets.p3.points, 110, 'presses stop at the balance');
   assert.equal(game.playerPoints.p3, 110, 'stakes never leave the balance before resolution');
 
-  // A sub-ante remainder is unstakeable: 5 + the dealt 10 = a 15 balance,
-  // which holds the ante but not one more full Free Bet
+  // The last raise is whatever is left: 5 + the dealt 10 = a 15 balance,
+  // which holds the ante and then 5 more. Nobody is stuck with Points they
+  // cannot play, and the last raise is exactly the remainder, no other size.
   const poor = gameInPhase('raising', 'dynamic', { playerPoints: { p1: 100, p2: 100, p3: 5 } });
   assert.equal(poor.challenge.bets.p3.points, 10);
   processGameAction(io, poor, 'placeBet', { choice: 0, points: 10 }, 'p3');
-  assert.equal(poor.challenge.bets.p3.points, 10, 'headroom under a Free Bet refuses the press');
+  assert.equal(poor.challenge.bets.p3.points, 10, 'a full Free Bet no longer fits');
+  processGameAction(io, poor, 'placeBet', { choice: 0, points: 3 }, 'p3');
+  assert.equal(poor.challenge.bets.p3.points, 10, 'nor does a part of the remainder');
+  processGameAction(io, poor, 'placeBet', { choice: 0, points: 5 }, 'p3');
+  assert.equal(poor.challenge.bets.p3.points, 15, 'the last 5 Points go in as one raise');
+  processGameAction(io, poor, 'placeBet', { choice: 0, points: 5 }, 'p3');
+  processGameAction(io, poor, 'placeBet', { choice: 0, points: 0 }, 'p3');
+  assert.equal(poor.challenge.bets.p3.points, 15, 'all in: nothing more to raise');
 });
 
 // ---- The lazy ante settlement ----------------------------------------------
@@ -366,7 +399,7 @@ test('finishGame ends the night from between challenges or off the Result screen
   between.schedule.forEach(m => { m.played = true; });
   assert.equal(processGameAction(io, between, 'finishGame', {}, 'p1').status, 'finished');
 
-  // Straight off the Result screen (its own FINISH GAME button)
+  // Straight off the Result screen (its own REVEAL WINNERS button)
   const resolved = gameInPhase('resolved');
   resolved.schedule.forEach(m => { m.played = true; });
   assert.equal(processGameAction(io, resolved, 'finishGame', {}, 'p1').status, 'finished');

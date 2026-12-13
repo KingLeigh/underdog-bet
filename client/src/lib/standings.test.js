@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { orderStandings, positionsBefore } from './standings'
+import { earlierPositions, orderStandings, positionsBefore } from './standings'
 
 const st = (challengeWins, betWins, totalBet) =>
   ({ challengeWins, challengeLosses: 0, betWins, betLosses: 0, totalBet })
@@ -60,5 +60,44 @@ describe('positionsBefore', () => {
     expect(before.get('b')).toBe(1)
     expect(before.get('a')).toBe(2)
     expect(before.get('c')).toBe(2)
+  })
+})
+
+describe('earlierPositions', () => {
+  it('has nothing to compare against after the first Challenge of the night', () => {
+    // Everyone began level on 110. a beat b for a 30 bounty; c won a 10 bet
+    // and gained 24; d lost 10. Against the all-level start, c (who gained)
+    // would read as "down one place": there are no moves to draw.
+    const players = [
+      { id: 'a', name: 'A', points: 140 },
+      { id: 'b', name: 'B', points: 110 },
+      { id: 'c', name: 'C', points: 134 },
+      { id: 'd', name: 'D', points: 100 }
+    ]
+    const stats = { a: st(1, 0, 0), b: st(0, 0, 0), c: st(0, 1, 10), d: st(0, 0, 10) }
+    const result = {
+      winnerPlayerId: 'a',
+      bountyAmount: 30,
+      results: [
+        { playerId: 'c', points: 10, correct: true, pointsChange: '24' },
+        { playerId: 'd', points: 10, correct: false, pointsChange: '-10' }
+      ]
+    }
+    expect(earlierPositions(players, stats, result)).toBe(null)
+  })
+
+  it('gives the earlier positions once the field has spread out', () => {
+    const players = [
+      { id: 'a', name: 'A', points: 120 },
+      { id: 'b', name: 'B', points: 80 },
+      { id: 'c', name: 'C', points: 100 }
+    ]
+    const stats = { a: st(1, 0, 0), b: st(1, 0, 20), c: st(0, 0, 0) }
+    const result = {
+      winnerPlayerId: 'a',
+      bountyAmount: 20,
+      results: [{ playerId: 'b', points: 20, correct: false, pointsChange: '-20' }]
+    }
+    expect(earlierPositions(players, stats, result).get('b')).toBe(1)
   })
 })

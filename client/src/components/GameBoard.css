@@ -38,6 +38,65 @@
   text-shadow: 0 6px 30px rgba(236, 72, 153, 0.4);
 }
 
+/* ---- the marquee: the Challenge's name on a tilted title card, over
+   the fight (ChallengePlate.jsx). Gold-edged, but small: it names the
+   fight, it does not compete with the call above it. ---- */
+.challenge-plate {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: min(88%, 30rem);
+  margin: 1.5rem auto 0;
+  padding: 0.5rem 1.3rem 0.55rem;
+  border-radius: 16px;
+  background: #1b1035;
+  border: 2px solid rgba(253, 224, 71, 0.55);
+  box-shadow: 0 8px 0 rgba(0, 0, 0, 0.3), 0 0 26px rgba(253, 224, 71, 0.18);
+  transform: rotate(-1.5deg);
+  /* it overlaps the fighter cards: a tap on it is a tap on the card */
+  pointer-events: none;
+}
+
+.plate-name {
+  font-family: 'Lilita One', 'Space Grotesk', sans-serif;
+  font-size: clamp(1.35rem, 2.6vw, 1.9rem);
+  line-height: 1.05;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.plate-meta {
+  margin-top: 0.2rem;
+  font-family: 'Space Mono', monospace;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.plate-meta b {
+  color: #fde047;
+}
+
+/* Over the fighter cards it bites into their top edge, and the cards make
+   room for it; over the pot and the bout it simply sits above */
+.challenge-plate + .duel {
+  margin-top: -1.05rem;
+}
+
+.challenge-plate + .duel .fighter {
+  padding-top: 3rem;
+}
+
+.challenge-plate + .pot-arena,
+.challenge-plate + .bout {
+  margin-top: 1.1rem;
+}
+
 .waiting-line {
   margin-top: 1rem;
   font-size: 1.15rem;
@@ -190,19 +249,21 @@
 .vs-badge {
   align-self: center;
   z-index: 2;
-  margin: 0 -24px;
-  width: 72px;
-  height: 72px;
-  flex: 0 0 72px;
+  margin: 0 -22px;
+  width: 60px;
+  height: 60px;
+  flex: 0 0 60px;
   border-radius: 50%;
-  background: #fde047;
-  color: #111;
+  /* Punctuation, not a headline: the stage's own violet, as in the bout */
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  background: #2a1a5e;
+  color: rgba(255, 255, 255, 0.85);
   font-family: 'Lilita One', 'Space Grotesk', sans-serif;
-  font-size: 1.8rem;
+  font-size: 1.5rem;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 10px 30px rgba(253, 224, 71, 0.4);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
   transform: rotate(-8deg);
 }
 
@@ -756,6 +817,8 @@
   }
   .swings:not(.tv) .swing-bar { order: 1; transform-origin: left center; }
   .swings:not(.tv) .swing-num { order: 2; font-size: 2.8em; }
+  /* Gold already says Bounty; the word would crowd the name's column */
+  .swings:not(.tv) .swing-meta-word { display: none; }
   .swings:not(.tv) .swing .swing-meta {
     position: absolute;
     left: 0;
@@ -860,6 +923,13 @@
 
 .swing-meta-bounty {
   color: #fde047;
+}
+
+/* My own row: lit, the way my row is in the leaderboard */
+.swing.me {
+  border-radius: 1em;
+  background: rgba(255, 255, 255, 0.09);
+  box-shadow: 0 0 0 0.55em rgba(255, 255, 255, 0.09);
 }
 
 /* Swinging both ways, a lost Bet is the whole stake: the number says it */
@@ -974,18 +1044,12 @@
 }
 
 /* ---- scheduled challenges ---- */
-.next-teaser {
-  font-size: 1.2rem;
-  color: rgba(255, 255, 255, 0.85);
-  margin: 0.2rem 0 1.4rem;
-}
-
 .pre-odds {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.5rem;
-  margin-bottom: 1.6rem;
+  margin-top: 1.3rem;
 }
 
 /* The line the Host is about to open: the words are quiet, the names
@@ -1003,12 +1067,6 @@
   color: #fff;
 }
 
-.pre-odds-label .pre-odds-price {
-  font-family: 'Space Mono', monospace;
-  font-size: 1.45em;
-  letter-spacing: 0.02em;
-}
-
 .pre-odds-hint {
   font-family: 'Space Mono', monospace;
   font-size: 0.78rem;
@@ -1018,23 +1076,6 @@
 /* Points in the hint are money: gold */
 .pre-odds-hint b {
   color: #fde047;
-}
-
-.next-teaser b {
-  font-family: 'Lilita One', 'Space Grotesk', sans-serif;
-  font-weight: 400;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  color: #fde047;
-}
-
-.next-teaser .teaser-skill {
-  font-family: 'Space Mono', monospace;
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: rgba(255, 255, 255, 0.55);
-  margin-left: 0.35rem;
 }
 
 .show-schedule-link {
@@ -1705,7 +1746,7 @@
 /* For the two who played it, the headline is theirs: bigger than anyone
    else's, and what it made or cost them is the number right under it */
 .winner-title.you-win {
-  font-size: clamp(3.6rem, 17vw, 6rem);
+  font-size: clamp(2.8rem, 12.5vw, 4.4rem);
   line-height: 1;
   margin-top: 0.6rem;
   text-shadow: 0 6px 40px rgba(253, 224, 71, 0.55);
@@ -1713,7 +1754,7 @@
 }
 
 .winner-title.you-lost {
-  font-size: clamp(3.2rem, 15vw, 5.2rem);
+  font-size: clamp(2.8rem, 12.5vw, 4.4rem);
   line-height: 1;
   margin-top: 0.6rem;
   color: #fda4af;
@@ -1908,6 +1949,11 @@
   text-align: left;
 }
 
+/* Two disclosures in a row read as one quiet pair */
+.game-details + .game-details {
+  margin-top: 0.2rem;
+}
+
 .game-details summary {
   cursor: pointer;
   text-align: center;
@@ -2000,6 +2046,10 @@
     flex-wrap: wrap;
     justify-content: center;
     gap: 0.4rem;
+  }
+
+  .challenge-plate + .duel .fighter {
+    padding-top: 2.3rem;
   }
 
   .vs-badge {

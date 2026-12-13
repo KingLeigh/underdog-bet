@@ -15,8 +15,9 @@ import { openingLine } from '../../lib/odds'
 // sets the prices. The ante is blind — the board shows only the opening
 // line (the clean Skills ratio, it leaks nothing) while everyone commits
 // their Free Bet on a side; contestants are already anted on themselves.
-// The clocks run the show (2026-12-11): picking gets 60 seconds or
-// everyone-in, then the pot arena reveals on a 30-second raising clock that
+// The clocks run the show (2026-12-11): picking gets 60 seconds, or 10
+// from the moment everyone is in (the room's notice that raising is about
+// to open, 2026-12-12), then the pot arena reveals on a 30-second raising clock that
 // every raise extends to at least 15 quiet seconds — the host's one
 // control is CLOSE BETTING, which clamps it to 10. The tote: side totals
 // and live prices, all moving in 4-second batches so no movement can be
@@ -80,10 +81,13 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
 
   // Can I press the button? One Free Bet per press, cumulative ≤ balance
   // (the stake never leaves the balance, so the balance IS the ceiling).
+  // The last press is whatever is left: with 8 Points to go the button
+  // says RAISE 8, so nobody is stuck holding Points they cannot play.
   const canAnte = amPlayer && !myBet && !anteLock.expired && selectedOption !== null
   const raisingOpen = amPlayer && !!myBet && !anteOpen
-  const canRaise = raisingOpen && myStake + freeBet <= myBalance
   const pointsLeft = Math.max(0, myBalance - myStake)
+  const raiseBy = Math.min(freeBet, pointsLeft)
+  const canRaise = raisingOpen && raiseBy > 0
 
   const pressAnte = () => {
     placeBet(selectedOption, freeBet, false)
@@ -93,15 +97,15 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
   // Each raise press commits instantly and irreversibly (no undo by
   // design), so the button recharges for a second afterwards: party
   // fingers can't machine-gun a balance away, and the press is felt.
-  // Client-only — the server already enforces one-Free-Bet increments
-  // and solvency.
+  // Client-only — the server already enforces the size of a raise (one
+  // Free Bet, or the last of the balance) and solvency.
   const RAISE_COOLDOWN_MS = 1000
   const [cooling, setCooling] = useState(false)
   const coolRef = useRef(null)
   useEffect(() => () => clearTimeout(coolRef.current), [])
   const pressRaise = () => {
     if (cooling) return
-    placeBet(myChoice, freeBet, true)
+    placeBet(myChoice, raiseBy, true)
     setCooling(true)
     coolRef.current = setTimeout(() => setCooling(false), RAISE_COOLDOWN_MS)
   }
@@ -119,6 +123,12 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
   // loud for is whoever still has a winner to pick (and the TV)
   const mustPick = amPlayer && !myBet
   const pickClockRunning = anteOpen && anteLock.secondsLeft !== null
+  // Picking ends on the clock, or 10 seconds after the last pick lands:
+  // the server pulls the clock in to that notice, so once everyone is in
+  // the same countdown is the room's warning that raising is about to open
+  const waitingOn = players.filter(pid => !bets[pid]).length
+  const everyoneIn = anteOpen && waitingOn === 0
+  const secs = n => `${n} second${n === 1 ? '' : 's'}`
 
   // A Player's phone leads with their own next move (or, with nothing to
   // do, the state of play): the same words the TV is calling to the room.
@@ -126,7 +136,7 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
   const call = !amPlayer ? null
     : veiled ? 'Picks Are In'
     : !myBet ? 'Pick Your Winner'
-    : anteOpen ? settled
+    : anteOpen ? 'Get Ready\u2026'
     : canRaise ? 'Raise Your Bet'
     : settled
 
@@ -196,10 +206,10 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
           the market opens it says nothing over the pot: the closing clock
           under it is the call. */}
       {spectator && anteOpen && !veiled && (
-        <div className="tv-call">🎯 Pick Your Winner!</div>
+        <div className="tv-call">{everyoneIn ? 'Get Ready\u2026' : '🎯 Pick Your Winner!'}</div>
       )}
 
-      {/* The pick clock (60s or everyone-in), for anyone who hasn't
+      {/* The pick clock (60s, or 10 once everyone is in), for anyone who hasn't
           tapped. On a phone it is one quiet line that turns red for the
           last 10 seconds: nothing moves under a thumb. The TV is the
           room's clock, so there the last 10 seconds are the loud number,
@@ -217,16 +227,22 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
           ) : (
             <div className="lock-countdown tv">
               <span className="lock-count-num">{anteLock.secondsLeft}</span>
-              <span className="lock-count-label">Last chance to pick!</span>
+              <span className="lock-count-label">{everyoneIn ? 'Raising begins!' : 'Last chance to pick!'}</span>
             </div>
           )}
         </div>
       )}
       {/* Everyone who has nothing left to tap — the Host running the
           show, the contestants, the Players already in — still needs to
-          know how long the room has: one quiet line, never the shout */}
-      {pickClockRunning && !spectator && !mustPick && (
-        <div className="lock-status">Raising begins in {anteLock.secondsLeft}s</div>
+          know what the room is waiting for: the picks still owed, or the
+          clock, whichever comes first. One quiet line, never the shout.
+          Once everyone is in, it is the 10-second warning before raising. */}
+      {pickClockRunning && !spectator && !mustPick && !veiled && (
+        <div className="lock-status">
+          {everyoneIn
+            ? `Raising begins in ${anteLock.secondsLeft}s`
+            : `Waiting on ${waitingOn} more pick${waitingOn === 1 ? '' : 's'}, or ${secs(anteLock.secondsLeft)}`}
+        </div>
       )}
 
       {/* The veil: the pick clock has run out here, and the server is
@@ -238,7 +254,7 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
       {/* The closing clock sits right under the pot and above the slip: the
           two things that move — the money and the time left — read together */}
       {challenge.betsLockAt && (
-        <div className={`lock-status${tv}`}>🔒 Betting closes in {betsLock.secondsLeft}s</div>
+        <div className={`lock-status${tv}${betsLock.secondsLeft <= 10 ? ' urgent' : ''}`}>🔒 Betting closes in {betsLock.secondsLeft}s</div>
       )}
       {/* My bet: the slip that re-renders after every press, with the raise
           inside it — one Free Bet per press. A contestant's first bet was
@@ -249,9 +265,7 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
           side={amContestant ? 'Yourself' : options[myChoice]}
           toWin={myToWin}
           price={prices[myChoice]}
-          foot={!raisingOpen ? null
-            : canRaise || pointsLeft === 0 ? <><b>{pointsLeft}</b> Points left to raise with</>
-            : <><b>{pointsLeft}</b> Points left: not enough for another raise</>}
+          foot={canRaise ? <><b>{pointsLeft}</b> {pointsLeft === 1 ? 'Point' : 'Points'} remaining</> : null}
         >
           {canRaise && (
             <button
@@ -259,11 +273,11 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
               disabled={cooling}
               onClick={pressRaise}
             >
-              RAISE {freeBet}
+              RAISE {raiseBy}
             </button>
           )}
           {raisingOpen && pointsLeft === 0 && (
-            <button className="mega-btn" disabled>ALL IN</button>
+            <button className="mega-btn" disabled>YOU’RE ALL IN</button>
           )}
         </BetSlip>
       )}
@@ -294,7 +308,10 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
           the one host control left is closing the betting early */}
       {isHost && !anteOpen && phase === 'raising' && (
         <div className="host-lock">
-          <button className="mega-btn lock-btn" onClick={lockBets}>
+          {/* Never two greens: a Host who is also playing has RAISE above,
+              and the clock closes the betting anyway, so this one steps
+              down to violet */}
+          <button className={`mega-btn lock-btn${raisingOpen ? ' violet' : ''}`} onClick={lockBets}>
             CLOSE BETTING
           </button>
         </div>

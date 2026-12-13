@@ -121,7 +121,7 @@ function BettingScreen({ label, standings, spectator = false }) {
 
       {/* Status line for everyone who isn't facing the big countdown */}
       {betsLockAt && (!amPlayer || !!myBet) && (
-        <div className={`lock-status${spectator ? ' tv' : ''}`}>🔒 Betting closes in {lockSecondsLeft}s</div>
+        <div className={`lock-status urgent${spectator ? ' tv' : ''}`}>🔒 Betting closes in {lockSecondsLeft}s</div>
       )}
       {/* One chip per player, leader first: who's bet, who's still
           deciding — after your own bet story, before the host controls.

@@ -1,11 +1,16 @@
 import React, { useEffect, useState } from 'react'
 import { useGame } from '../../contexts/GameContext'
-import { splitSeed } from '../../lib/pool'
 import { openingLine } from '../../lib/odds'
+import ChallengePlate from './ChallengePlate'
+import FighterDuel from './FighterDuel'
 
 // Between Challenges (game.challenge is null): the host browses the
 // unresolved schedule with ‹ › and starts the next Challenge (or abandons
 // it); everyone else gets ready. An exhausted schedule ends the night.
+// The Host's preview is the picking screen's own layout — the marquee over
+// the two fighter cards, at the prices they will open on — so what the
+// Host checks is exactly what the Players are about to see (2026-12-12;
+// it used to be a text summary of the same facts).
 // In Classic the host sets the Underdog's odds here; in Dynamic there is
 // nothing to set — the opening line comes straight from the matchup's
 // Skills (decided 2026-12-09, killing the stepper: fewer Host inputs).
@@ -41,15 +46,20 @@ function BetweenScreen({ label, viewed, pos, maxPos, setPos, spectator = false }
     : 2
   const dogOddsToStart = dynamic ? derivedDogOdds : nextDogOdds
 
-  // The line splits the house's seed between the sides; the total seed is
-  // also the Challenge winner's flat Bounty. The quoted prices are the
-  // opening line — net, 1dp, the clean Skills ratio the fighter cards
-  // will quote (the pool itself settles on the integer split underneath).
+  // Dynamic: the house's whole seed is the Challenge winner's Bounty, and
+  // the quoted prices are the opening line — net, 1dp, the clean Skills
+  // ratio (the pool itself settles on the integer split underneath).
   const totalSeed = dynamic
     ? (gameState?.houseBet || 0) * (gameState?.players?.length || 0)
     : 0
-  const [seedFav, seedDog] = dynamic ? splitSeed(totalSeed, derivedDogOdds) : [0, 0]
   const openingPrices = dynamic ? openingLine([1, derivedDogOdds]) : null
+  // The Challenge as the fighter cards will show it once it is called
+  const preview = viewed ? {
+    options: [playerNames[viewed.highId] || '?', playerNames[viewed.lowId] || '?'],
+    odds: [1, dogOddsToStart],
+    contestants: [viewed.highId, viewed.lowId],
+    category: viewed.category
+  } : null
   const [skipConfirm, setSkipConfirm] = useState(false)
   const viewedKey = viewed ? viewed.number : 'none'
   useEffect(() => {
@@ -77,15 +87,7 @@ function BetweenScreen({ label, viewed, pos, maxPos, setPos, spectator = false }
                 aria-label="Previous Challenge"
               >‹</button>
               <div className="challenge-nav-body">
-                <div className="category-title">{viewed.name || viewed.category}</div>
-                {viewed.name ? <div className="category-sub">{viewed.category}</div> : null}
-                <p className="next-teaser">
-                  <b>{playerNames[viewed.highId] || '?'}</b>
-                  <span className="teaser-skill" title={`Skill #${viewed.highSkill} in ${viewed.category}`}>#{viewed.highSkill}</span>
-                  {' vs '}
-                  <b>{playerNames[viewed.lowId] || '?'}</b>
-                  <span className="teaser-skill" title={`Skill #${viewed.lowSkill} in ${viewed.category}`}>#{viewed.lowSkill}</span>
-                </p>
+                <div className="category-title">Next Challenge</div>
               </div>
               <button
                 className="nav-arrow"
@@ -94,42 +96,37 @@ function BetweenScreen({ label, viewed, pos, maxPos, setPos, spectator = false }
                 aria-label="Next Challenge"
               >›</button>
             </div>
-            <div className="pre-odds">
-              {dynamic ? (
-                // Display-only: the Skills set the line, the host just opens
+            <ChallengePlate
+              name={viewed.name}
+              category={viewed.category}
+              bounty={dynamic && totalSeed > 0 ? totalSeed : null}
+            />
+            <FighterDuel challenge={preview} prices={openingPrices} opening={dynamic} />
+            {/* Classic: the one thing the Host sets is what the Underdog
+                pays, and the card above shows it as they step it */}
+            {!dynamic && (
+              <div className="pre-odds">
                 <span className="pre-odds-label">
-                  <b>{playerNames[viewed.highId] || 'Favorite'}</b> opens at <b className="pre-odds-price">{openingPrices[0]}×</b>
-                  <span className="pre-odds-dot"> · </span>
-                  <b>{playerNames[viewed.lowId] || 'Underdog'}</b> at <b className="pre-odds-price">{openingPrices[1]}×</b>
+                  <b>{playerNames[viewed.lowId] || 'Underdog'}</b> pays
                 </span>
-              ) : (
-                <>
-                  <span className="pre-odds-label">
-                    <b>{playerNames[viewed.lowId] || 'Underdog'}</b> pays
-                  </span>
-                  <div className="odds-stepper">
-                    <button
-                      type="button"
-                      onClick={() => setNextDogOdds(o => Math.max(1, +(o - 0.5).toFixed(1)))}
-                      disabled={nextDogOdds <= 1}
-                    >−</button>
-                    <span>{nextDogOdds}×</span>
-                    <button
-                      type="button"
-                      onClick={() => setNextDogOdds(o => Math.min(10, +(o + 0.5).toFixed(1)))}
-                      disabled={nextDogOdds >= 10}
-                    >+</button>
-                  </div>
-                </>
-              )}
-              <span className="pre-odds-hint">
-                {dynamic
-                  ? <>House opens <b>{seedFav}</b> on {playerNames[viewed.highId] || 'the Favorite'} · <b>{seedDog}</b> on {playerNames[viewed.lowId] || 'the Underdog'} — the winner’s Bounty is <b>{totalSeed}</b></>
-                  : <>Skill gap suggests <b>{defaultDogOdds}×</b> · {playerNames[viewed.highId] || 'Favorite'} pays <b>1×</b></>}
-              </span>
-            </div>
+                <div className="odds-stepper">
+                  <button
+                    type="button"
+                    onClick={() => setNextDogOdds(o => Math.max(1, +(o - 0.5).toFixed(1)))}
+                    disabled={nextDogOdds <= 1}
+                  >−</button>
+                  <span>{nextDogOdds}×</span>
+                  <button
+                    type="button"
+                    onClick={() => setNextDogOdds(o => Math.min(10, +(o + 0.5).toFixed(1)))}
+                    disabled={nextDogOdds >= 10}
+                  >+</button>
+                </div>
+                <span className="pre-odds-hint">Skill gap suggests <b>{defaultDogOdds}×</b></span>
+              </div>
+            )}
             <button className="mega-btn mega-snug" onClick={() => startChallenge(viewed.number, dogOddsToStart)}>
-              START THE CHALLENGE
+              CALL THE PLAYERS
             </button>
             <div className="pre-challenge-tools">
               <button
@@ -145,14 +142,9 @@ function BetweenScreen({ label, viewed, pos, maxPos, setPos, spectator = false }
           </>
         ) : (
           <>
-            <div className="category-title">That's the Show!</div>
-            <p className="waiting-line">
-              {schedule.some(m => m.skipped)
-                ? `Every scheduled Challenge is done: ${schedule.filter(m => m.played).length} played, ${schedule.filter(m => m.skipped).length} abandoned 🎉`
-                : 'Every scheduled Challenge is played 🎉'}
-            </p>
-            <button className="mega-btn" onClick={finishGame}>
-              FINISH GAME
+            <div className="category-title">Drum Roll Please…</div>
+            <button className="mega-btn mega-snug" onClick={finishGame}>
+              REVEAL WINNERS
             </button>
           </>
         )

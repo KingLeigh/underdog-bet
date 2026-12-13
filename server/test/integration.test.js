@@ -92,7 +92,9 @@ before(async () => {
   serverProcess = spawn(process.execPath, [path.join(__dirname, '..', 'index.js')], {
     // DATABASE_URL is blanked so the test server never persists its games
     // into a real database (dotenv does not override existing env vars)
-    env: { ...process.env, PORT: String(PORT), DATABASE_URL: '' },
+    // RAISE_NOTICE_MS: Dynamic's 10-second notice between the last pick
+    // and raising, cut to a blink so the suite does not sit through it
+    env: { ...process.env, PORT: String(PORT), DATABASE_URL: '', RAISE_NOTICE_MS: '100' },
     stdio: ['ignore', 'pipe', 'pipe']
   });
 
@@ -268,6 +270,14 @@ test('full game flow over the socket protocol', { timeout: 30000 }, async () => 
   stranger.emit('joinGame', { gameId, playerName: 'Latecomer' });
   const e2 = await err2;
   assert.equal(e2.message, 'No Player called “Latecomer” is in this game — type the name you joined with');
+
+  // ...and that refusal is not sticky: the same phone, typing the right
+  // name next, gets its seat back (a typo used to lock the socket out
+  // until the page was reloaded)
+  stranger.emit('joinGame', { gameId, playerName: 'alice' });
+  const afterTypo = await once(stranger, 'gameJoined');
+  assert.equal(afterTypo.playerID, aliceId, 'the right name after a wrong one rejoins the seat');
+  assert.equal(afterTypo.wasReconnection, true);
 });
 
 test('a finished game refuses new players', { timeout: 30000 }, async () => {
@@ -657,9 +667,13 @@ test('dynamic mode: a full market over the socket protocol', { timeout: 30000 },
   carol.emit('gameAction', { gameId, action: 'placeBet', payload: { choice: 0, points: 10 } });
   assert.equal((await carolIn).challenge.phase, 'ante', 'one ante still owed');
 
-  // Dana's ante is the last: the tote reveals (raising opens)
+  // Dana's ante is the last. It does not open raising by itself: it pulls
+  // the pick clock in to the notice (10 seconds in a real game), and the
+  // server's own timer then reveals the tote with no further tap
+  const noticed = waitState(host, gs => !!gs.challenge.bets[danaId]);
   const revealed = waitState(host, gs => gs.challenge.phase === 'raising');
   dana.emit('gameAction', { gameId, action: 'placeBet', payload: { choice: 0, points: 10 } });
+  assert.equal((await noticed).challenge.phase, 'ante', 'the last pick starts the notice, not the raising');
   await revealed;
 
   // Carol presses once more: +1 Free Bet on her side, nothing else accepted

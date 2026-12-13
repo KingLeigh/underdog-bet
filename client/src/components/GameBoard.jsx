@@ -59,6 +59,22 @@ function GameBoard({ spectator = false }) {
   const betsLock = useDeadline(challenge?.betsLockAt)
   const inProgress = !!challenge && phase !== 'verses' && phase !== 'resolved' && betsLock.expired
 
+  // A new screen starts at its top. The page is one long scroll (stage,
+  // then the leaderboard), and without this a phone that was scrolled down
+  // (reading the standings, or reaching a button low on the page) opened
+  // the next screen part-way down, its headline off the top. The betting
+  // phases after the pick count as one screen: the page must not jump
+  // under a thumb that is about to press RAISE when the Host closes the
+  // betting.
+  const stage = !gameState ? 'loading'
+    : gameState.status !== 'playing' ? gameState.status
+    : !challenge ? 'between'
+    : phase === 'verses' || phase === 'ante' || phase === 'resolved' ? `${challenge.id}:${phase}`
+    : `${challenge.id}:${inProgress ? 'live' : 'betting'}`
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+  }, [stage])
+
   // Monitor connection status
   useEffect(() => {
     if (!socket) return
@@ -172,15 +188,21 @@ function GameBoard({ spectator = false }) {
           </div>
         )}
 
-        {/* ---- Collapsed game info (not on the TV: nobody can open it) ---- */}
-        {!spectator && <details className="game-details">
-          <summary>Game info & Skillsets</summary>
-          <SettingsPanel
-            gameState={gameState}
-            challengesPlayed={challengesPlayed}
-            categories={categories}
-          />
-          {categories && categories.length > 0 && (
+        {/* ---- Collapsed reference, one disclosure per thing (not on the
+             TV: nobody can open it) ---- */}
+        {!spectator && (
+          <details className="game-details">
+            <summary>Game info</summary>
+            <SettingsPanel
+              gameState={gameState}
+              challengesPlayed={challengesPlayed}
+              categories={categories}
+            />
+          </details>
+        )}
+        {!spectator && categories && categories.length > 0 && (
+          <details className="game-details">
+            <summary>Skillsets</summary>
             <div className="skillsets-grid">
               {players.map(pid => (
                 <div key={pid} className="player-skillset-card">
@@ -199,15 +221,15 @@ function GameBoard({ spectator = false }) {
                 </div>
               ))}
             </div>
-          )}
-        </details>}
+          </details>
+        )}
 
         {isHost && (
           <div className="host-links">
             {/* The night's running order: the Matchmaker screen, read-only
                 once the game is running, one tap from here and back */}
             <Link className="show-schedule-link" to={`/game/${gameId}/player/${playerId}/matchmaker`}>
-              🎲 View Schedule
+              View Schedule
             </Link>
             <a
               className="show-schedule-link"
@@ -215,7 +237,7 @@ function GameBoard({ spectator = false }) {
               target="_blank"
               rel="noopener noreferrer"
             >
-              📺 TV screen
+              Open TV Screen
             </a>
           </div>
         )}

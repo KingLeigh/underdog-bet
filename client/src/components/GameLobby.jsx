@@ -34,6 +34,24 @@ function GameLobby({ spectator = false }) {
   const [nextSkill, setNextSkill] = useState(1)
   const [copied, setCopied] = useState(false)
   const [pickingCharacter, setPickingCharacter] = useState(false)
+  // Removing a Player takes two taps, like every other Host action that
+  // cannot be undone: the ✕ sits a thumb-width from CREATE SCHEDULE, and
+  // one stray tap used to throw someone out (their Skillset with them, and
+  // any saved schedule made stale). The armed ✕ stands down after 5s.
+  const [kickArmed, setKickArmed] = useState(null)
+  useEffect(() => {
+    if (!kickArmed) return
+    const timeout = setTimeout(() => setKickArmed(null), 5000)
+    return () => clearTimeout(timeout)
+  }, [kickArmed])
+  const pressKick = (pid) => {
+    if (kickArmed === pid) {
+      removePlayer(pid)
+      setKickArmed(null)
+    } else {
+      setKickArmed(pid)
+    }
+  }
   // Re-ranking a saved Skillset (lobby only: the server refuses it later)
   const [changingSkillset, setChangingSkillset] = useState(false)
 
@@ -210,13 +228,19 @@ function GameLobby({ spectator = false }) {
         {categories
           .map(category => ({ category, skill: playerSkillsets[playerId][category] }))
           .sort((a, b) => a.skill - b.skill)
-          .map(({ category, skill }) => (
-            <li key={category}><b>#{skill}</b> {category}</li>
+          .map(({ category, skill }, i, all) => (
+            <li key={category}>
+              <b>#{skill}</b> {category}
+              {/* A light word on the two ends of the list, once it is long
+                  enough to have ends */}
+              {all.length > 2 && i === 0 && <span className="skill-end best">Strongest</span>}
+              {all.length > 2 && i === all.length - 1 && <span className="skill-end worst">Weakest</span>}
+            </li>
           ))}
       </ol>
       {!spectator && (
         <button type="button" className="copy-link skillset-change" onClick={startChangingSkillset}>
-          Change my Skillset
+          Edit my Skillset
         </button>
       )}
     </div>
@@ -252,11 +276,11 @@ function GameLobby({ spectator = false }) {
               <span className="sr-only">{ready ? 'ready' : 'not ready'}</span>
               {isHost && pid !== gameState.host && (
                 <button
-                  className="kick-btn"
+                  className={`kick-btn ${kickArmed === pid ? 'armed' : ''}`}
                   title={`Remove ${name} from the game`}
-                  onClick={() => removePlayer(pid)}
+                  onClick={() => pressKick(pid)}
                 >
-                  ✕
+                  {kickArmed === pid ? 'Remove?' : '✕'}
                 </button>
               )}
             </div>
@@ -318,7 +342,7 @@ function GameLobby({ spectator = false }) {
                 Challenge schedule is ready
               </p>
               <Link className="copy-link schedule-link" to={matchmakerUrl}>
-                Change Schedule
+                Edit Schedule
               </Link>
             </>
           )}
@@ -412,7 +436,7 @@ function GameLobby({ spectator = false }) {
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                Open the TV screen
+                Open TV Screen
               </a>
             )}
           </div>

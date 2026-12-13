@@ -1,6 +1,6 @@
 import React from 'react'
 import Character from '../Character'
-import { positionsBefore, roundChange, statsFor } from '../../lib/standings'
+import { earlierPositions, roundChange, statsFor } from '../../lib/standings'
 
 // A column header with a one-letter form for phone widths
 function ColLabel({ full, short }) {
@@ -19,7 +19,7 @@ function ColLabel({ full, short }) {
 // the earlier positions are reconstructed from the result (lib/standings),
 // so no history is needed. Same table, same visual language, everywhere.
 function StandingsTable({ standings, stats, roundResults }) {
-  const before = roundResults ? positionsBefore(standings, stats, roundResults) : null
+  const before = roundResults ? earlierPositions(standings, stats, roundResults) : null
 
   return (
     <table className="night-summary">

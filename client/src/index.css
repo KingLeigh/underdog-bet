@@ -17,9 +17,13 @@ code {
     monospace;
 }
 
-/* Smooth scrolling */
+/* Smooth scrolling. touch-action: this is a game of repeated taps (RAISE,
+   RAISE, RAISE), and two quick taps are a double-tap, which a phone
+   browser answers by zooming the page in. 'manipulation' keeps scrolling
+   and pinch-zoom and drops only that. */
 html {
   scroll-behavior: smooth;
+  touch-action: manipulation;
 }
 
 /* Focus styles for accessibility. Buttons show the ring to keyboards only:
@@ -37,6 +41,8 @@ button {
   background: none;
   border: none;
   font: inherit;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 /* Basic form styling */

@@ -12,7 +12,7 @@ function BetSlip({ stake, side, toWin, price, foot = null, children = null, clas
     <div className={`bet-slip ${className}`}>
       <div className="bet-slip-cols">
         <div className="bet-slip-col">
-          <span className="bet-slip-label">Your Bet</span>
+          <span className="bet-slip-label">You Bet</span>
           {/* Keyed by value: a landed raise replays the pop */}
           <span className="bet-slip-num stake-tick" key={stake}>{stake}</span>
           <span className="bet-slip-what">on {side}</span>
