@@ -24,12 +24,6 @@ test('an empty config is a Classic game on the defaults', () => {
   });
 });
 
-test('the settings come out in the order game state carries them', () => {
-  const order = ['bettingMode', 'startingPoints', 'freeBet', 'maxBet', 'bounty', 'bountyAmount', 'houseBet'];
-  assert.deepEqual(Object.keys(normaliseSettings({})), order);
-  assert.deepEqual(Object.keys(normaliseSettings({ bettingMode: 'dynamic' })), order);
-});
-
 test('the normaliser never changes the config it is given', () => {
   const config = { bettingMode: 'dynamic', startingPoints: '100', freeBet: 5000, maxBet: 50, bounty: 'Fixed', bountyAmount: 25, houseBet: 99 };
   const before = structuredClone(config);

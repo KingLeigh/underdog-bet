@@ -21,6 +21,7 @@ const assert = require('node:assert/strict');
 const { processGameAction } = require('../lib/gameActions');
 const { ACTIONS, FLOWS, actionAllowed, challengePhase } = require('../lib/flow');
 const { totalPoints } = require('../lib/ledger');
+const { fakeIo, makeGame, runOutTheClock } = require('./helpers');
 
 const PHASES = [null, 'verses', 'betting', 'ante', 'raising', 'locking', 'resolved'];
 // The phases a game of each mode can actually be in (fixed never antes,
@@ -31,11 +32,7 @@ const REACHABLE = {
 };
 const ACTORS = ['p1', 'p3', 'p9']; // host, non-host player, stranger
 
-// Fake io: direct emits are irrelevant here
-const io = {
-  to: () => ({ emit: () => {} }),
-  in: () => ({ socketsLeave: () => {} })
-};
+const io = fakeIo();
 
 // A canonical valid payload per action, so a refusal in the matrix can only
 // come from the gate, never from a malformed payload. placeBet's 10 is both
@@ -66,31 +63,14 @@ const PAYLOADS = {
 // is checkable action by action.
 function gameInPhase(phase, mode = 'fixed', overrides = {}) {
   const dynamic = mode === 'dynamic';
-  const game = {
+  const game = makeGame({
     id: 'FLOW01',
-    host: 'p1',
-    players: ['p1', 'p2', 'p3'],
-    status: 'playing',
-    bettingMode: mode,
-    startingPoints: 100,
-    freeBet: dynamic ? 10 : 0,
-    maxBet: null,
-    bounty: dynamic ? 'House' : 'None',
-    bountyAmount: null,
-    houseBet: dynamic ? 5 : null,
-    playerPoints: { p1: 100, p2: 100, p3: 100 },
-    playerNames: { p1: 'Bob', p2: 'Alice', p3: 'Carol' },
-    categories: ['A', 'B'],
-    challengesPerCategory: [2, 2],
-    playerSkillsets: {},
-    skillsetsComplete: false,
-    challenge: null,
     schedule: [
       { number: 1, category: 'A', name: '', highId: 'p1', lowId: 'p2', highSkill: 1, lowSkill: 2, gap: 1, played: false, skipped: false },
       { number: 2, category: 'B', name: '', highId: 'p2', lowId: 'p1', highSkill: 1, lowSkill: 2, gap: 1, played: false, skipped: false }
     ],
     ...overrides
-  };
+  }, { bettingMode: mode, freeBet: dynamic ? 10 : 0, houseBet: 5 });
   if (phase === null) return game;
   processGameAction(io, game, 'startChallenge', { number: 1, dogOdds: 2 }, 'p1');
   if (phase === 'verses') return game;
@@ -102,21 +82,13 @@ function gameInPhase(phase, mode = 'fixed', overrides = {}) {
     // The last ante (the bystander p3) starts the notice; the clock then
     // opens the market
     processGameAction(io, game, 'placeBet', { choice: 0, points: 10 }, 'p3');
-    runOutThePickClock(game);
+    runOutTheClock(io, game);
   }
   if (phase === 'raising') return game;
   processGameAction(io, game, 'lockBets', {}, 'p1');
   if (phase === 'locking') return game;
   processGameAction(io, game, 'confirmWinner', { correctChoice: 0 }, 'p1');
   return game; // 'resolved'
-}
-
-// Dynamic: the last pick starts the 10-second notice, and the clock then
-// opens raising. Tests do not wait for it: the notice is expired by hand
-// and the next action to arrive (here one the gate refuses) settles it.
-function runOutThePickClock(game) {
-  game.challenge.anteLockAt = Date.now() - 1;
-  processGameAction(io, game, 'openBetting', {}, 'nobody');
 }
 
 // ---- The table itself is pinned -------------------------------------------
@@ -300,7 +272,7 @@ test('dynamic: the ante opens with the contestants already in, and the last ante
   assert.ok(game.challenge.anteLockAt < pickClock, 'the pick clock is pulled in');
   assert.ok(game.challenge.anteLockAt > Date.now() + 8000 && game.challenge.anteLockAt <= Date.now() + 10000,
     'to 10 seconds from the last pick');
-  runOutThePickClock(game);
+  runOutTheClock(io, game);
   assert.equal(challengePhase(game), 'raising', 'the notice running out opens the market');
   assert.ok(game.challenge.betsLockAt > Date.now() + 20000, 'raising opens on its 30s clock');
 

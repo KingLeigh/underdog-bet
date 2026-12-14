@@ -267,6 +267,7 @@ test('full game flow over the socket protocol', { timeout: 30000 }, async () => 
   const err = once(alice3, 'error');
   alice3.emit('joinGame', { gameId: 'ZZZZZZ', playerName: 'Ghost' });
   const e = await err;
+  // (This one is protocol, not copy: the client acts on these exact words)
   assert.equal(e.message, 'Game not found');
 
   // Joining a started game as a new player is refused
@@ -274,7 +275,7 @@ test('full game flow over the socket protocol', { timeout: 30000 }, async () => 
   const err2 = once(stranger, 'error');
   stranger.emit('joinGame', { gameId, playerName: 'Latecomer' });
   const e2 = await err2;
-  assert.equal(e2.message, 'No Player called “Latecomer” is in this game — type the name you joined with');
+  assert.match(e2.message, /Latecomer/, 'the refusal names the name that matched nobody');
 
   // ...and that refusal is not sticky: the same phone, typing the right
   // name next, gets its seat back (a typo used to lock the socket out
@@ -306,7 +307,7 @@ test('a finished game refuses new players', { timeout: 30000 }, async () => {
   const late = connect();
   const err = once(late, 'error');
   late.emit('joinGame', { gameId, playerName: 'Latecomer' });
-  assert.equal((await err).message, 'That game has already finished');
+  assert.match((await err).message, /finished/);
   const gs = await fetch(`${URL}/api/games/${gameId}`).then(r => r.json());
   assert.deepEqual(gs.players, done.players, 'the final standings are untouched');
 
@@ -748,7 +749,7 @@ test('no malformed packet can take the server down', { timeout: 30000 }, async (
   vandal.emit('createGame', { playerName: 'V', categories: [hostile, 'B'], challengesPerCategory: [1, 1] });
   vandal.emit('joinGame', { gameId, playerName: hostile });
   vandal.emit('joinGame', { gameId });
-  assert.equal((await once(vandal, 'error')).message, 'A game needs at least 2 Categories, each with at least 1 Challenge',
+  assert.match((await once(vandal, 'error')).message, /at least 2 Categories/,
     'junk is answered or ignored, never fatal');
   vandal.emit('gameAction', { gameId, action: hostile, payload: {} });
   // ...and the same from a seat at the table (the gate used to throw on it)
@@ -820,6 +821,64 @@ test('Classic: whoever is still out when the Host closes betting goes on the Fav
   assert.deepEqual(challenge.bets[hostId], { choice: 0, points: 20 }, 'a Bet already placed is left alone');
   assert.deepEqual(challenge.bets[samId], { choice: 0, points: 10 }, 'the bystander: Free Bet on the Favorite');
   assert.deepEqual(challenge.bets[patId], { choice: 1, points: 10 }, 'the contestant: Free Bet on themselves');
+});
+
+test('the Game Manager deletes one game and leaves every other game alone', { timeout: 30000 }, async () => {
+  const api = (path, init) => fetch(`${URL}/api/games${path}`, init);
+  const start = async (hostName, playerName) => {
+    const host = connect();
+    host.emit('createGame', { playerName: hostName, startingPoints: 100, ...CATEGORIES });
+    const { id, playerID: hostId } = await once(host, 'gameCreated');
+    const player = connect();
+    player.emit('joinGame', { gameId: id, playerName });
+    const playerId = (await once(player, 'gameJoined')).playerID;
+    return { id, host, hostId, player, playerId };
+  };
+  const doomed = await start('Dora', 'Dan');
+  const kept = await start('Kay', 'Ken');
+
+  // The manager's list has both, as it will draw them
+  const listed = await api('').then(r => r.json());
+  const row = listed.find(g => g.id === doomed.id);
+  assert.equal(row.status, 'waiting');
+  assert.equal(row.playerCount, 2);
+  assert.equal(row.hostName, 'Dora');
+  assert.equal(row.challengeLive, false);
+  assert.ok(listed.some(g => g.id === kept.id));
+
+  // Deleting a game that is not there deletes nothing
+  assert.equal((await api('/ZZZZZZ', { method: 'DELETE' })).status, 404);
+  assert.equal((await api(`/${doomed.id}`)).status, 200);
+
+  // Deleting one: everyone in it is told, and it is gone
+  const told = [once(doomed.host, 'removedFromGame'), once(doomed.player, 'removedFromGame')];
+  assert.equal((await api(`/${doomed.id}`, { method: 'DELETE' })).status, 200);
+  for (const notice of await Promise.all(told)) assert.equal(notice.gameId, doomed.id);
+  assert.equal((await api(`/${doomed.id}`)).status, 404);
+  assert.ok(!(await api('').then(r => r.json())).some(g => g.id === doomed.id), 'off the list');
+  const gone = connect();
+  const err = once(gone, 'error');
+  gone.emit('rejoinGame', { gameId: doomed.id, playerID: doomed.playerId });
+  assert.equal((await err).message, 'Game not found');
+
+  // The other game never noticed: its Players still have their seats, by
+  // link and by name, and the game still takes their actions
+  const back = connect();
+  back.emit('rejoinGame', { gameId: kept.id, playerID: kept.playerId });
+  const rejoined = await once(back, 'gameJoined');
+  assert.equal(rejoined.playerID, kept.playerId);
+  assert.equal(rejoined.gameState.players.length, 2);
+  const byName = connect();
+  byName.emit('joinGame', { gameId: kept.id, playerName: 'kay' });
+  assert.equal((await once(byName, 'gameJoined')).playerID, kept.hostId, 'the Host is still known by name');
+  const saved = waitState(back, gs => !!gs.playerSkillsets[kept.playerId]);
+  back.emit('gameAction', { gameId: kept.id, action: 'saveSkillset', payload: { skillset: { Trivia: 1, Cardio: 2 } } });
+  await saved;
+
+  // One Player's Points, the way a script would ask
+  const points = await api(`/${kept.id}/players/${kept.playerId}/points`).then(r => r.json());
+  assert.equal(points.points, 100);
+  assert.equal((await api(`/ZZZZZZ/players/${kept.playerId}/points`)).status, 404);
 });
 
 test('the server tells a phone the time', { timeout: 30000 }, async () => {

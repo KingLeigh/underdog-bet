@@ -81,6 +81,40 @@ function normaliseSettings(config) {
   };
 }
 
+// A game as createGame leaves it: in the lobby, the Host its only Player
+// (or nobody, when the Host only runs the show). Pure, and the one place a
+// game's shape is written down: the tests build their games through it, so
+// a field added here reaches every fixture instead of drifting away from it.
+function newGameState({ id, hostId, hostName, hostPlays = true, settings, categories, challengesPerCategory }) {
+  return {
+    id,
+    host: hostId,
+    players: hostPlays ? [hostId] : [],
+    status: 'waiting',
+    createdAt: new Date().toISOString(),
+    ...settings,
+    playerPoints: hostPlays ? { [hostId]: settings.startingPoints } : {},
+    playerNames: {
+      // The host always has a display name, player or not
+      [hostId]: hostName
+    },
+    categories,
+    challengesPerCategory,
+    playerSkillsets: {},
+    skillsetsComplete: false,
+    playerCharacters: {},
+    challenge: null
+  };
+}
+
+// A new Player takes a seat in the lobby: on the roster, with the game's
+// starting Points and a name
+function seatPlayer(game, playerID, name) {
+  game.players.push(playerID);
+  game.playerPoints[playerID] = game.startingPoints || 100;
+  game.playerNames[playerID] = name;
+}
+
 function registerSocketHandlers(io) {
   io.on('connection', (socket) => {
     // Every handler runs behind this guard. socket.io does not catch a
@@ -158,9 +192,7 @@ function registerSocketHandlers(io) {
           }
 
           // New player joining - add them to the game
-          game.players.push(playerID);
-          game.playerPoints[playerID] = game.startingPoints || 100;
-          game.playerNames[playerID] = displayName(playerName) || `Player${game.players.length}`;
+          seatPlayer(game, playerID, displayName(playerName) || `Player${game.players.length + 1}`);
           characters.setCharacter(game, playerID, character);
 
           socket.join(gameId);
@@ -209,25 +241,15 @@ function registerSocketHandlers(io) {
         return;
       }
 
-      const gameState = {
+      const gameState = newGameState({
         id: gameId,
-        host: playerID,
-        players: hostPlays ? [playerID] : [],
-        status: 'waiting',
-        createdAt: new Date().toISOString(),
-        ...settings,
-        playerPoints: hostPlays ? { [playerID]: settings.startingPoints } : {},
-        playerNames: {
-          // The host always has a display name, player or not
-          [playerID]: displayName(gameConfig.playerName) || `Player${playerID.slice(1)}`
-        },
+        hostId: playerID,
+        hostName: displayName(gameConfig.playerName) || `Player${playerID.slice(1)}`,
+        hostPlays,
+        settings,
         categories,
-        challengesPerCategory: counts,
-        playerSkillsets: {},
-        skillsetsComplete: false,
-        playerCharacters: {},
-        challenge: null
-      };
+        challengesPerCategory: counts
+      });
       if (hostPlays) characters.setCharacter(gameState, playerID, gameConfig.character);
 
       gameSessions.set(gameId, gameState);
@@ -363,4 +385,4 @@ function registerSocketHandlers(io) {
   });
 }
 
-module.exports = { registerSocketHandlers, normaliseSettings };
+module.exports = { registerSocketHandlers, normaliseSettings, newGameState, seatPlayer };

@@ -11,46 +11,13 @@ const assert = require('node:assert/strict');
 
 const { processGameAction, scheduleProblem, armAnteTimer, armLockTimer } = require('../lib/gameActions');
 const { playerRegistry, gameSessions } = require('../lib/store');
+const { fakeIo, makeGame, runOutTheClock } = require('./helpers');
 
 // ---- Test helpers -----------------------------------------------------------
-
-// Fake io capturing direct emits (only removedFromGame is still an event)
-// as [event, payload, target] triples
-function fakeIo(events) {
-  return {
-    to: (target) => ({
-      emit: (event, payload) => events.push([event, payload, target])
-    }),
-    in: () => ({ socketsLeave: () => {} })
-  };
-}
 
 // The bet a player has placed on the current challenge, if any
 function betOf(game, pid) {
   return game.challenge ? game.challenge.bets[pid] : undefined;
-}
-
-// A 3-player game: p1 hosts, all at 100 points, no free bet
-function makeGame(overrides = {}) {
-  return {
-    id: 'TEST01',
-    host: 'p1',
-    players: ['p1', 'p2', 'p3'],
-    status: 'playing',
-    startingPoints: 100,
-    freeBet: 0,
-    maxBet: null,
-    bounty: 'None',
-    bountyAmount: null,
-    playerPoints: { p1: 100, p2: 100, p3: 100 },
-    playerNames: { p1: 'Bob', p2: 'Alice', p3: 'Carol' },
-    categories: ['A', 'B'],
-    challengesPerCategory: [2, 2],
-    playerSkillsets: {},
-    skillsetsComplete: false,
-    challenge: null,
-    ...overrides
-  };
 }
 
 // Save a schedule as the Matchmaker would: each Challenge carries the
@@ -250,6 +217,11 @@ test('removePlayer recomputes skillsetsComplete for the remaining players', () =
 
   processGameAction(io, game, 'removePlayer', { playerId: 'p3' }, 'p1');
   assert.equal(game.skillsetsComplete, true);
+
+  // ...and stays false while anyone left has still to save one
+  const waiting = makeGame({ status: 'waiting', playerSkillsets: { p1: { A: 1, B: 2 } } });
+  processGameAction(io, waiting, 'removePlayer', { playerId: 'p3' }, 'p1');
+  assert.equal(waiting.skillsetsComplete, false, 'p2 has not saved a Skillset');
 });
 
 test('removePlayer is host-only, waiting-only, and cannot remove the host', () => {
@@ -431,7 +403,10 @@ test('a lost bet costs the full stake', () => {
 
   assert.equal(game.playerPoints.p3, 70, 'full stake lost');
   const emitted = game.challenge.result;
-  assert.equal(emitted.results.find(r => r.playerId === 'p3').pointsChange, '-30');
+  assert.deepEqual(emitted.results.find(r => r.playerId === 'p3'), {
+    playerId: 'p3', playerName: 'Carol', choice: 0, points: 30, odds: 1,
+    correct: false, pointsAwarded: 0, pointsChange: '-30', isWinner: false
+  }, 'the whole record of a losing Bet, as the Result screen reads it');
 });
 
 test('an all-in loss busts the player to zero, and without a free bet they cannot bet again', () => {
@@ -663,6 +638,12 @@ test('saveSchedule stores the schedule with its roster snapshot', () => {
   assert.ok(game.schedule.every(m => !m.played && !m.skipped));
   assert.equal(game.schedule[0].name, 'Stop the timer blind', 'challenge name trimmed and stored');
   assert.equal(game.schedule[1].name, '', 'missing name is empty');
+
+  const long = makeScheduledGame();
+  saveSchedule(long, { schedule: [
+    { category: 'A', name: 'x'.repeat(200), highId: 'p1', lowId: 'p2' }
+  ], scheduleFor: ['p1', 'p2'] }, 'p1');
+  assert.equal(long.schedule[0].name.length, 80, 'a name is cut to what the marquee can hold');
 });
 
 test('saveSchedule is host-only and rejects contestants who are not ready', () => {
@@ -932,6 +913,74 @@ test('startChallenge refuses, without skipping, when a contestant is missing', (
   assert.ok(game.schedule.every(m => !m.played && !m.skipped), 'nothing marked');
 });
 
+test('a Challenge that has been played cannot be abandoned afterwards', () => {
+  const game = makeScheduledGame();
+  Object.assign(game, processGameAction(io, game, 'startGame', {}, 'p1'));
+  processGameAction(io, game, 'startChallenge', { number: 1 }, 'p1');
+  processGameAction(io, game, 'confirmWinner', { correctChoice: 0 }, 'p1');
+  processGameAction(io, game, 'dismissResult', {}, 'p1');
+
+  processGameAction(io, game, 'abandonChallenge', { number: 1 }, 'p1');
+  assert.ok(game.schedule[0].played && !game.schedule[0].skipped, 'the result stands');
+  assert.ok(!game.schedule[1].skipped, 'and nothing else is skipped in its place');
+});
+
+// ---- the Underdog's odds ----------------------------------------------------
+
+// The odds a scheduled Challenge opens on when the Host sends `dogOdds`
+// (or nothing), for a Favorite ranked #high against an Underdog ranked #low
+function oddsFor(config, highSkill, lowSkill, dogOdds) {
+  const game = makeGame({}, config);
+  game.schedule = [{ number: 1, category: 'A', name: '', highId: 'p1', lowId: 'p2',
+    highSkill, lowSkill, gap: lowSkill - highSkill, played: false, skipped: false }];
+  processGameAction(io, game, 'startChallenge', dogOdds === undefined ? { number: 1 } : { number: 1, dogOdds }, 'p1');
+  return game.challenge.odds[1];
+}
+
+test('Classic: left to itself, the Underdog gets half a point of odds per Skill of gap, up to 4x', () => {
+  const classic = {};
+  assert.equal(oddsFor(classic, 1, 2), 1.5);
+  assert.equal(oddsFor(classic, 1, 3), 2);
+  assert.equal(oddsFor(classic, 2, 5), 2.5);
+  assert.equal(oddsFor(classic, 1, 7), 4);
+  assert.equal(oddsFor(classic, 1, 12), 4, 'however wide the gap');
+});
+
+test('Classic: the Host may set any half-step from 1x to 10x, and nothing else', () => {
+  const classic = {};
+  for (const sent of [1, 1.5, 4.5, 10]) {
+    assert.equal(oddsFor(classic, 1, 2, sent), sent, `${sent}x stands`);
+  }
+  for (const sent of [0.5, 10.5, 11, 2.25, -2, NaN, Infinity, '3']) {
+    assert.equal(oddsFor(classic, 1, 2, sent), 1.5, `${sent} falls back to the Skill gap`);
+  }
+});
+
+test('Dynamic: the opening line is held to 1x-10x, sent or read off the Skills', () => {
+  const dynamic = { bettingMode: 'dynamic', freeBet: 10 };
+  assert.equal(oddsFor(dynamic, 1, 2, 10), 10);
+  for (const sent of [10.01, 11, 0.99, NaN, '4']) {
+    assert.equal(oddsFor(dynamic, 1, 2, sent), 2, `${sent} falls back to the Skills ratio`);
+  }
+  assert.equal(oddsFor(dynamic, 1, 4), 4);
+  assert.equal(oddsFor(dynamic, 2, 5), 2.5);
+  assert.equal(oddsFor(dynamic, 1, 15), 10, 'the widest gap still opens at 10x');
+});
+
+test('saveSchedule refuses an empty schedule, and one too long to be a night', () => {
+  const game = makeGame({
+    status: 'waiting',
+    playerSkillsets: { p1: { A: 1, B: 2 }, p2: { A: 2, B: 1 } }
+  });
+  const one = { category: 'A', highId: 'p1', lowId: 'p2', highSkill: 1, lowSkill: 2 };
+  const scheduleFor = ['p1', 'p2'];
+  assert.match(scheduleProblem(game, { schedule: [], scheduleFor }), /empty/);
+  assert.match(scheduleProblem(game, { scheduleFor }), /empty/);
+  assert.match(scheduleProblem(game, null), /empty/);
+  assert.equal(scheduleProblem(game, { schedule: Array(500).fill(one), scheduleFor }), null);
+  assert.match(scheduleProblem(game, { schedule: Array(501).fill(one), scheduleFor }), /at most 500/);
+});
+
 // ---- lockBets ---------------------------------------------------------------
 
 test('lockBets sets a ~10s deadline on the challenge', () => {
@@ -1013,6 +1062,19 @@ test('Classic: a Max Bet under the Free Bet, or a thin balance, lowers the minim
   assert.equal(betOf(thin, 'p3').points, 3);
 });
 
+test('Classic: with no Free Bet, a single Point is a Bet', () => {
+  const game = makeGame();
+  propose(io, game);
+  processGameAction(io, game, 'placeBet', { choice: 0, points: 1 }, 'p3');
+  assert.equal(betOf(game, 'p3').points, 1);
+});
+
+test('a Free Bet of a single Point is still dealt', () => {
+  const game = makeGame({ freeBet: 1 });
+  propose(io, game);
+  assert.deepEqual(game.playerPoints, { p1: 101, p2: 101, p3: 101 });
+});
+
 test('Classic: the last Bet in closes betting on the spot', () => {
   const game = makeGame();
   propose(io, game);
@@ -1056,14 +1118,6 @@ test('Classic: a Host who only runs the show is not waited for', () => {
   assert.equal(game.challenge.phase, 'locking');
 });
 
-// Classic: betting has closed with Players still out. Tests do not wait
-// ten seconds: the deadline is expired by hand and the next action to
-// arrive (here one the gate refuses) settles it, as the lock timer would.
-function runOutTheLockClock(game) {
-  game.challenge.betsLockAt = Date.now() - 1;
-  processGameAction(io, game, 'openBetting', {}, 'nobody');
-}
-
 test('Classic: a Player who has not bet when betting closes goes on the Favorite with their Free Bet', () => {
   const game = makeGame({ freeBet: 10 });
   propose(io, game, { odds2: 2 }); // p1 the Favorite (choice 0), p2 the Underdog
@@ -1071,7 +1125,7 @@ test('Classic: a Player who has not bet when betting closes goes on the Favorite
   processGameAction(io, game, 'lockBets', {}, 'p1');
   assert.equal(betOf(game, 'p3'), undefined, 'nothing is placed while the countdown runs');
 
-  runOutTheLockClock(game);
+  runOutTheClock(io, game);
   assert.deepEqual(betOf(game, 'p3'), { choice: 0, points: 10 }, 'the bystander is on the Favorite');
   assert.deepEqual(betOf(game, 'p1'), { choice: 0, points: 10 }, 'a contestant is on themselves');
   assert.deepEqual(betOf(game, 'p2'), { choice: 1, points: 30 }, 'a Bet already placed is left alone');
@@ -1087,7 +1141,7 @@ test('Classic: an Underdog contestant who has not bet is put on themselves, not 
   const game = makeGame({ freeBet: 10 });
   propose(io, game, { odds2: 3 });
   processGameAction(io, game, 'lockBets', {}, 'p1');
-  runOutTheLockClock(game);
+  runOutTheClock(io, game);
   assert.deepEqual(betOf(game, 'p2'), { choice: 1, points: 10 });
 });
 
@@ -1095,7 +1149,7 @@ test('Classic: with no Free Bet there is nothing to place, and sitting out stand
   const game = makeGame(); // freeBet 0
   propose(io, game);
   processGameAction(io, game, 'lockBets', {}, 'p1');
-  runOutTheLockClock(game);
+  runOutTheClock(io, game);
   assert.deepEqual(game.challenge.bets, {});
 });
 
@@ -1103,7 +1157,7 @@ test('Classic: the forced Bet respects a Max Bet under the Free Bet, and moves a
   const game = makeGame({ freeBet: 10, maxBet: 5, bounty: 'Average' });
   propose(io, game);
   processGameAction(io, game, 'lockBets', {}, 'p1');
-  runOutTheLockClock(game);
+  runOutTheClock(io, game);
   assert.equal(betOf(game, 'p3').points, 5);
   assert.equal(game.challenge.bounty, 5, 'the Bounty is recounted with the forced Bets in');
 });
@@ -1241,14 +1295,6 @@ test('the ante timer settles the room and broadcasts, no action needed', async (
   gameSessions.delete(game.id);
 });
 
-// Dynamic: the last pick starts the 10-second notice, and the clock then
-// opens raising. Tests do not wait for it: the notice is expired by hand
-// and the next action to arrive (here one the gate refuses) settles it.
-function runOutThePickClock(game) {
-  game.challenge.anteLockAt = Date.now() - 1;
-  processGameAction(io, game, 'openBetting', {}, 'nobody');
-}
-
 // ---- Dynamic mode: resolution against the pot -------------------------------
 // Fixtures are the design spec's worked numbers (TODO.md's Dynamic bullet):
 // 8 players, House Bet 5 (seed 40 split 32/8 at a 4x line), antes of 10,
@@ -1269,7 +1315,7 @@ function eightPlayerDynamic(overrides = {}) {
   for (const p of ['p3', 'p4', 'p5', 'p6', 'p7', 'p8']) {
     processGameAction(io, game, 'placeBet', { choice: 0, points: 10 }, p);
   }
-  runOutThePickClock(game);
+  runOutTheClock(io, game);
   return game;
 }
 
@@ -1289,6 +1335,8 @@ test('dynamic resolution, the consensus favorite wins: +2 a backer, Bounty 40', 
   assert.equal(game.playerPoints.p2, 100, 'the dog loses the ante');
   assert.equal(r.bountyAmount, 40);
   assert.equal(r.multiplier, 1.18, 'the winning side settled at 120/102');
+  assert.equal(r.results.find(x => x.playerId === 'p3').odds, 1.18, 'a winning ticket carries the price it settled at');
+  assert.equal(r.results.find(x => x.playerId === 'p2').odds, 6.67, 'and so does a losing one');
   assert.deepEqual(r.pool, { sides: [102, 18], pot: 120 });
   // Net injection: 7 x +2 bets - 10 dog ante + 40 Bounty = 44 (the house
   // ticket burned; the flat 40 minted instead, plus a rounding Point per
@@ -1378,7 +1426,7 @@ test('a replayed dynamic Challenge never stakes Points a Player does not hold', 
   for (const p of ['p4', 'p5', 'p6', 'p7', 'p8']) {
     processGameAction(io, game, 'placeBet', { choice: 0, points: 10 }, p);
   }
-  runOutThePickClock(game);
+  runOutTheClock(io, game);
   for (let i = 0; i < 10; i++) {
     processGameAction(io, game, 'placeBet', { choice: 1, points: 10 }, 'p3');
   }

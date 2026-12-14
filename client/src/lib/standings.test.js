@@ -37,6 +37,23 @@ describe('orderStandings', () => {
     // a shared lead is nobody's trophy
     expect(orderStandings(players, {}).filter(p => p.leader)).toEqual([])
   })
+
+  it('a leader out on their own holds the trophy, however crowded second place is', () => {
+    const players = [
+      { id: 'a', name: 'A', points: 150 },
+      { id: 'b', name: 'B', points: 100 },
+      { id: 'c', name: 'C', points: 100 }
+    ]
+    const sorted = orderStandings(players, {})
+    expect(order(sorted)).toBe('a:1 b:2 c:2')
+    expect(sorted.filter(p => p.leader).map(p => p.id)).toEqual(['a'])
+  })
+
+  it('a Player with no stats yet is level with one whose stats are all nought', () => {
+    const players = [{ id: 'a', name: 'A', points: 100 }, { id: 'b', name: 'B', points: 100 }]
+    expect(order(orderStandings(players, { a: st(0, 0, 0) }))).toBe('a:1 b:1')
+    expect(order(orderStandings(players, undefined))).toBe('a:1 b:1')
+  })
 })
 
 describe('positionsBefore', () => {
