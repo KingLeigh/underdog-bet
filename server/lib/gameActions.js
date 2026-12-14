@@ -4,7 +4,8 @@
 // the whole game to everyone in it. The current challenge lives inside the
 // game as `game.challenge` — null between challenges, otherwise:
 //   { id, number, category, challenge, options, contestants, odds, phase,
-//     bets: { playerId: { choice, points } }, bounty, betsLockAt, result }
+//     bets: { playerId: { choice, points } }, bounty, betsLockAt,
+//     raisingOpenedAt, result }
 // `phase` is the challenge's place in its mode's flow (lib/flow.js):
 //   'verses'   — the matchup on show while the host introduces it; no bets
 //   'betting'  — fixed mode: the host opened betting (openBetting)
@@ -34,7 +35,8 @@ const pool = require('./pool');
 function newChallenge(game, fields) {
   const challenge = {
     id: Date.now(), seed: null, ...fields, phase: 'verses', bets: {},
-    escrow: {}, bounty: 0, betsLockAt: null, anteLockAt: null, result: null
+    escrow: {}, bounty: 0, betsLockAt: null, anteLockAt: null,
+    raisingOpenedAt: null, result: null
   };
   challenge.bounty = calculateBountyAmount(game, challenge) || 0;
   return challenge;
@@ -64,9 +66,14 @@ const HOST_CLOSE_MS = Number(process.env.HOST_CLOSE_MS) || 10000;
 // Dynamic: the market reveals — raising opens on its clock. Nothing fires
 // server-side when it passes: the deadline gates placeBet at action time
 // and every client derives "locked" from it, exactly as fixed mode's lock.
+// raisingOpenedAt stamps the reveal itself: every screen plays the opening
+// beat off it (the pot shows the seed alone, then the Picks land as the
+// first batch), together, and a reload mid-raise does not replay it.
 function openRaising(game, challenge) {
+  const now = Date.now();
   challenge.phase = 'raising';
-  challenge.betsLockAt = Date.now() + RAISE_MIN_MS;
+  challenge.raisingOpenedAt = now;
+  challenge.betsLockAt = now + RAISE_MIN_MS;
   console.log(`Game ${game.id}: raising open on challenge ${challenge.number}, closes ${new Date(challenge.betsLockAt).toISOString()}`);
 }
 

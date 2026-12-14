@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { splitSeed, sideTotals, poolMath } from './pool'
+import { splitSeed, sideTotals, poolMath, marketStage, OPENING_BEAT_MS } from './pool'
 
 // These fixtures pin the client mirror to server/test/pool.test.js: the
 // numbers a player sees must be the numbers the ledger pays.
@@ -36,5 +36,22 @@ describe('poolMath', () => {
 
   it('totals sides from seed plus stakes', () => {
     expect(sideTotals(challenge)).toEqual([102, 18])
+  })
+})
+
+describe('marketStage', () => {
+  const t = 1_000_000
+  it('is dark while the picks are blind', () => {
+    expect(marketStage({ phase: 'ante', raisingOpenedAt: null }, t)).toBe('ante')
+  })
+  it('holds the opening beat from the reveal, then opens', () => {
+    const c = { phase: 'raising', raisingOpenedAt: t }
+    expect(marketStage(c, t)).toBe('opening')
+    expect(marketStage(c, t + OPENING_BEAT_MS - 1)).toBe('opening')
+    expect(marketStage(c, t + OPENING_BEAT_MS)).toBe('open')
+  })
+  it('never replays the beat: later phases and unstamped games are open', () => {
+    expect(marketStage({ phase: 'locking', raisingOpenedAt: t }, t + 20000)).toBe('open')
+    expect(marketStage({ phase: 'raising' }, t)).toBe('open')
   })
 })

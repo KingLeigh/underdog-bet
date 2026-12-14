@@ -275,6 +275,7 @@ test('dynamic: the ante opens with the contestants already in, and the last ante
   runOutTheClock(io, game);
   assert.equal(challengePhase(game), 'raising', 'the notice running out opens the market');
   assert.ok(game.challenge.betsLockAt > Date.now() + 20000, 'raising opens on its 30s clock');
+  assert.ok(Math.abs(game.challenge.raisingOpenedAt - Date.now()) < 5000, 'the reveal is stamped, for the opening beat');
 
   // A last pick in the pick clock's final seconds never pushes it out
   const late = gameInPhase('ante', 'dynamic');

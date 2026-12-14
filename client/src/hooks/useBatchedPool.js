@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { poolMath } from '../lib/pool'
-import { netPrice } from '../lib/odds'
+import { poolMath, marketStage } from '../lib/pool'
+import { netPrice, openingLine } from '../lib/odds'
 import { serverNow } from '../lib/clock'
 
 // The batched tote: crowd numbers move only when the wall-clock bucket
@@ -25,32 +25,49 @@ export default function useBatchedPool(challenge, playerId) {
     return () => clearInterval(tick)
   }, [])
 
+  // The opening beat: the reveal first shows the seed alone, at the line
+  // the cards quoted, and the Picks land two seconds later as the first
+  // batch (lib/pool, marketStage). Read fresh on every render; the timer
+  // only makes sure a render happens when the beat ends.
+  const stage = marketStage(challenge, serverNow())
+  const [, setBeatOver] = useState(0)
+  useEffect(() => {
+    if (stage !== 'opening') return
+    const poll = setInterval(() => {
+      if (marketStage(challenge, serverNow()) !== 'opening') setBeatOver(n => n + 1)
+    }, 100)
+    return () => clearInterval(poll)
+  }, [stage, challenge.id, challenge.raisingOpenedAt])
+
   // One snapshot of the bets per bucket: state arriving mid-bucket keeps
   // rendering from the frozen copy until the next tick.
   //
   // The reveal is its own snapshot. The picks are blind, so nothing is
   // batched while they come in; the moment the market opens the tote must
   // hold every pick. (Keyed on the bucket alone, the first frames of the
-  // market would draw a pre-reveal copy up to 4 seconds old.)
-  const open = challenge.phase !== 'ante'
+  // market would draw a pre-reveal copy up to 4 seconds old.) So is the
+  // end of the opening beat: that snapshot is the batch the Picks land in.
   const snapRef = useRef(null)
   if (
     !snapRef.current ||
     snapRef.current.bucket !== bucket ||
     snapRef.current.challengeId !== challenge.id ||
-    snapRef.current.open !== open
+    snapRef.current.stage !== stage
   ) {
     snapRef.current = {
       bucket,
       challengeId: challenge.id,
-      open,
+      stage,
       bets: { ...(challenge.bets || {}) }
     }
   }
 
+  // During the opening beat nobody's money is on the tote, not even your
+  // own: every screen in the room shows the same seed-only pot.
+  const opening = stage === 'opening'
   const liveMine = playerId ? (challenge.bets || {})[playerId] : null
-  const bets = liveMine
-    ? { ...snapRef.current.bets, [playerId]: liveMine }
+  const bets = opening ? {}
+    : liveMine ? { ...snapRef.current.bets, [playerId]: liveMine }
     : snapRef.current.bets
 
   const market = poolMath({ ...challenge, bets })
@@ -64,7 +81,10 @@ export default function useBatchedPool(challenge, playerId) {
     pot: market.pot,
     // Display prices are net profit multipliers, 1dp (the app-wide
     // convention); the payout function below stays integer-exact gross.
-    prices: market.multipliers.map(netPrice),
+    // The beat quotes the clean opening line, as the cards did (the
+    // integer seed split would round 3x into 3.2x).
+    prices: opening ? openingLine(challenge.odds) : market.multipliers.map(netPrice),
+    opening,
     counts,
     payout: market.payout,
     myStake: liveMine ? liveMine.points : 0,

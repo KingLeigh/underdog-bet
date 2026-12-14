@@ -65,16 +65,20 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
   const market = useBatchedPool(challenge, playerId)
   const opening = openingLine(challenge.odds)
   const prices = anteOpen ? opening : market.prices
+  // The opening beat: the market is open but the tote still shows the
+  // seed alone at the opening line; the Picks land on it two seconds in.
+  // Until they do, the slip keeps quoting the line, as it did while picking.
+  const quoted = anteOpen || market.opening
 
   // My position, in the one line that is the whole feedback loop: stake,
   // net price, and "to win" = profit if my side wins. During the ante the
   // pair multiplies exactly (stake × quoted line); once the tote reveals,
   // "to win" is the batched market's integer-exact payout and the 1dp
   // price is its rounded face.
-  const myStake = myBet ? (anteOpen ? myBet.points : market.myStake) : 0
+  const myStake = myBet ? (quoted ? myBet.points : market.myStake) : 0
   const myChoice = myBet ? myBet.choice : null
   const myToWin = myBet
-    ? (anteOpen
+    ? (quoted
         ? Math.floor(myStake * opening[myChoice])
         : market.payout(myStake, myChoice) - myStake)
     : 0
@@ -134,7 +138,8 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
   // do, the state of play): the same words the TV is calling to the room.
   const settled = amContestant ? 'You\u2019re Competing' : 'You\u2019re In'
   // The TV (and a Host who only runs the show) calls the room's move.
-  const call = veiled ? 'Picks Are In'
+  // "Picks Are In" holds through the opening beat, until they land.
+  const call = veiled || market.opening ? 'Picks Are In'
     : !amPlayer ? (!anteOpen ? 'Raise Your Bets' : everyoneIn ? 'Get Ready\u2026' : 'Pick Your Winner')
     : !myBet ? 'Pick Your Winner'
     : anteOpen ? 'Get Ready\u2026'
@@ -181,7 +186,8 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
         <PotArena
           challenge={challenge}
           // Each side's whole pool, the House's seed included: the two
-          // sides add up to the pot (decided 2026-12-12)
+          // sides add up to the pot (decided 2026-12-12). For the opening
+          // beat that is the seed alone; then the Picks land as one batch.
           sides={market.sides}
           pot={market.pot}
           prices={prices}

@@ -40,3 +40,20 @@ export function poolMath(challenge) {
     payout
   }
 }
+
+// The opening beat (2026-12-13): for its first two seconds the open market
+// shows the pot the cards promised (the seed alone, at the opening line),
+// and then the Picks land on it as the first batch. The room watches the
+// crowd's money move the line, instead of meeting a price that never
+// matched the quote. Timed off the server's stamp of the reveal, so every
+// screen plays it together and a reload mid-raise does not replay it.
+export const OPENING_BEAT_MS = 2000
+
+// Where the market is for display: 'ante' (dark, picks blind), 'opening'
+// (the beat: seed only) or 'open' (the batched tote). `now` is the
+// server's time (lib/clock).
+export function marketStage(challenge, now) {
+  if (challenge.phase === 'ante') return 'ante'
+  const openedAt = challenge.raisingOpenedAt
+  return openedAt && now < openedAt + OPENING_BEAT_MS ? 'opening' : 'open'
+}
