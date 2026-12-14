@@ -14,7 +14,9 @@ import Character from '../Character'
 // swap, though: a fighter stays where the room has seen them all along.
 //
 // A name is sized to fit its half of the bout (--len, see .bout-name): it
-// is never cut short.
+// is never cut short. The TV has the width for the Skill rank beside the
+// name; a phone puts it on its own line underneath, so the name gets the
+// whole half to itself.
 //
 // `mine` rings one side in gold (the side my Points are on, or me).
 // `onPick` turns the two fighters into the Host's winner buttons, with
@@ -53,8 +55,9 @@ function Bout({ challenge, prices = null, tv = false, mine = null, onPick = null
         <span className="bout-char"><Character pid={pid || f.name} /></span>
         <span className="bout-name" style={{ '--len': nameLen }}>
           {f.name}
-          {skill ? <span className="bout-rank" title={`Skill #${skill} in ${category}`}> #{skill}</span> : null}
+          {tv && skill ? <span className="bout-rank" title={`Skill #${skill} in ${category}`}> #{skill}</span> : null}
         </span>
+        {!tv && skill ? <span className="bout-rank below" title={`Skill #${skill} in ${category}`}>#{skill}</span> : null}
         {tv && (
           <span className="bout-role">
             {role}<b>{pays}×</b>
