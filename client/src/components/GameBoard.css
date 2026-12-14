@@ -82,6 +82,26 @@
   color: #fde047;
 }
 
+/* The TV's marquee: the same card, sized for the room */
+.challenge-plate.tv {
+  max-width: min(80%, 48rem);
+  padding: 0.7rem 2rem 0.8rem;
+  border-radius: 22px;
+  border-width: 3px;
+}
+
+.challenge-plate.tv .plate-name {
+  font-size: clamp(1.6rem, 2.9vw, 3.2rem);
+}
+
+.challenge-plate.tv .plate-meta {
+  font-size: clamp(0.7rem, 1.05vw, 1.3rem);
+}
+
+.challenge-plate.tv + .duel .fighter {
+  padding-top: 3.6rem;
+}
+
 /* Over the fighter cards it bites into their top edge, and the cards make
    room for it; over the pot and the bout it simply sits above */
 .challenge-plate + .duel {
@@ -718,7 +738,7 @@
   margin-left: 0.5rem;
 }
 
-.winner-screen .night-summary {
+.winner-screen .standings {
   margin-top: 2.4rem;
 }
 
@@ -932,104 +952,279 @@
   box-shadow: 0 0 0 0.55em rgba(255, 255, 255, 0.09);
 }
 
-/* Swinging both ways, a lost Bet is the whole stake: the number says it */
-.swing.lost .swing-meta {
-  display: none;
+/* Swinging both ways on a laptop, a lost Bet is the whole stake and the
+   number says it. The TV has the room to say it anyway: there a loser's
+   Bet sits on the empty side of the name, as a winner's does. */
+@media (min-width: 601px) {
+  .swings:not(.tv) .swing.lost .swing-meta {
+    display: none;
+  }
 }
 
-/* Capped at the width of the standings below the board, so on a wide
-   screen the numbers stay near the names */
-.night-summary {
-  margin: 2rem auto 0;
-  width: min(640px, 100%);
-  border-collapse: collapse;
-}
-
-/* Stat columns share one width; the name takes the rest */
-.night-summary th:not(:first-child) {
-  width: 14%;
-}
-
-.night-summary th {
-  font-family: 'Space Mono', monospace;
-  font-size: 0.7rem;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.5);
-  padding: 0.45rem 0.6rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
-  text-align: right;
-}
-
-.night-summary th:first-child {
+.swing-side.right .swing-meta {
   text-align: left;
 }
 
-/* One-letter header forms are for phones (see the mobile rules) */
-.night-summary .col-short {
-  display: none;
+/* ---- the leaderboard (StandingsTable.jsx): one board, every screen ----
+   Each Player's Points are a gold bar with the number at its end, the
+   payout board's language, and the stats are the quiet columns after it.
+   Drawn in em: the font-size follows the screen, so the TV's board is the
+   same one, bigger and wider. A phone has no room for bars and gets the
+   same cells as a tight table (the rules under max-width: 600px). */
+.standings {
+  font-size: 11px;
+  width: min(64em, 100%);
+  margin: 2rem auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5em;
 }
 
-.night-summary td {
-  padding: 0.55rem 0.6rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  font-family: 'Space Mono', monospace;
-  font-size: 0.9rem;
-  text-align: right;
-  color: rgba(255, 255, 255, 0.8);
+/* Sized to keep every row on a screen that cannot scroll, where the stage
+   above it is short (the TV between Challenges) */
+.standings.tv {
+  font-size: clamp(11px, min(1.2vw, calc((100vh - 15rem) / var(--rows, 8) / 4.3)), 24px);
+  width: min(104em, 94vw);
+  flex: none;
 }
 
-.night-summary .sum-name {
+.st-row {
+  display: grid;
+  grid-template-columns: 19em minmax(0, 1fr) 6em 6em 6.5em;
+  grid-template-areas: "who meter c b t";
+  align-items: center;
+  column-gap: 1em;
+  height: 3.5em;
+  padding: 0 0.8em;
+  border-radius: 1em;
+}
+
+.standings.with-delta .st-row {
+  grid-template-columns: 19em minmax(0, 1fr) 4.5em 6em 6em 6.5em;
+  grid-template-areas: "who meter delta c b t";
+}
+
+.st-who { grid-area: who; }
+.st-meter { grid-area: meter; }
+.st-delta { grid-area: delta; }
+.st-stat.c { grid-area: c; }
+.st-stat.b { grid-area: b; }
+.st-stat.t { grid-area: t; }
+
+.st-row.me {
+  background: rgba(253, 224, 71, 0.09);
+}
+
+.st-who {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  min-width: 0;
+}
+
+.st-who .character-glyph {
+  flex: none;
+  font-size: 2.3em;
+}
+
+.st-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-family: 'Lilita One', 'Space Grotesk', sans-serif;
+  font-size: 1.9em;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  font-size: 1rem;
-  text-align: left;
   color: #fff;
 }
 
-.night-summary .sum-score {
-  color: #fde047;
-  font-weight: 700;
+.st-place {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  gap: 0.3em;
+  min-width: 2.6em;
+  font-family: 'Space Mono', monospace;
 }
 
-.night-summary .sum-position {
-  display: inline-block;
-  min-width: 2rem;
-  font-family: 'Space Mono', monospace;
-  font-size: 0.8rem;
+.st-position {
+  font-size: 1.15em;
   color: rgba(255, 255, 255, 0.55);
 }
 
 /* Places moved this round (Result screen only) */
-.night-summary .sum-move {
-  display: inline-block;
-  margin-right: 0.3rem;
-  font-family: 'Space Mono', monospace;
-  font-size: 0.75rem;
+.st-move {
+  font-size: 0.95em;
   font-weight: 700;
-  letter-spacing: 0;
 }
-.night-summary .sum-move.up { color: #34d399; }
-.night-summary .sum-move.down { color: #fda4af; }
+.st-move.up { color: #34d399; }
+.st-move.down { color: #fda4af; }
 
-.night-summary .sum-delta.gain { color: #34d399; font-weight: 700; }
-.night-summary .sum-delta.loss { color: #fda4af; font-weight: 700; }
-.night-summary .sum-delta.even { color: rgba(255, 255, 255, 0.6); }
-.night-summary .sum-delta.none { color: rgba(255, 255, 255, 0.3); }
+/* The bar and its number: the number rides the end of the bar */
+.st-meter {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  min-width: 0;
+  height: 100%;
+}
 
-/* Always-open standings section below the stage */
+.st-bar {
+  flex: none;
+  height: 62%;
+  width: calc(var(--share, 0) * (100% - 7.5em));
+  min-width: 0.5em;
+  border-radius: 0.8em;
+  background: linear-gradient(180deg, var(--st-hi), var(--st-lo));
+  box-shadow: 0 0.35em 0 rgba(0, 0, 0, 0.3);
+  transform-origin: left center;
+  animation: swing-grow 0.9s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+
+.st-points {
+  flex: none;
+  font-family: 'Lilita One', 'Space Grotesk', sans-serif;
+  font-size: 2.7em;
+  line-height: 1;
+  color: var(--st-hi);
+  text-shadow: 0 0 0.5em var(--st-glow);
+}
+
+/* Colour is place (StandingsTable.jsx): gold is for the lead alone, so it
+   still means something; the pack is green and last place is red. The bar
+   and its number share the colour, and a phone, which has no bars, keeps
+   it on the number. */
+.st-row {
+  --st-hi: #6ee7b7;
+  --st-lo: #10b981;
+  --st-glow: rgba(110, 231, 183, 0.25);
+}
+
+.st-row.lead {
+  --st-hi: #fde047;
+  --st-lo: #f59e0b;
+  --st-glow: rgba(253, 224, 71, 0.4);
+}
+
+.st-row.last {
+  --st-hi: #fb7185;
+  --st-lo: #e11d48;
+  --st-glow: rgba(251, 113, 133, 0.25);
+}
+
+.st-stat,
+.st-delta {
+  font-family: 'Space Mono', monospace;
+  font-size: 1.25em;
+  text-align: right;
+  white-space: nowrap;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.st-delta.gain { color: #34d399; font-weight: 700; }
+.st-delta.loss { color: #fda4af; font-weight: 700; }
+.st-delta.even { color: rgba(255, 255, 255, 0.6); }
+.st-delta.none { color: rgba(255, 255, 255, 0.3); }
+
+/* The header: the quiet layer */
+.st-head {
+  height: auto;
+  padding-bottom: 0.3em;
+}
+
+.st-head > *,
+.st-head .st-points {
+  font-family: 'Space Mono', monospace;
+  font-size: max(0.6rem, 0.85em);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  text-shadow: none;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.st-head .st-meter { font-size: 1em; height: auto; }
+
+/* One-letter header forms are for phones */
+.standings .col-short { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .st-bar { animation: none; }
+}
+
+/* A phone: no bars. Every column stays, under one-letter headers, each
+   only as wide as its numbers; the name takes the rest, on one line,
+   ending in "…" only if it won't fit. Points go to the right-hand edge,
+   still the biggest thing in the row. */
+@media (max-width: 600px) {
+  .standings:not(.tv) {
+    font-size: clamp(8.5px, 2.67vw, 10.5px);
+    gap: 0;
+  }
+
+  .standings:not(.tv) .st-row {
+    grid-template-columns: minmax(0, 1fr) 3.5em 3.5em 3.3em 4.6em;
+    grid-template-areas: "who c b t points";
+    column-gap: 0.45em;
+    height: 4em;
+    padding: 0 0.5em;
+    border-radius: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .standings.with-delta:not(.tv) .st-row {
+    grid-template-columns: minmax(0, 1fr) 3.5em 3.5em 3.3em 3.9em 4.6em;
+    grid-template-areas: "who c b t delta points";
+  }
+
+  .standings:not(.tv) .st-head {
+    height: auto;
+    padding-bottom: 0.5em;
+    border-bottom-color: rgba(255, 255, 255, 0.15);
+  }
+
+  .standings:not(.tv) .st-meter { display: contents; }
+  .standings:not(.tv) .st-bar { display: none; }
+
+  .standings:not(.tv) .st-points {
+    grid-area: points;
+    font-size: 2.2em;
+    text-align: right;
+  }
+
+  .standings:not(.tv) .st-head .st-points { font-size: max(0.6rem, 0.85em); }
+
+  .standings:not(.tv) .st-who { gap: 0.35em; }
+  .standings:not(.tv) .st-who .character-glyph { font-size: 2em; }
+  .standings:not(.tv) .st-name { font-size: 1.6em; }
+  .standings:not(.tv) .st-stat,
+  .standings:not(.tv) .st-delta { font-size: 1.35em; }
+
+  /* Places moved sit under the position rather than beside it, leaving
+     the width for the name */
+  .standings:not(.tv) .st-place {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    min-width: 2.1em;
+    line-height: 1.1;
+  }
+
+  .standings:not(.tv) .col-full { display: none; }
+  .standings:not(.tv) .col-short { display: inline; }
+}
+
+/* The leaderboard under the stage (which screens carry it: lib/screens.js) */
 .standings-section {
   margin-top: 2.4rem;
-  width: min(640px, 100%);
+  width: 100%;
+  display: flex;
+  justify-content: center;
 }
 
-.standings-section .night-summary {
+.standings-section .standings {
   margin-top: 0;
-}
-
-.night-summary tr.me td {
-  background: rgba(253, 224, 71, 0.07);
 }
 
 /* Category demoted to a subtitle when a challenge name is the title */
@@ -1594,6 +1789,26 @@
   50% { transform: translateY(-0.07em) rotate(3deg); }
 }
 
+/* A name is never cut short: it takes its full size when it fits its half
+   of the bout and shrinks to fit when it is long. --len is the name's
+   letter count of the longer of the two names (Bout.jsx: both sides
+   share a size), --col the half's width in the bout's em, 0.67 the width
+   of one Lilita One capital with its letterspacing, and --rank-room the
+   Skill rank after the name. */
+.bout {
+  --name-size: 3.9;
+  --col: 16;
+  --rank-room: 1.3;
+}
+
+.bout.tv { --col: 30; }
+
+.bout.pick {
+  --name-size: 3.2;
+  --col: 15.2;
+  --rank-room: 0;
+}
+
 .bout-name {
   max-width: 100%;
   margin-top: 0.1em;
@@ -1601,7 +1816,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: 'Lilita One', 'Space Grotesk', sans-serif;
-  font-size: 3.9em;
+  font-size: calc(min(var(--name-size), var(--col) / (0.67 * var(--len, 6) + var(--rank-room))) * 1em);
   line-height: 1.1;
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -1684,7 +1899,6 @@
 
 .bout.pick .bout-side.unpicked { opacity: 0.45; }
 .bout.pick .bout-rank { display: none; }
-.bout.pick .bout-name { font-size: 3.2em; }
 .bout.pick .bout-vs { margin-top: 1.7em; }
 
 .resolve-title {
@@ -2021,6 +2235,169 @@
   font-size: 0.8rem;
   color: rgba(255, 255, 255, 0.4);
   font-weight: 600;
+}
+
+.stage-footer {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+/* The screen's name, for pointing at it (lib/screens.js) */
+.stage-footer .screen-name {
+  flex-basis: 100%;
+  text-align: center;
+  font-family: 'Space Mono', monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.3);
+}
+
+.lobby-footer {
+  display: flex;
+  justify-content: center;
+  padding-bottom: 1.5rem;
+}
+
+.stage-footer .connected { color: rgba(52, 211, 153, 0.8); }
+.stage-footer .disconnected { color: #fda4af; }
+
+.error-message {
+  margin-top: 1rem;
+  background: rgba(244, 63, 94, 0.15);
+  border: 1px solid rgba(244, 63, 94, 0.4);
+  color: #fda4af;
+  padding: 0.7rem 1.2rem;
+  border-radius: 12px;
+  font-weight: 600;
+}
+
+/* ---- mobile ---- */
+@media (max-width: 640px) {
+  /* The duel stays one row: two compact cards, character beside the name,
+     so the chips and the bet form are still on screen below them */
+  .fighter {
+    min-width: 0;
+    padding: 0.9rem 0.5rem 0.8rem;
+    gap: 0.3rem;
+    border-radius: 20px;
+  }
+
+  .fighter.left,
+  .fighter.right {
+    transform: none;
+  }
+
+  .fighter:hover:not(.locked) {
+    transform: none;
+  }
+
+  .fighter .fighter-head {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.4rem;
+  }
+
+  .challenge-plate + .duel .fighter {
+    padding-top: 2.3rem;
+  }
+
+  .vs-badge {
+    margin: 0 -16px;
+    width: 48px;
+    height: 48px;
+    flex: 0 0 48px;
+    font-size: 1.2rem;
+  }
+
+  .fighter .character {
+    font-size: 1.5rem;
+  }
+
+  .fighter .fighter-name {
+    font-size: 1.15rem;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  .fighter .fighter-tag {
+    font-size: 0.68rem;
+    letter-spacing: 0.14em;
+    padding: 0.22rem 0.7rem;
+  }
+
+  .fighter .fighter-odds {
+    font-size: 1.15rem;
+  }
+
+  .fighter .fighter-odds .odds-word {
+    font-size: 0.6rem;
+  }
+
+  /* All six chips (+5 … ALL, ✕) on one row, so the form stays short */
+  .chip-row {
+    gap: 0.45rem;
+  }
+
+  .chip {
+    width: 48px;
+    height: 48px;
+    border-width: 4px;
+    font-size: 0.95rem;
+  }
+
+  .proposal-players {
+    flex-direction: column;
+    gap: 0.9rem;
+  }
+}
+
+.player-skillset-card h4 {
+  margin-bottom: 0.3rem;
+}
+
+.skillset-item {
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.skill-value {
+  font-family: 'Space Mono', monospace;
+  font-weight: 700;
+  color: #fde047;
+}
+
+/* ---- footer ---- */
+.stage-footer {
+  margin-top: 1.6rem;
+  display: flex;
+  gap: 1.4rem;
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.4);
+  font-weight: 600;
+}
+
+.stage-footer {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+/* The screen's name, for pointing at it (lib/screens.js) */
+.stage-footer .screen-name {
+  flex-basis: 100%;
+  text-align: center;
+  font-family: 'Space Mono', monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.3);
+}
+
+.lobby-footer {
+  display: flex;
+  justify-content: center;
+  padding-bottom: 1.5rem;
 }
 
 .stage-footer .connected { color: rgba(52, 211, 153, 0.8); }

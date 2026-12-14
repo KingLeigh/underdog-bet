@@ -26,6 +26,15 @@ html {
   touch-action: manipulation;
 }
 
+/* No rubber band: an iPhone lets the whole page be dragged past its top
+   and bottom and springs it back, which on a screen of big tap targets
+   reads as the app coming loose. The page still scrolls; it just stops at
+   its ends. (Safari 16+; older ones ignore it and bounce as before.) */
+html,
+body {
+  overscroll-behavior-y: none;
+}
+
 /* Focus styles for accessibility. Buttons show the ring to keyboards only:
    after a tap it would sit on the last thing touched and read as
    "selected", which on this app's pills and cards means something. */

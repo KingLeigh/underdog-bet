@@ -52,7 +52,8 @@ function BettingScreen({ label, standings, spectator = false }) {
   // A Player's phone leads with their own next move (or, with nothing to
   // do, the state of play). A contestant may only back themselves.
   const amContestant = contestants.includes(playerId)
-  const call = !amPlayer ? null
+  // The TV (and a Host who only runs the show) calls the room's move.
+  const call = !amPlayer ? 'Place Your Bets'
     : myBet ? 'You\u2019re In'
     : selectedOption !== null ? 'Place Your Bet'
     : amContestant ? 'Bet on Yourself'
@@ -86,10 +87,6 @@ function BettingScreen({ label, standings, spectator = false }) {
         myBet={myBet}
         onPick={setSelectedOption}
       />
-
-      {/* The TV announces what the room is doing, under the cards and next
-          to the clock, through the Host's 10-second countdown */}
-      {spectator && <div className="tv-call">🎲 Place Your Bets!</div>}
 
       {/* The closing clock for a Player who has not bet yet: one red line,
           as in Dynamic, in a slot that is there from the start, so the

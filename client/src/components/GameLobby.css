@@ -216,6 +216,7 @@ a.copy-link.tv-link {
   font-family: 'Lilita One', 'Space Grotesk', sans-serif;
   font-size: 1.8rem;
   letter-spacing: 0.02em;
+  margin-bottom: 1.1rem;
 }
 
 .skillset-hint {
@@ -324,6 +325,7 @@ a.copy-link.tv-link {
 /* The two ends of the list say what they are, quietly */
 .skill-end {
   margin-left: auto;
+  text-transform: uppercase;
   font-family: 'Space Mono', monospace;
   font-size: 0.62rem;
   font-weight: 700;

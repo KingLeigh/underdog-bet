@@ -5,6 +5,8 @@ import SettingsPanel from './SettingsPanel'
 import GameLobby from './GameLobby'
 import Character from './Character'
 import { orderStandings } from '../lib/standings'
+import { challengeCount } from '../lib/schedule'
+import { screenName, showsStandings } from '../lib/screens'
 import useDeadline from '../hooks/useDeadline'
 import StandingsTable from './board/StandingsTable'
 import WinnerScreen from './board/WinnerScreen'
@@ -31,6 +33,8 @@ import './GameBoard.css'
 //                         InProgressScreen while the Challenge is played
 //   phase 'resolved'    → ResultScreen (until the host moves on)
 // Everything below the screen (standings, game info, footer) is the frame.
+// lib/screens.js names each of these screens (the footer prints the name)
+// and says which of them carry the leaderboard.
 //
 // spectator: the presentation (TV) screen at /tv/:gameId — the same stage
 // the players see, watched without a seat, so every player- and
@@ -111,31 +115,54 @@ function GameBoard({ spectator = false }) {
 
   // Before the start, this same URL shows the lobby (the TV watches it
   // without a seat): one link per player for the whole night
+  const footer = (name) => (
+    <div className="stage-footer">
+      <span>Game {gameId}</span>
+      <span className={isConnected ? 'connected' : 'disconnected'}>
+        {isConnected ? '🟢 Connected' : '🔴 Disconnected'}
+      </span>
+      {/* What this screen is called, so it can be pointed at */}
+      <span className="screen-name">{name}{spectator ? ' · TV' : isHost ? ' · Host' : ''}</span>
+    </div>
+  )
+
   if (gameState && gameState.status === 'waiting') {
-    return <GameLobby spectator={spectator} />
+    return (
+      <>
+        <GameLobby spectator={spectator} />
+        <div className="lobby-footer">{footer('Lobby')}</div>
+      </>
+    )
   }
 
   if (!gameState || (gameState.status !== 'playing' && gameState.status !== 'finished')) {
     return (
       <div className="game-board">
         <div className="stage-content">
-          <h2>Loading game...</h2>
+          <h2>Loading Game…</h2>
         </div>
       </div>
     )
   }
 
   // Every game runs from its saved schedule
-  const challengeLabel = !challenge && !viewed ? 'All Challenges Done' : `Challenge ${challenge && challenge.number
-    ? challenge.number
-    : viewed
-      ? viewed.number
-      : schedule.length} of ${schedule.length}`
+  // The count is of Challenges actually run: an abandoned one drops out
+  // of both numbers (lib/schedule), so the strip never skips
+  const count = challengeCount(schedule, challenge ? challenge.number : null)
+  const challengeLabel = !challenge && !viewed
+    ? 'All Challenges Done'
+    : `Challenge ${count.n} of ${count.of}`
 
   const finished = gameState.status === 'finished'
-  // Every Challenge played or abandoned, the champion not yet crowned: the
-  // podium is next, so the leaderboard steps back and lets it land
-  const allDone = !finished && !challenge && openChallenges.length === 0
+  // Which screen this is, and so whether it carries the leaderboard
+  const screenIs = screenName({
+    status: gameState.status,
+    challenge,
+    dynamic: gameState.bettingMode === 'dynamic',
+    inProgress,
+    openCount: openChallenges.length
+  })
+  const withStandings = showsStandings(screenIs, spectator)
 
   // Leaderboard order, ties broken the same way everywhere (lib/standings)
   const standings = orderStandings(
@@ -152,7 +179,7 @@ function GameBoard({ spectator = false }) {
   // challenge id, so every Challenge mounts them fresh (selections, armed
   // cancel buttons and countdown ticks never leak between Challenges).
   const screen = finished ? (
-    <WinnerScreen standings={standings} stats={gameState?.stats} spectator={spectator} />
+    <WinnerScreen standings={standings} stats={gameState?.stats} spectator={spectator} withStandings={withStandings} />
   ) : !challenge ? (
     <BetweenScreen
       label={challengeLabel}
@@ -165,7 +192,7 @@ function GameBoard({ spectator = false }) {
   ) : phase === 'verses' ? (
     <VersesScreen key={challenge.id} label={challengeLabel} spectator={spectator} />
   ) : phase === 'resolved' ? (
-    <ResultScreen key={challenge.id} standings={standings} openCount={openChallenges.length} spectator={spectator} />
+    <ResultScreen key={challenge.id} standings={standings} openCount={openChallenges.length} spectator={spectator} withStandings={withStandings} />
   ) : gameState.bettingMode === 'dynamic' ? (
     <DynamicBettingScreen key={challenge.id} label={challengeLabel} standings={standings} spectator={spectator} />
   ) : (
@@ -181,10 +208,11 @@ function GameBoard({ spectator = false }) {
         {error && <div className="error-message">{error}</div>}
 
         {/* ---- Standings, open below the fold: game state, not reference
-             material (results and the finale show it in the stage) ---- */}
-        {!finished && phase !== 'resolved' && !allDone && !inProgress && (
-          <div className="standings-section">
-            <StandingsTable standings={standings} stats={gameState?.stats} />
+             material. Which screens carry them is lib/screens.js's call;
+             Result and Podium place their own, inside the stage ---- */}
+        {withStandings && !finished && phase !== 'resolved' && (
+          <div className={`standings-section${spectator ? ' tv' : ''}`}>
+            <StandingsTable standings={standings} stats={gameState?.stats} tv={spectator} />
           </div>
         )}
 
@@ -242,12 +270,7 @@ function GameBoard({ spectator = false }) {
           </div>
         )}
 
-        <div className="stage-footer">
-          <span>Game {gameId}</span>
-          <span className={isConnected ? 'connected' : 'disconnected'}>
-            {isConnected ? '🟢 Connected' : '🔴 Disconnected'}
-          </span>
-        </div>
+        {footer(screenIs)}
       </div>
     </div>
   )

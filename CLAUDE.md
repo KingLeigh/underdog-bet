@@ -14,17 +14,22 @@ enough to read from the sofa. When adding or restyling UI, the test is
 - **One star of the screen.** Every screen has a single headline moment in
   display type (Lilita One). Everything else supports it. If two things
   compete for attention, one of them is wrong.
-- **On a phone, the headline is the call.** A Player who glances at their
-  phone must know what to do in two seconds, so the display-type line is
-  an instruction ("Pick Your Winner", "Rank Your Skills") or, with
-  nothing to do, the state ("You're In", "Waiting to Start…") — never a
-  noun label, and two to four words: display type is too loud for a
-  whole sentence. Say it once: no hint lines, and a clock line carries time
-  only. The Challenge's name is the headline on the TV, for a Host who
-  only runs the show, and on VERSES; wherever the headline is a call
-  instead, the name is the marquee (`ChallengePlate`: a small tilted title
-  card over the fight, Category and Bounty inside it), never a line under
-  the call (rules set 2026-12-11 and 2026-12-12).
+- **The headline is the call.** Anyone who glances at a screen must know
+  what to do in two seconds, so the display-type line is an instruction
+  ("Pick Your Winner", "Rank Your Skills") or, with nothing to do, the
+  state ("You're In", "Now Playing", "Waiting to Start…") — never a noun
+  label, and two to four words: display type is too loud for a whole
+  sentence. Say it once: no hint lines, and a clock line carries time
+  only. This holds on every device: the TV and a Host who only runs the
+  show get a call too ("Introducing…", "Raise Your Bets", "Run the
+  Game!"). The Challenge's name is never the headline; it is the marquee
+  (`ChallengePlate`: a small tilted title card over the fight, Category
+  and Bounty inside it) on every Challenge screen. The Result screen has
+  no marquee: the winner is the news (rules set 2026-12-11, 2026-12-12
+  and 2026-12-13).
+- **Calls speak in one voice.** Title Case with the small words lower
+  ("Run the Game!", "Bet on Yourself", "And the Winner Is…"), "…" for a
+  wait, "!" only for a shout (rule set 2026-12-13).
 - **Money is a headline, never a badge.** Anything about Points — a Bounty,
   a payout, a balance that matters right now — is big, gold (`#fde047`),
   and glowing. Small bordered pills, chips and badges are the opposite of

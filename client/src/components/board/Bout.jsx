@@ -8,6 +8,14 @@ import Character from '../Character'
 // each side pays — never who backed whom: a contestant who can see their
 // backers can take a dive (decided 2026-12-12).
 //
+// Who is the Favorite is read off the prices the betting closed on, not
+// the opening line: in Dynamic the room's money can flip the market, and
+// "FAVORITE 2.3×" beside "UNDERDOG 0.8×" is simply wrong. The sides do not
+// swap, though: a fighter stays where the room has seen them all along.
+//
+// A name is sized to fit its half of the bout (--len, see .bout-name): it
+// is never cut short.
+//
 // `mine` rings one side in gold (the side my Points are on, or me).
 // `onPick` turns the two fighters into the Host's winner buttons, with
 // `picked` the one tapped. Drawn in em: the font-size follows the screen,
@@ -25,10 +33,15 @@ function Bout({ challenge, prices = null, tv = false, mine = null, onPick = null
     { name: options[1], odds: odds[1] || 1, idx: 1 }
   ].sort((a, b) => a.odds - b.odds)
 
+  // Both names take the size the longer one needs
+  const nameLen = Math.max(1, ...sorted.map(f => String(f.name || '').length))
+
   const side = (f, other, where) => {
     const pid = contestants[f.idx]
     const skill = (category && pid && playerSkillsets?.[pid]?.[category]) || null
-    const role = f.odds === other.odds ? 'Even' : (f.odds < other.odds ? 'Favorite' : 'Underdog')
+    const pays = prices ? prices[f.idx] : f.odds
+    const otherPays = prices ? prices[other.idx] : other.odds
+    const role = pays === otherPays ? 'Even' : (pays < otherPays ? 'Favorite' : 'Underdog')
     const cls = [
       'bout-side', where,
       mine === f.idx ? 'mine' : '',
@@ -38,13 +51,13 @@ function Bout({ challenge, prices = null, tv = false, mine = null, onPick = null
     const body = (
       <>
         <span className="bout-char"><Character pid={pid || f.name} /></span>
-        <span className="bout-name">
+        <span className="bout-name" style={{ '--len': nameLen }}>
           {f.name}
           {skill ? <span className="bout-rank" title={`Skill #${skill} in ${category}`}> #{skill}</span> : null}
         </span>
         {tv && (
           <span className="bout-role">
-            {role}<b>{prices ? prices[f.idx] : f.odds}×</b>
+            {role}<b>{pays}×</b>
           </span>
         )}
       </>

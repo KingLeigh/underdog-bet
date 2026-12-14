@@ -133,8 +133,9 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
   // A Player's phone leads with their own next move (or, with nothing to
   // do, the state of play): the same words the TV is calling to the room.
   const settled = amContestant ? 'You\u2019re Competing' : 'You\u2019re In'
-  const call = !amPlayer ? null
-    : veiled ? 'Picks Are In'
+  // The TV (and a Host who only runs the show) calls the room's move.
+  const call = veiled ? 'Picks Are In'
+    : !amPlayer ? (!anteOpen ? 'Raise Your Bets' : everyoneIn ? 'Get Ready\u2026' : 'Pick Your Winner')
     : !myBet ? 'Pick Your Winner'
     : anteOpen ? 'Get Ready\u2026'
     : canRaise ? 'Raise Your Bet'
@@ -201,14 +202,6 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
         </button>
       )}
 
-      {/* The TV calls the pick to the room, under the cards and right over
-          its clock: the instruction and the time left read as one. Once
-          the market opens it says nothing over the pot: the closing clock
-          under it is the call. */}
-      {spectator && anteOpen && !veiled && (
-        <div className="tv-call">{everyoneIn ? 'Get Ready\u2026' : '🎯 Pick Your Winner!'}</div>
-      )}
-
       {/* The pick clock (60s, or 10 once everyone is in), for anyone who hasn't
           tapped. On a phone it is one quiet line that turns red for the
           last 10 seconds: nothing moves under a thumb. The TV is the
@@ -248,7 +241,7 @@ function DynamicBettingScreen({ label, standings, spectator = false }) {
       {/* The veil: the pick clock has run out here, and the server is
           about to open the market */}
       {veiled && (
-        <div className={`lock-status${tv}`}>{call ? 'Opening the market…' : '🙈 Picks are in — opening the market…'}</div>
+        <div className={`lock-status${tv}`}>Opening the market…</div>
       )}
 
       {/* The closing clock sits right under the pot and above the slip: the

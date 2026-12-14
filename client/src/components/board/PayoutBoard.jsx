@@ -8,9 +8,10 @@ import Character from '../Character'
 // is a long bar, not a small number in a leaderboard column. The winner's
 // Bounty is the gold end of their bar.
 //
-// A winning row says what was bet to make it, in the space left of the
-// name where a loss would have swung; a losing row does not — a lost Bet
-// is the whole stake, so the number already says it.
+// Each row says what was bet, on the empty side of the name: left of it
+// for a win (where a loss would have swung), right of it for a loss. The
+// TV always says it; a laptop leaves it off a losing row, where a lost Bet
+// is the whole stake and the number already says so.
 //
 // `tv` sizes the board to fit a screen that cannot scroll. On a narrow
 // phone the CSS lays every bar out in one direction instead, told apart by
@@ -60,15 +61,14 @@ function PayoutBoard({ result, tv = false }) {
         return (
           <div key={r.id} className={`swing ${r.won ? 'won' : 'lost'}${r.id === playerId ? ' me' : ''}`}>
             <div className="swing-side left">
-              {meta}
-              {!r.won && <>{num}{bar}</>}
+              {r.won ? meta : <>{num}{bar}</>}
             </div>
             <div className="swing-who">
               <Character pid={r.id} />
               <span className="swing-name">{playerNames[r.id] || 'Unknown Player'}</span>
             </div>
             <div className="swing-side right">
-              {r.won && <>{bar}{num}</>}
+              {r.won ? <>{bar}{num}</> : meta}
             </div>
           </div>
         )

@@ -15,7 +15,7 @@ const STEPS = [
 // font-size follows the viewport, so a phone gets the TV's podium, smaller.
 // A phone or laptop scrolls on to the night's full standings; the TV cannot
 // scroll, so there the rest of the room is one quiet line.
-function WinnerScreen({ standings, stats, spectator = false }) {
+function WinnerScreen({ standings, stats, spectator = false, withStandings = !spectator }) {
   // Everyone level on Points shares a step (so a tie for first is two
   // champions on the gold, each with a crown, and no silver)
   const steps = STEPS
@@ -54,9 +54,9 @@ function WinnerScreen({ standings, stats, spectator = false }) {
       </div>
       <div className="pod-floor" />
 
-      <div className="thanks">Thanks For Playing!</div>
+      <div className="thanks">Thanks for Playing!</div>
 
-      {spectator ? (
+      {!withStandings ? (
         rest.length > 0 && (
           <div className="pod-rest">
             {rest.map(p => (

@@ -51,3 +51,15 @@ export function sameSchedule(a, b) {
     m.lowId === b[i].lowId &&
     name(m) === name(b[i]))
 }
+
+// "Challenge 3 of 5": where the night is, counting only what is actually
+// run. An abandoned Challenge leaves the count altogether, so the number
+// never skips and the total is what the room will really see (a schedule
+// slot's own number stays on the Matchmaker's schedule screen). `number`
+// is the Challenge on stage; between Challenges it is the next one up.
+export function challengeCount(schedule, number = null) {
+  const list = Array.isArray(schedule) ? schedule : []
+  const run = list.filter(m => !m.skipped)
+  const done = run.filter(m => m.played && m.number !== number).length
+  return { n: Math.min(done + 1, run.length), of: run.length }
+}

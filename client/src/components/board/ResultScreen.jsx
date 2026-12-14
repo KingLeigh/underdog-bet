@@ -12,20 +12,20 @@ import { netPrice } from '../../lib/odds'
 // under it (Bet and Bounty together); the Bet maths is the board below, and
 // the winner's own phone gets the confetti (not a Host's: they have a show
 // to run). The Host's button to move on sits above the leaderboard, never
-// under it. After the last Challenge there is no leaderboard at all: who
-// won the night is the next screen's to reveal. The
+// under it. Whether the leaderboard shows at all is lib/screens.js's call
+// (not after the last Challenge: who won the night is the podium's to
+// reveal). The
 // payout board says who won and lost what, loud; a phone scrolls on to the
 // standings, and the TV, which cannot scroll, leaves them to the next
 // screen.
-function ResultScreen({ standings, openCount, spectator = false }) {
+function ResultScreen({ standings, openCount, spectator = false, withStandings = false }) {
   const {
     gameState,
     players,
     playerNames,
     playerId,
     isHost,
-    dismissResult,
-    finishGame
+    dismissResult
   } = useGame()
 
   const challenge = gameState.challenge
@@ -59,18 +59,23 @@ function ResultScreen({ standings, openCount, spectator = false }) {
           )}
         </>
       ) : (
-        <div className="category-title winner-title">{winnerName} WINS!</div>
+        <div className="category-title winner-title">{winnerName} Wins!</div>
       )}
       {/* How the win came about, in the duel screen's words: which
           side won, what bets on it paid, and the winner's bounty.
           In Dynamic the result carries the market's final price (gross
-          in the protocol; shown net, 1dp — the app-wide convention);
-          the opening line still decides the Favorite/Underdog role. */}
+          in the protocol; shown net, 1dp — the app-wide convention),
+          and the Favorite is whoever the money made the Favorite: the
+          side holding more of the pot, even where the opening line had
+          it the other way round. */}
       {(() => {
-        const won = odds[result.correctChoice] || 1
-        const lost = odds[1 - result.correctChoice] || 1
+        const sides = result.pool && result.pool.sides
+        // What each side paid: Classic's odds, or (inverted) the money
+        // on each side of Dynamic's pot
+        const won = sides ? sides[1 - result.correctChoice] : (odds[result.correctChoice] || 1)
+        const lost = sides ? sides[result.correctChoice] : (odds[1 - result.correctChoice] || 1)
         const role = won === lost ? 'Even' : (won > lost ? 'Underdog' : 'Favorite')
-        const paid = result.multiplier != null ? netPrice(result.multiplier) : won
+        const paid = result.multiplier != null ? netPrice(result.multiplier) : (odds[result.correctChoice] || 1)
         return (
           <div className="winner-sub">
             <span className="ws-role">{role}</span>
@@ -100,20 +105,23 @@ function ResultScreen({ standings, openCount, spectator = false }) {
       <PayoutBoard result={result} tv={spectator} />
 
       {/* Next scheduled challenge goes via the pre-challenge odds screen;
-          an exhausted schedule ends the night with the Winner screen */}
+          an exhausted schedule goes to the drum roll, then the podium */}
       {isHost && (
         openCount > 0 ? (
           <button onClick={dismissResult} className="btn btn-primary next-challenge-btn">
             NEXT CHALLENGE
           </button>
         ) : (
-          <button onClick={finishGame} className="btn btn-primary next-challenge-btn">
-            REVEAL WINNERS
+          // Two taps to the podium: this one clears the stage for the
+          // drum roll ("And the Winner Is…" on the TV), and the Host's
+          // next one, there, reveals it
+          <button onClick={dismissResult} className="btn btn-primary next-challenge-btn">
+            DRUM ROLL
           </button>
         )
       )}
 
-      {!spectator && openCount > 0 && (
+      {withStandings && (
         <StandingsTable standings={standings} stats={gameState?.stats} roundResults={result} />
       )}
     </div>

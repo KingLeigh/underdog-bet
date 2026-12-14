@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { readyPlayers, scheduleStatus, scheduleProgress, sameSchedule } from './schedule'
+import { readyPlayers, scheduleStatus, scheduleProgress, sameSchedule, challengeCount } from './schedule'
 
 const skills = { Trivia: 1, Cardio: 2 }
 const row = (highId, lowId, extra = {}) =>
@@ -89,5 +89,28 @@ describe('sameSchedule', () => {
   it('is false when either side is missing', () => {
     expect(sameSchedule(null, saved)).toBe(false)
     expect(sameSchedule(saved, undefined)).toBe(false)
+  })
+})
+
+describe('challengeCount', () => {
+  const slots = (...flags) => flags.map((f, i) => ({ number: i + 1, ...f }))
+
+  it('counts from the first Challenge', () => {
+    expect(challengeCount(slots({}, {}, {}))).toEqual({ n: 1, of: 3 })
+  })
+
+  it('holds its number while a Challenge is live and once it is resolved', () => {
+    expect(challengeCount(slots({ played: true }, {}, {}), 2)).toEqual({ n: 2, of: 3 })
+    expect(challengeCount(slots({ played: true }, { played: true }, {}), 2)).toEqual({ n: 2, of: 3 })
+  })
+
+  it('drops an abandoned Challenge from the number and the total', () => {
+    const list = slots({ played: true }, { skipped: true }, {}, {})
+    expect(challengeCount(list)).toEqual({ n: 2, of: 3 })
+    expect(challengeCount(list, 3)).toEqual({ n: 2, of: 3 })
+  })
+
+  it('never runs past the total when the last one is abandoned', () => {
+    expect(challengeCount(slots({ played: true }, { skipped: true }))).toEqual({ n: 1, of: 1 })
   })
 })

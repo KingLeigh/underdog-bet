@@ -10,10 +10,10 @@ import CancelChallengeButton from './CancelChallengeButton'
 // lock clock runs out, each passing the prices its mode ended on (and, in
 // Dynamic, the pot) and the Player's own bet as a slip.
 //
-// The TV is the bout, big. A Player's phone says "Phones Down!" over the
-// bout and their slip; the two contestants' say "You're Up!". The Host
-// sees this the instant Bets close, before anyone has lifted a finger, so
-// their call is "Run the Challenge!"; "Who won?" is the quiet question
+// The TV is the bout, big, under "Now Playing". A Player's phone says
+// "Phones Down!" over the bout and their slip; the two contestants' say
+// "You're Up!". The Host sees this the instant Bets close, before anyone
+// has lifted a finger, so their call is "Run the Game!"; "Who won?" is the quiet question
 // over the two fighters, which are the buttons, and the one green button
 // names the pick before it is final. No leaderboard here (GameBoard drops
 // it too): the fight is the only thing on.
@@ -33,10 +33,10 @@ function InProgressScreen({ label, prices = null, pot = null, slip = null, spect
   // takes it back (Cancel stays disabled while a winner is selected)
   const [winner, setWinner] = useState(null)
 
-  // A phone's headline is the call. A Host who only runs the show keeps
-  // the Challenge's name there.
-  const call = !amPlayer ? null
-    : host ? 'Run the Challenge!'
+  // The headline is the call: the Host's (playing or not) is to run it,
+  // the TV's is the state of play.
+  const call = host ? 'Run the Game!'
+    : !amPlayer ? 'Now Playing'
     : amContestant ? 'You’re Up!'
     : 'Phones Down!'
 

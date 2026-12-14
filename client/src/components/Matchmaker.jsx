@@ -237,7 +237,7 @@ function Matchmaker() {
       <div className="matchmaker">
         <div className="mm-content">
           <div className="round-strip">Schedule</div>
-          <h2>Loading game...</h2>
+          <h2>Loading Game…</h2>
         </div>
       </div>
     )

@@ -138,7 +138,7 @@ function GameLobby({ spectator = false }) {
       <div className="lobby">
         <div className="lobby-loading">
           <div className="round-strip">Connecting…</div>
-          <h2>Joining the game</h2>
+          <h2>Joining the Game…</h2>
           <button onClick={() => window.location.href = '/'} className="mega-btn violet">
             BACK TO HOME
           </button>
@@ -175,9 +175,6 @@ function GameLobby({ spectator = false }) {
   const skillsetForm = (
     <div className="skillset-stage">
       <div className="skillset-title">Rank Your Skills</div>
-      <p className="skillset-hint">
-        Tap the Categories in order, from your strongest (1) to your weakest.
-      </p>
       {changingSkillset && schedule !== 'none' && (
         <p className="skillset-hint warn">
           Saving a different Skillset clears the saved schedule: the Host will need to make a new one.
@@ -200,6 +197,13 @@ function GameLobby({ spectator = false }) {
               >
                 <span className="skill-num">{item.skill ? `#${item.skill}` : '·'}</span>
                 <span className="skill-name">{item.name}</span>
+                {/* The two ends of the ranking name themselves as they are
+                    tapped: the first is the strongest, the last the
+                    weakest, and that is the whole instruction */}
+                {item.skill === 1 && <span className="skill-end best">Strongest</span>}
+                {item.skill === orderedCategories.length && orderedCategories.length > 1 && (
+                  <span className="skill-end worst">Weakest</span>
+                )}
               </button>
             )
           })}

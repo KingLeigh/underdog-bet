@@ -8,9 +8,9 @@ import { openingLine } from '../../lib/odds'
 // Phase 'verses': the matchup on show while the host introduces the
 // contestants. Nobody can bet yet — the fighter cards are spectator views,
 // the empty space below the duel is the calm before the fight — and the
-// host's one move is to open betting. This is the Challenge's own moment,
-// so its name is everyone's headline (the fighter cards already tell the
-// two about to compete that it is them). In Dynamic the cards quote the
+// host's one move is to open betting. Everyone's headline is the same
+// call, "Introducing…", over the marquee and the two fighter cards (which
+// already tell the two about to compete that it is them). In Dynamic the cards quote the
 // opening line (the clean Skills ratio, net) and say so — it is the
 // market's starting stance, not a promise, and the market will move it.
 function VersesScreen({ label, spectator = false }) {
@@ -23,7 +23,7 @@ function VersesScreen({ label, spectator = false }) {
 
   return (
     <div className="challenge-area">
-      <ChallengeHeader label={label} challenge={challenge} spectator={spectator} />
+      <ChallengeHeader label={label} challenge={challenge} call={'Introducing\u2026'} spectator={spectator} />
 
       <FighterDuel
         challenge={challenge}
