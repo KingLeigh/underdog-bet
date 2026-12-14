@@ -18,7 +18,8 @@ function ChallengeHeader({ label, challenge, call, spectator = false }) {
   const bounty = challenge.bounty > 0 ? challenge.bounty : null
   return (
     <>
-      <div className="round-strip">{label}</div>
+      {/* Who sees the count is lib/screens.js's call (not a Player, mid-Challenge) */}
+      {label && <div className="round-strip">{label}</div>}
       <div className="category-title">{call}</div>
       <ChallengePlate name={challenge.name} category={challenge.category} bounty={bounty} tv={spectator} />
     </>

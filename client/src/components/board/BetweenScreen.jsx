@@ -81,7 +81,7 @@ function BetweenScreen({ label, viewed, pos, maxPos, setPos, spectator = false }
 
   return (
     <div className="challenge-area">
-      <div className="round-strip">{label}</div>
+      {label && <div className="round-strip">{label}</div>}
       {isHost ? (
         viewed ? (
           <>

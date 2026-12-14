@@ -6,7 +6,7 @@ import GameLobby from './GameLobby'
 import Character from './Character'
 import { orderStandings } from '../lib/standings'
 import { challengeCount } from '../lib/schedule'
-import { screenName, showsStandings } from '../lib/screens'
+import { screenName, showsStandings, showsCount } from '../lib/screens'
 import useDeadline from '../hooks/useDeadline'
 import StandingsTable from './board/StandingsTable'
 import WinnerScreen from './board/WinnerScreen'
@@ -163,6 +163,8 @@ function GameBoard({ spectator = false }) {
     openCount: openChallenges.length
   })
   const withStandings = showsStandings(screenIs, spectator)
+  // The count over the headline, for whoever this screen shows it to
+  const stripLabel = showsCount(screenIs, spectator, isHost) ? challengeLabel : null
 
   // Leaderboard order, ties broken the same way everywhere (lib/standings)
   const standings = orderStandings(
@@ -182,7 +184,7 @@ function GameBoard({ spectator = false }) {
     <WinnerScreen standings={standings} stats={gameState?.stats} spectator={spectator} withStandings={withStandings} />
   ) : !challenge ? (
     <BetweenScreen
-      label={challengeLabel}
+      label={stripLabel}
       viewed={viewed}
       pos={safePos}
       maxPos={Math.max(0, openChallenges.length - 1)}
@@ -190,13 +192,13 @@ function GameBoard({ spectator = false }) {
       spectator={spectator}
     />
   ) : phase === 'verses' ? (
-    <VersesScreen key={challenge.id} label={challengeLabel} spectator={spectator} />
+    <VersesScreen key={challenge.id} label={stripLabel} spectator={spectator} />
   ) : phase === 'resolved' ? (
     <ResultScreen key={challenge.id} standings={standings} openCount={openChallenges.length} spectator={spectator} withStandings={withStandings} />
   ) : gameState.bettingMode === 'dynamic' ? (
-    <DynamicBettingScreen key={challenge.id} label={challengeLabel} standings={standings} spectator={spectator} />
+    <DynamicBettingScreen key={challenge.id} label={stripLabel} standings={standings} spectator={spectator} />
   ) : (
-    <BettingScreen key={challenge.id} label={challengeLabel} standings={standings} spectator={spectator} />
+    <BettingScreen key={challenge.id} label={stripLabel} standings={standings} spectator={spectator} />
   )
 
   return (
